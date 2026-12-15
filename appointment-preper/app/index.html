@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Appointment Prep</title>
+    <link rel="icon" href="data:," />
+    <!-- Chalk: June's marks over the page. Must run before the app's scripts
+         so it sees the replayed events; vite.config.ts inlines chalk.js. -->
+    <script src="./chalk.js"></script>
+    <script>
+      if (window.Chalk) Chalk.attach(window.scene, { surface: "clear" });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

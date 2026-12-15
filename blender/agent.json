@@ -1,0 +1,52 @@
+{
+  "manifestVersion": 1,
+  "name": "frame-foundry",
+  "version": "0.4.0",
+  "displayName": "Frame Foundry",
+  "about": {
+    "summary": "Built on Blender. Create and animate 3D scenes in chat, then preview, path trace and export them on your device."
+  },
+  "visuals": { "icon": "icon.png", "creatorColor": "#ff8353" },
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["openai/gpt-6.3-astra"],
+        "description": "Writes Blender Python and reviews rendered poses when vision is available."
+      },
+      "router": {
+        "type": "systemone",
+        "optional": true,
+        "recommended": ["typesafe/jev-latest"],
+        "description": "Routes modeling, animation, edit and project retrieval requests."
+      },
+      "art": {
+        "type": "image",
+        "optional": true,
+        "recommended": ["flux-3.1-fast"],
+        "description": "Creates a visual design reference for /concept requests."
+      }
+    }
+  },
+  "network": "none",
+  "env": {
+    "target": "linux/amd64-glibc",
+    "requires": ["bun", "python3"],
+    "resources": { "vcpus": 2, "memoryMiB": 2048 }
+  },
+  "files": [
+    "NOTICE",
+    "icon.png",
+    "scene.html",
+    "setup.py",
+    "render.py",
+    "dist/agent.js",
+    "dist/viewer.js",
+    "dist/blender-4.5.17-linux-x64.tar.zst",
+    "dist/zstd/*",
+    "dist/lib/*.so.*",
+    "!dist/lib/*.py",
+    "dist/licenses/*"
+  ],
+  "setup": "python3 setup.py",
+  "entrypoint": "bun dist/agent.js"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@agency/freehand",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/agent.ts src/output.ts --target bun --outdir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "axe-kit": "0.1.0",
+    "portal-protocol": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.2.0",
+    "typescript": "^6.0.3"
+  }
+}

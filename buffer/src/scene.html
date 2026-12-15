@@ -1,0 +1,1468 @@
+<!doctype html>
+<!-- The buffer scene: the agent's buffers, one at a time, in CodeMirror 6,
+     with tabs above and a minibuffer below. It is untrusted content from the
+     host's point of view and runs in a sandboxed frame with no network. It
+     runs on @5d-tech/scene-loop, which gives it window.kit (src/app.ts).
+
+     CodeMirror (as window.CM) is a session file: the scene sends "ready",
+     the agent publishes lib/codemirror.iife.min.js to the chat, and the
+     scene loads it from files/lib/ (its fileAccess).
+
+     The agent holds every buffer (CodeMirror's collab protocol, src/doc.ts)
+     with its spans (src/buffers.ts); modes are scripts in the agent. The
+     scene draws the spans, sends what the person types, and turns keys and
+     clicks on spans into commands. It runs no script itself.
+
+     Contract with the agent (src/app.ts):
+       out  kit.send("ready")                                   CodeMirror is published
+            kit.send("buffer.load", { buffer })                 -> { text, version }
+            kit.send("buffer.push", { buffer, version, updates }) -> { ok, version }
+            kit.send("buffer.new", { name } | null)             :tabnew, Alt-N or + -> its name
+            kit.send("buffer.comment", { buffer, version, from, to, text })   a saved review note
+            kit.send("buffer.close.tab", { buffer })            Alt-W or ×: the buffer is gone
+            kit.send("buffer.ask", { buffer, version, from, to })   Cmd-Enter: a turn
+            kit.send("buffer.command", { buffer, command, pos })    a key or a click: the mode's code
+            kit.send("minibuffer", { text, buffer })            a turn
+            kit.send("minibuffer.answer", { id, text | null })  an answer to a mode's question
+            kit.send("image.show", { path })                    -> true when the image can be shown
+       in   kit.view("buffers")   [{ name, title, mode }]: the tabs
+            kit.view("docs")      every buffer: { [name]: { syntax, readOnly, mode, keys,
+                                  version, length, updates (the last 50), spans at that version } }
+            kit.view("images")    { [path]: { width, height } }
+            kit.view("reply")     this session's latest answer and its position
+            kit.onCue("say")      { text }: a message in the minibuffer
+            kit.onCue("error")    { text }: a mode failed; a repeat shows as a count
+            kit.onCue("prompt")   { id, label, initial }: a mode asks the person a line
+            kit.onCue("routed")   { model, why }: the model a request runs on (src/route.ts)
+            kit.onCue("show")     { buffer }: the agent or a mode shows a buffer
+
+     The scene picks the tab it shows by itself, and tells the agent nothing:
+     a tab changes at once, even while a turn runs (Portal takes no scene
+     input then). The agent learns the buffer on screen from what the scene
+     sends: edits, Cmd-Enter, commands and minibuffer lines. The scene keeps
+     the editor state of each buffer it has open, and keeps it up to date
+     from the docs view.
+            kit.onTurn / kit.onTask
+
+     In a Markdown buffer, an image is a line of its own,
+     ![alt](files:<path>){width=N%}: dragging its corner rewrites the width. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --bg: #fbfaf7; --fg: #23211d; --muted: #8a857c; --line: #e6e2da;
+  --accent: #3d63dd; --agent: rgba(61, 99, 221, 0.18); --code: #f0ede6;
+  --bar: rgba(251, 250, 247, 0.94); --ok: #2f7d4f; --warn: #a86400; --error: #b4232a;
+  --tab: #efece5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a18; --fg: #e9e6df; --muted: #8f8a80; --line: #34312c;
+    --accent: #8ea7ff; --agent: rgba(142, 167, 255, 0.22); --code: #2a2824;
+    --bar: rgba(27, 26, 24, 0.94); --ok: #7fcf9b; --warn: #f0b45a; --error: #ff8a8f;
+    --tab: #26241f;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+/* The host may draw a bar over an edge of the scene (Agency's message box
+   over the bottom) and says how much it covers in --scene-safe-area-inset-*.
+   The backgrounds run under it; the tabs and the minibuffer keep clear. An
+   older host sets nothing, so each falls back to 0px. */
+body {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto;
+  background: var(--bg); color: var(--fg);
+  font: 14px/1.6 var(--mono);
+  padding-left: var(--scene-safe-area-inset-left, 0px);
+  padding-right: var(--scene-safe-area-inset-right, 0px);
+}
+#tabs {
+  display: flex; gap: 2px; overflow-x: auto;
+  padding: calc(6px + var(--scene-safe-area-inset-top, 0px)) 10px 0;
+  border-bottom: 1px solid var(--line); font: 12px/1.4 var(--mono);
+}
+#tabs button {
+  font: inherit; color: var(--muted); background: none; border: 1px solid transparent;
+  border-bottom: none; border-radius: 6px 6px 0 0; padding: 4px 12px; cursor: pointer; white-space: nowrap;
+}
+#tabs button[aria-current="true"] { color: var(--fg); background: var(--bg); border-color: var(--line); margin-bottom: -1px; }
+#tabs button.new { color: var(--muted); padding: 4px 10px; }
+#tabs button.new:hover { color: var(--accent); }
+#tabs button .close {
+  display: inline-block; width: 1.2em; margin: 0 -6px 0 6px; border-radius: 3px;
+  text-align: center; color: var(--muted); visibility: hidden;
+}
+#tabs button:hover .close, #tabs button[aria-current="true"] .close { visibility: visible; }
+#tabs button .close:hover { color: var(--fg); background: var(--line); }
+#tabs button .mode { color: var(--muted); font-size: 11px; margin-left: 4px; }
+#editor { min-height: 0; overflow: hidden; }
+#editor .cm-editor { height: 100%; }
+#editor .cm-editor.cm-focused { outline: none; }
+#editor .cm-scroller { font-family: inherit; line-height: 1.6; }
+#editor .cm-content { max-width: 120ch; margin: 0; padding: 1rem 1.5rem 40vh; caret-color: var(--accent); }
+#editor .cm-line { padding: 0; }
+#editor .cm-cursor { border-left: 2px solid var(--accent); }
+#editor .cm-placeholder { color: var(--muted); }
+#editor .cm-line.cm-h1 { font-size: 1.9em; line-height: 1.25; padding-top: 0.4em; }
+#editor .cm-line.cm-h2 { font-size: 1.45em; line-height: 1.3; padding-top: 0.35em; }
+#editor .cm-line.cm-h3 { font-size: 1.2em; padding-top: 0.25em; }
+#editor .cm-line.cm-h4, #editor .cm-line.cm-h5, #editor .cm-line.cm-h6 { font-size: 1.05em; }
+#editor .cm-readonly .cm-content { caret-color: var(--muted); }
+.cm-agent { animation: agent 2.6s ease-out; border-radius: 2px; }
+@keyframes agent { from { background: var(--agent); } to { background: transparent; } }
+/* Faces */
+.f-title { font-size: 1.6em; font-weight: 700; line-height: 1.3; }
+.f-heading { font-size: 1.2em; font-weight: 700; }
+.f-subtle { color: var(--muted); }
+.f-strong { font-weight: 700; }
+.f-em { font-style: italic; }
+.f-code { background: var(--code); border-radius: 3px; }
+.f-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.f-accent { color: var(--accent); }
+.f-ok { color: var(--ok); }
+.f-warn { color: var(--warn); }
+.f-error { color: var(--error); }
+.f-done { color: var(--muted); text-decoration: line-through; }
+.f-box { background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+.f-action { cursor: pointer; }
+.f-action:hover { background: var(--agent); border-radius: 2px; }
+.f-button {
+  display: inline-block; font: 12px/1.4 var(--mono); padding: 3px 10px; margin: 2px 0;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--tab); cursor: pointer;
+}
+.f-button:hover { border-color: var(--accent); color: var(--accent); }
+.f-field { background: var(--code); border-bottom: 1px solid var(--accent); padding: 0 2px; }
+.cm-check { margin: 0 0.35em 0 0; width: 1em; height: 1em; vertical-align: -0.12em; accent-color: var(--accent); cursor: pointer; }
+/* Images */
+.cm-image { padding: 0.5em 0; }
+.cm-image-inline { display: inline-block; vertical-align: middle; }
+.cm-image-frame { position: relative; max-width: 100%; }
+.cm-image img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--code); }
+.cm-image img:not(.loaded) { min-height: 4rem; }
+.cm-image .missing { padding: 1em; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font: 12px/1.4 var(--mono); }
+.cm-resize {
+  position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); border: 3px solid var(--bg); cursor: nwse-resize; opacity: 0;
+  transition: opacity 120ms; touch-action: none;
+}
+.cm-image-frame:hover .cm-resize, .cm-resize.dragging { opacity: 1; }
+.cm-width { position: absolute; right: 14px; bottom: 10px; padding: 1px 6px; border-radius: 4px; background: var(--bar); font: 11px/1.4 var(--mono); color: var(--muted); }
+.cm-comment { text-decoration: underline dotted var(--warn); text-underline-offset: 3px; }
+#comments { max-height: 5.5em; overflow: auto; padding: 0 1rem; white-space: pre-wrap; font-size: 13px; color: var(--warn); }
+#editor .cm-vim-panel { background: var(--tab); color: var(--fg); padding-inline: 1rem; }
+#editor .cm-vim-panel input { color: inherit; font: inherit; }
+/* The minibuffer */
+#mini {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  padding: 0.45rem 1rem calc(0.45rem + var(--scene-safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line); background: var(--bar);
+  font: 13px/1.4 var(--mono); color: var(--muted); min-height: 2.4rem;
+}
+#label { grid-column: 1; margin-right: 0.6rem; color: var(--accent); white-space: nowrap; }
+#label:empty { display: none; }
+#confirm:not([hidden]) { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+#question { color: var(--accent); overflow-wrap: anywhere; }
+#confirm button { font: inherit; color: var(--fg); background: var(--tab); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+#confirm button:focus-visible { outline: 1px solid var(--accent); }
+#mini:has(#confirm:not([hidden])) #line { display: none; }
+#input {
+  font: 13px/1.4 var(--mono); color: var(--fg); background: transparent;
+  border: none; outline: none; width: 100%; padding: 0;
+}
+/* The middle column even when the label is empty (and not displayed). */
+#line { grid-column: 2; display: flex; align-items: flex-start; gap: 0.4rem; min-width: 0; }
+#input { flex: 1; }
+#echo { min-width: 0; white-space: pre-wrap; max-height: 9rem; overflow-y: auto; }
+/* The hint keeps to one line: the less used entries go on a narrow scene. */
+#echo.hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-block: 3px; }
+@media (max-width: 760px) { #echo .hint-max { display: none; } }
+@media (max-width: 580px) { #echo .hint-close { display: none; } }
+@media (max-width: 440px) { #echo .hint-new { display: none; } }
+#echo.say, #echo.error { cursor: pointer; }
+#dismiss {
+  font: inherit; line-height: 1.4; color: var(--muted); background: none; border: none;
+  border-radius: 3px; padding: 0 0.3rem; cursor: pointer;
+}
+#dismiss:hover { color: var(--fg); background: var(--line); }
+#echo.thinking { color: var(--accent); }
+#echo.thinking::before { content: "● "; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: 0.3; } to { opacity: 1; } }
+#echo.error { color: var(--error); }
+#echo.say { color: var(--fg); }
+#tasks:not(:empty) { margin-left: 0.6rem; }
+#tasks { grid-column: 3; display: flex; gap: 0.75rem; list-style: none; margin: 0; padding: 0; min-width: 0; }
+#tasks li { display: flex; gap: 0.35rem; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tasks li.failed { color: var(--error); cursor: pointer; }
+#tasks li.failed span { overflow: hidden; text-overflow: ellipsis; }
+#tasks li.failed button { border: none; color: var(--muted); }
+#tasks button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.4rem; cursor: pointer; }
+kbd { font: 11px/1 var(--mono); padding: 2px 4px; border: 1px solid var(--line); border-radius: 3px; }
+</style>
+</head>
+<body>
+<nav id="tabs" aria-label="Buffers"></nav>
+<div id="editor"></div>
+<aside id="comments" aria-label="Comments at cursor"></aside>
+<div id="mini">
+  <div id="confirm" role="group" aria-labelledby="question" hidden>
+    <span id="question"></span>
+    <button id="confirm-close" type="button">Close (Y)</button>
+    <button id="cancel-close" type="button">Cancel (N)</button>
+  </div>
+  <span id="label"></span>
+  <div id="line">
+    <input id="input" type="text" hidden aria-label="Minibuffer" autocomplete="off" spellcheck="false">
+    <div id="echo"></div>
+    <button id="dismiss" type="button" hidden aria-label="Dismiss" title="Dismiss (Esc)">×</button>
+  </div>
+  <ul id="tasks"></ul>
+</div>
+<script src="codemirror.iife.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const kit = window.kit;
+const ALT = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌥" : "Alt";
+/** The buffer that is always there, and cannot be closed. */
+const NOTES = "notes";
+/** The idle line: the keys, most used first. On a narrow scene the CSS
+ * hides the classed entries, each with its separator. */
+const HINT = `<kbd>:ask</kbd> request · <kbd>v</kbd> select, <kbd>gc</kbd> comment`
+  + `<span class="hint-new"> · <kbd>:tabnew</kbd> name · <kbd>gt</kbd> next tab</span>`;
+/** An error that comes again this soon after its last time only adds to its
+ * count: a mode's timer that fails every tick shows once. */
+const REPEAT_QUIET_MS = 60000;
+
+/** How long typing pauses before the scene sends its changes. */
+const SEND_DELAY_MS = 200;
+/** A session file can be announced a moment before the host serves it. */
+const FILE_RETRY_MS = 300;
+const FILE_GIVE_UP_MS = 20000;
+/** An image line in a Markdown buffer: ![alt](files:path){attributes}. */
+const IMAGE_LINE = /^(!\[([^\]]*)\]\((?:files:)?([^)\s]+)\))(\{[^}]*\})?\s*$/;
+/** A Markdown list item with a checkbox. */
+const TASK_ITEM = /^(\s*[-*+] )\[( |x|X)\]/;
+const WIDTH = /width\s*=\s*(\d+(?:\.\d+)?)%?/;
+
+let CM = null;
+let view = null;
+let docs = {};       // the newest `docs` view
+const sharedDocs = {};
+let promptSnapshot;
+let current = null;  // the buffer on screen: { name, ...docs[name] }
+let wanted = null;   // a buffer to show once the docs view has it
+let reply = null;    // the location to reveal once its document arrives
+const cache = new Map();  // name -> the EditorState of a buffer off screen
+let opened = null;   // the buffer the editor holds: { name, syntax, readOnly, keys }
+let sizes = {};
+/** The model the newest request runs on, and why. */
+let routed = null;
+let thinking = false;
+let asking = false;
+let opening = false;
+
+// ── The minibuffer ────────────────────────────────────────────────────
+let echoTimer = null;
+/** The message on show: { kind: "say" | "error", text, count }, or null. */
+let message = null;
+/** Each recent error's text: how often it came, and when it last did. */
+const errors = new Map();
+const prompts = [];    // a mode's questions, oldest first
+const commandHistory = [];
+let historyAt = -1;
+let historyDraft = "";
+let mode = "idle";   // idle | command | comment | prompt | confirm
+let commentDraft = null;
+
+/** Shows a message of `kind` ("say" or "error") until `ms` pass or the
+ * person dismisses it. An error shown again while on show, or within
+ * REPEAT_QUIET_MS of its last time, only counts: "(×3)", the timer kept. */
+function echo(text, kind, ms) {
+  if (kind === "error") {
+    const now = Date.now();
+    for (const [old, seen] of errors) if (now - seen.at > REPEAT_QUIET_MS) errors.delete(old);
+    const seen = errors.get(text);
+    errors.set(text, { count: (seen?.count ?? 0) + 1, at: now });
+    if (seen) {
+      if (message?.kind === "error" && message.text === text) {
+        message.count = seen.count + 1;
+        drawEcho();
+      }
+      return;
+    }
+  }
+  clearTimeout(echoTimer);
+  echoTimer = ms ? setTimeout(dismiss, ms) : null;
+  message = { kind, text, count: 1 };
+  drawEcho();
+}
+/** Takes the message down, back to the idle line. */
+function dismiss() {
+  clearTimeout(echoTimer);
+  echoTimer = null;
+  message = null;
+  drawEcho();
+}
+/** Draws the echo line: the message, else what the agent is doing, else
+ * the hint. The minibuffer's input hides it. */
+function drawEcho() {
+  const box = $("echo");
+  $("dismiss").hidden = !message || mode !== "idle";
+  if (mode !== "idle") return;
+  if (message) {
+    box.className = message.kind;
+    box.title = "Click or press Esc to dismiss";
+    box.textContent = message.count > 1 ? `${message.text} (×${message.count})` : message.text;
+    return;
+  }
+  box.title = "";
+  box.className = thinking ? "thinking" : asking ? "" : "hint";
+  if (thinking) box.textContent = `Thinking${routed ? ` (${routed.model}, ${routed.why})` : ""}… typing waits until the answer is in; keys still work.`;
+  else if (asking) box.textContent = "Sending…";
+  else box.innerHTML = HINT;
+}
+/** Opens the minibuffer's text input in place of the echo line. */
+function openMinibuffer(label, initial, as) {
+  mode = as;
+  historyAt = -1;
+  historyDraft = "";
+  $("label").textContent = label;
+  $("echo").hidden = true;
+  $("dismiss").hidden = true;
+  const input = $("input");
+  input.hidden = false;
+  input.value = initial || "";
+  input.focus();
+  input.select();
+}
+/** Closes the input: the next question, if a mode asked one, else the
+ * echo line and the editor. */
+function closeMinibuffer() {
+  commentDraft = null;
+  mode = "idle";
+  $("confirm").hidden = true;
+  $("label").textContent = "";
+  $("input").hidden = true;
+  $("echo").hidden = false;
+  drawEcho();
+  if (prompts.length > 0) { showPrompt(); return; }
+  view?.focus();
+  if (reply) show(reply.buffer, reply);
+}
+/** Asks a mode's oldest question, when the minibuffer is free. */
+function showPrompt() {
+  const next = prompts[0];
+  if (next && mode === "idle") openMinibuffer(next.label, next.initial, "prompt");
+}
+$("input").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    if (mode === "prompt") {
+      const asked = prompts.shift();
+      if (asked) kit.send("minibuffer.answer", { id: asked.id, text: null });
+    }
+    closeMinibuffer();
+    return;
+  }
+  if (mode === "command" && (event.key === "ArrowUp" || event.key === "ArrowDown") && commandHistory.length > 0) {
+    event.preventDefault();
+    const input = $("input");
+    if (event.key === "ArrowUp") {
+      if (historyAt === -1) historyDraft = input.value;
+      historyAt = Math.min(commandHistory.length - 1, historyAt + 1);
+      input.value = commandHistory[commandHistory.length - 1 - historyAt];
+    } else if (historyAt > 0) {
+      historyAt -= 1;
+      input.value = commandHistory[commandHistory.length - 1 - historyAt];
+    } else if (historyAt === 0) {
+      historyAt = -1;
+      input.value = historyDraft;
+    }
+    input.setSelectionRange(input.value.length, input.value.length);
+    return;
+  }
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  const text = $("input").value;
+  if (mode === "prompt") {
+    const asked = prompts.shift();
+    if (asked) kit.send("minibuffer.answer", { id: asked.id, text });
+    closeMinibuffer();
+  } else if (text.trim()) {
+    if (mode === "comment") submitComment(text);
+    else {
+      if (commandHistory.at(-1) !== text.trim()) commandHistory.push(text.trim());
+      if (commandHistory.length > 50) commandHistory.shift();
+      closeMinibuffer();
+      sendRequest(text);
+    }
+  }
+});
+kit.onCue("prompt", (asked) => { prompts.push(asked); showPrompt(); });
+kit.onCue("routed", (data) => { routed = data; drawEcho(); });
+kit.onCue("say", ({ text }) => echo(text, "say", Math.min(30000, 6000 + text.length * 60)));
+kit.onCue("error", ({ text }) => echo(text, "error", 10000));
+// Esc takes a message down, wherever focus is but the minibuffer's input
+// (where Esc cancels). In the capture phase, so a mode's own Esc key, or
+// CodeMirror's, still runs.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !message || mode !== "idle" || event.target === $("input")) return;
+  dismiss();
+}, true);
+$("dismiss").addEventListener("click", () => { dismiss(); view?.focus(); });
+$("echo").addEventListener("click", () => {
+  // Not when the click ends selecting the message's text, to copy it.
+  if (!message || !document.getSelection()?.isCollapsed) return;
+  dismiss();
+  view?.focus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+  // Handle Ctrl-K before CodeMirror can delete to the end of the line on macOS.
+  event.preventDefault();
+  event.stopPropagation();
+  if (mode === "idle") openMinibuffer("Ask", "", "command");
+}, true);
+document.addEventListener("keydown", (event) => {
+  // event.code, not event.key: on a Mac, Option-N types a dead key.
+  if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === "KeyN") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (mode === "idle" && !event.repeat) newPage();
+  }
+  if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === "KeyW") {
+    event.preventDefault();
+    event.stopPropagation();
+    const tab = tabs.find((each) => each.name === current?.name);
+    if (tab && !event.repeat) closeTab(tab);
+  }
+}, true);
+/** The buffer a y-or-n question in the minibuffer is about closing. */
+let closing;
+/** Closes a tab: at once when it is the empty buffer on screen, else after
+ * a y in the minibuffer, since its text goes with it. Not notes. */
+function closeTab(tab) {
+  if (tab.permanent || mode !== "idle") return;
+  if (tab.name === current?.name && tab.name === opened?.name && view.state.doc.length === 0) { closeNow(tab.name); return; }
+  closing = tab.name;
+  mode = "confirm";
+  $("question").textContent = `Close ${tab.title}? Its text goes with it.`;
+  $("confirm").hidden = false;
+  $("cancel-close").focus();
+}
+function answerClose(confirmed) {
+  if (mode !== "confirm") return;
+  const name = closing;
+  closing = undefined;
+  closeMinibuffer();
+  if (confirmed) closeNow(name);
+}
+$("confirm-close").addEventListener("click", () => answerClose(true));
+$("cancel-close").addEventListener("click", () => answerClose(false));
+document.addEventListener("keydown", (event) => {
+  if (mode !== "confirm" || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  const key = event.key.toLowerCase();
+  if (key !== "y" && key !== "n" && key !== "escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) answerClose(key === "y");
+}, true);
+function closeNow(name) {
+  kit.send("buffer.close.tab", { buffer: name }).catch((error) => echo(`Could not close it: ${error.message}`, "error", 6000));
+}
+/** Opens a new, empty page; the views show it. */
+function newPage(name) {
+  kit.send("buffer.new", name ? { name } : null).then(show, (error) => echo(`Could not open a page: ${error.message}`, "error", 6000));
+}
+
+// ── Tabs, turns and tasks ─────────────────────────────────────────────
+let tabs = [];
+let lastTabsKey = "";
+function drawTabs() {
+  const key = `${current?.name ?? ""}\0${tabs.map((tab) => `${tab.name}\t${tab.mode ?? ""}\t${tab.permanent ? 1 : 0}`).join("\n")}`;
+  if (key === lastTabsKey) return;
+  lastTabsKey = key;
+  $("tabs").replaceChildren(...tabs.map((tab) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = tab.name;
+    button.title = `Reference [[${tab.name}]]`;
+    if (tab.mode) {
+      const label = document.createElement("span");
+      label.className = "mode";
+      label.textContent = tab.mode;
+      button.append(label);
+    }
+    if (!tab.permanent) {
+      // A span, not a button: a button cannot hold another.
+      const close = document.createElement("span");
+      close.className = "close";
+      close.textContent = "×";
+      close.title = `Close (${ALT}-W)`;
+      close.addEventListener("click", (event) => { event.stopPropagation(); closeTab(tab); });
+      button.append(close);
+    }
+    button.setAttribute("aria-current", String(current?.name === tab.name));
+    button.addEventListener("click", () => show(tab.name));
+    button.addEventListener("auxclick", (event) => { if (event.button === 1) closeTab(tab); });
+    return button;
+  }), newTabButton());
+}
+/** The + after the tabs: a new page. */
+function newTabButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "new";
+  button.textContent = "+";
+  button.title = `A new page (${ALT}-N)`;
+  button.addEventListener("click", () => newPage());
+  return button;
+}
+kit.view("buffers", (list) => { tabs = list || []; drawTabs(); });
+kit.onTurn((turn) => { thinking = turn.active || turn.queued > 0; drawEcho(); });
+/** Failed tasks the person dismissed. The loop keeps the newest finished
+ * tasks, so a failure would otherwise stay in the row. */
+const dismissedTasks = new Set();
+let lastTasks = [];
+kit.onTask((tasks) => { lastTasks = tasks; drawTasks(); });
+/** Draws the running tasks, with Cancel, and the failed ones, with ×. */
+function drawTasks() {
+  $("tasks").replaceChildren(...lastTasks
+    .filter((task) => task.status === "running" || task.status === "waiting" || (task.status === "failed" && !dismissedTasks.has(task.id)))
+    .map((task) => {
+      const li = document.createElement("li");
+      li.className = task.status;
+      if (task.status === "failed") {
+        const text = document.createElement("span");
+        text.textContent = `${task.label} failed${task.error ? `: ${task.error}` : ""}`;
+        const close = document.createElement("button");
+        close.type = "button";
+        close.textContent = "×";
+        close.setAttribute("aria-label", "Dismiss");
+        li.title = "Click to dismiss";
+        li.append(text, close);
+        li.addEventListener("click", () => { dismissedTasks.add(task.id); drawTasks(); view?.focus(); });
+        return li;
+      }
+      li.textContent = `${task.label}${task.status === "waiting" ? " (waiting for your approval)" : "…"}`;
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", () => kit.cancelTask(task.id));
+      li.append(cancel);
+      return li;
+    }));
+}
+kit.view("images", (images) => {
+  sizes = images || {};
+  if (view) view.dispatch({ effects: refresh.of(null) });
+});
+kit.family("doc", (name, doc) => {
+  if (doc === null) delete sharedDocs[name];
+  else sharedDocs[name] = doc;
+  updateDocs(name);
+});
+kit.view("prompt", (snapshot) => {
+  promptSnapshot = snapshot;
+  updateDocs(snapshot?.name);
+});
+/** Combine shared document metadata with this session's prompt. */
+function updateDocs(changedName) {
+  docs = { ...sharedDocs };
+  if (promptSnapshot && docs[promptSnapshot.name]) {
+    const { name, text, version } = promptSnapshot;
+    docs[name] = { ...docs[name], snapshot: text, length: text.length, version };
+  }
+  if (changedName !== undefined) {
+    const state = cache.get(changedName);
+    if (state) {
+      const next = caughtUp(state, docs[changedName]);
+      if (next) cache.set(changedName, next);
+      else cache.delete(changedName);
+    }
+  } else {
+    for (const [name, state] of cache) {
+      const next = caughtUp(state, docs[name]);
+      if (next) cache.set(name, next);
+      else cache.delete(name);
+    }
+  }
+  // The buffer on screen was closed: notes.
+  const name = current && docs[current.name] ? current.name : docs[NOTES] ? NOTES : Object.keys(docs)[0];
+  current = name === undefined ? null : { name, ...docs[name] };
+  drawTabs();
+  if (CM) {
+    sync();
+    schedulePreload();
+  }
+  if (wanted && docs[wanted]) show(wanted, reply);
+}
+kit.onCue("show", ({ buffer }) => show(buffer));
+kit.view("reply", (location) => {
+  reply = location;
+  if (reply && mode === "idle") show(reply.buffer, reply);
+});
+
+/** Shows a buffer: at once, with no word to the agent. The person's
+ * unsent edits go first, so the agent has them. */
+async function show(name, location = null) {
+  reply = location;
+  if (!docs[name]) { wanted = name; return; }
+  wanted = null;
+  if (name === current?.name) {
+    if (reply && CM) sync();
+    return;
+  }
+  if (view && opened && CM.sendableUpdates(view.state).length > 0) {
+    try {
+      await flushed();
+      if (reply !== location) return;
+    } catch (error) {
+      echo(`Could not switch: ${error.message}`, "error", 6000);
+      return;
+    }
+  }
+  if (view && opened) cache.set(opened.name, view.state);
+  current = { name, ...docs[name] };
+  drawTabs();
+  if (CM) sync();
+}
+
+/** A buffer's state off screen, brought to the docs view; undefined when
+ * it is too far behind (it loads again when shown). */
+function caughtUp(state, doc) {
+  if (!doc) return undefined;
+  const local = CM.getSyncedVersion(state);
+  if (doc.version <= local) return state;
+  const first = doc.version - doc.updates.length;
+  if (local < first) return undefined;
+  const fresh = doc.updates.slice(local - first).map((update) => ({
+    clientID: update.clientID,
+    changes: CM.ChangeSet.fromJSON(update.changes),
+  }));
+  return state.update(CM.receiveUpdates(state, fresh)).state;
+}
+
+let preloadTimer = null;
+let preloading = false;
+function schedulePreload() {
+  if (preloading) return;
+  clearTimeout(preloadTimer);
+  preloadTimer = setTimeout(() => { void preload(); }, 50);
+}
+
+/** Loads each buffer's text once, so a tab opens at once later, even
+ * while a turn holds the scene's sends. */
+async function preload() {
+  if (preloading) return;
+  preloading = true;
+  try {
+    for (const name of Object.keys(docs)) {
+      if (name === opened?.name || cache.has(name)) continue;
+      const ready = built(name);
+      if (ready) { cache.set(name, ready); continue; }
+      try {
+        const { text, version } = await kit.send("buffer.load", { buffer: name });
+        const state = caughtUp(createState(text, version, meta(name)), docs[name]);
+        if (state && name !== opened?.name && !cache.has(name)) cache.set(name, state);
+      } catch {}
+    }
+  } finally {
+    preloading = false;
+  }
+}
+
+/** A buffer built from the docs view alone, with no load: when the view
+ * holds every change since version 0 and they make a text of the buffer's
+ * length from an empty one. Undefined otherwise: a buffer can start with
+ * text (notes does), and then it must be loaded. */
+function built(name) {
+  const doc = docs[name];
+  if (doc?.snapshot !== undefined) return createState(doc.snapshot, doc.version, meta(name));
+  if (!doc || doc.version !== doc.updates.length) return undefined;
+  try {
+    let text = CM.EditorState.create({ doc: "" }).doc;
+    for (const update of doc.updates) text = CM.ChangeSet.fromJSON(update.changes).apply(text);
+    if (text.length !== doc.length) return undefined;
+    return createState(text.toString(), doc.version, meta(name));
+  } catch {
+    return undefined;
+  }
+}
+
+/** What the editor needs to know of a buffer. */
+function meta(name) {
+  const doc = docs[name] || {};
+  return { name, syntax: doc.syntax || "plain", readOnly: Boolean(doc.readOnly), keys: doc.keys || {} };
+}
+
+// ── Sync: CodeMirror's collab protocol, and the spans ─────────────────
+let sending = false;
+let awaiting = -1;
+let sendTimer = null;
+
+/** Brings the editor to the newest `buffer` view: another buffer opens;
+ * the same one catches up and takes its spans. */
+function sync() {
+  if (!current || opening) return;
+  if (!view || !opened || opened.name !== current.name) { open(current.name); return; }
+  cache.delete(current.name);
+  opened.syntax = current.syntax;
+  opened.readOnly = current.readOnly;
+  opened.keys = current.keys || {};
+  catchUp();
+}
+
+async function open(name) {
+  opening = true;
+  try {
+    // Off screen already, or built from the view; else loaded, which waits
+    // while a turn runs.
+    let state = cache.get(name);
+    const kept = state !== undefined;
+    cache.delete(name);
+    if (!state) state = built(name);
+    if (!state) {
+      if (thinking) echo("This buffer opens when the request is done.", "say", 4000);
+      const { text, version } = await kit.send("buffer.load", { buffer: name });
+      state = createState(text, version, meta(name));
+    }
+    awaiting = -1;
+    lastKeysSig = "";
+    opened = meta(name);
+    if (view) view.setState(state);
+    else view = new CM.EditorView({ state, parent: $("editor") });
+    reconfigureKeys();
+    // Open output at the latest reply and preserve the cursor on later visits.
+    const tab = tabs.find(tab => tab.name === name);
+    if (tab?.audit || (!kept && tab?.output))
+      view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
+    if (mode === "idle" && (!reply || document.hasFocus())) view.focus();
+  } catch (error) {
+    echo(`The buffer could not open: ${error.message}`, "error", 8000);
+  } finally {
+    opening = false;
+  }
+  if (current && current.name !== opened?.name) sync();
+  else catchUp();
+}
+
+function scheduleSend() {
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(send, SEND_DELAY_MS);
+}
+
+/** Sends the person's changes the agent does not have yet. */
+async function send() {
+  if (!view || !opened || sending) return;
+  const version = CM.getSyncedVersion(view.state);
+  if (version < awaiting) return;
+  const pending = CM.sendableUpdates(view.state);
+  if (pending.length === 0) return;
+  sending = true;
+  try {
+    const reply = await kit.send("buffer.push", {
+      buffer: opened.name,
+      version,
+      updates: pending.map((update) => ({ clientID: update.clientID, changes: update.changes.toJSON() })),
+    });
+    if (reply.ok) awaiting = reply.version;
+  } catch (error) {
+    echo(`An edit could not be saved (${error.message}); the buffer reloads.`, "error", 8000);
+    sending = false;
+    await open(opened.name);
+    return;
+  }
+  sending = false;
+  catchUp();
+}
+
+let flashGen = 0;
+/** Applies the newest changes of the shown buffer, rebasing unsent ones,
+ * then its spans. */
+function catchUp() {
+  if (!view || !opened || !current || current.name !== opened.name) return;
+  const local = CM.getSyncedVersion(view.state);
+  if (current.snapshot !== undefined && current.version > local) {
+    const { anchor, head } = view.state.selection.main;
+    const top = view.scrollDOM.scrollTop;
+    const state = built(current.name);
+    view.setState(state.update({ selection: { anchor: Math.min(anchor, current.length), head: Math.min(head, current.length) } }).state);
+    view.scrollDOM.scrollTop = top;
+  } else if (current.version > local) {
+    const first = current.version - current.updates.length;
+    if (local < first) { open(opened.name); return; }
+    const fresh = current.updates.slice(local - first).map((update) => ({
+      clientID: update.clientID,
+      changes: CM.ChangeSet.fromJSON(update.changes),
+    }));
+    const flashes = agentRanges(fresh);
+    const cursor = view.state.selection.main;
+    const scroller = view.scrollDOM;
+    const follow = tabs.find(tab => tab.name === opened.name)?.audit && cursor.empty &&
+      cursor.head === view.state.doc.length && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 2;
+    view.dispatch(CM.receiveUpdates(view.state, fresh));
+    const length = view.state.doc.length;
+    if (follow) view.dispatch({ selection: { anchor: length }, scrollIntoView: true });
+    const marks = flashes
+      .map(([from, to]) => [Math.min(from, length), Math.min(to, length)])
+      .filter(([from, to]) => from < to);
+    if (marks.length > 0) {
+      const gen = ++flashGen;
+      view.dispatch({ effects: flash.of(marks) });
+      setTimeout(() => { if (gen === flashGen) view?.dispatch({ effects: unflash.of(null) }); }, 2600);
+    }
+  }
+  if (CM.getSyncedVersion(view.state) === current.version) {
+    // The spans are at the agent's version: move them through what this
+    // editor has not sent yet.
+    let spans = current.spans || [];
+    for (const update of CM.sendableUpdates(view.state)) spans = mapSpans(spans, update.changes);
+    const effects = [setSpans.of(spans), setMeta.of(null)];
+    let selection;
+    if (mode === "idle" && reply?.buffer === opened.name && reply.version <= current.version) {
+      if (reply.from !== undefined) {
+        const first = current.version - current.updates.length;
+        let pos = Math.min(reply.from, current.length);
+        if (reply.version >= first) {
+          pos = reply.from;
+          for (const update of current.updates.slice(reply.version - first))
+            pos = CM.ChangeSet.fromJSON(update.changes).mapPos(pos, 1);
+        }
+        for (const update of CM.sendableUpdates(view.state)) pos = update.changes.mapPos(pos, 1);
+        const anchor = Math.min(pos, view.state.doc.length);
+        selection = { anchor };
+        effects.push(CM.EditorView.scrollIntoView(anchor, { y: "start" }));
+      }
+      reply = null;
+    }
+    view.dispatch({ selection, effects });
+  }
+  if (CM.sendableUpdates(view.state).length > 0) scheduleSend();
+}
+
+/** Moves spans through changes, as the agent does (src/buffers.ts). */
+function mapSpans(spans, changes) {
+  return spans.flatMap((span) => {
+    const from = changes.mapPos(span.from, 1);
+    const to = changes.mapPos(span.to, span.props.field ? 1 : -1);
+    return from < to ? [{ ...span, from, to }] : [];
+  });
+}
+
+/** Where the model's changes put text, in the text after all of them. */
+function agentRanges(updates) {
+  const ranges = [];
+  updates.forEach((update, index) => {
+    if (update.clientID !== "agent") return;
+    update.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+      let from = fromB, to = toB;
+      for (const later of updates.slice(index + 1)) {
+        from = later.changes.mapPos(from, 1);
+        to = later.changes.mapPos(to, -1);
+      }
+      if (from < to) ranges.push([from, to]);
+    });
+  });
+  return ranges;
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Waits until the agent has every change this editor made. */
+async function flushed() {
+  for (let tries = 0; tries < 40; tries++) {
+    if (!view || (!sending && CM.sendableUpdates(view.state).length === 0)) return;
+    clearTimeout(sendTimer);
+    await send();
+    await pause(60);
+  }
+  throw new Error("the buffer is busy; try again");
+}
+
+/** Flush the editor so the request and any referenced tabs reflect the latest typing. */
+async function sendRequest(text) {
+  if (asking) return;
+  const buffer = opened?.name;
+  asking = true;
+  drawEcho();
+  try {
+    await flushed();
+    await kit.send("minibuffer", { text, buffer });
+  } catch (error) {
+    echo(`Could not ask: ${error.message}`, "error", 8000);
+  } finally {
+    asking = false;
+    drawEcho();
+  }
+}
+
+/** Capture the selection before moving focus to the comment input. */
+function startComment() {
+  if (mode !== "idle" || !view || !opened) return;
+  const tab = tabs.find(each => each.name === opened.name);
+  if (tab?.audit || tab?.prompt) {
+    echo(`The ${tab.name} tab is read-only.`, "say", 4000);
+    return;
+  }
+  const { from, to } = view.state.selection.main;
+  if (from === to) { echo("Select text with v or the mouse first.", "say", 5000); return; }
+  commentDraft = { buffer: opened.name, doc: view.state.doc.toString(), from, to };
+  openMinibuffer(`Comment · L${view.state.doc.lineAt(from).number}`, "", "comment");
+}
+
+/** Keep the anchor bound to the original document even if a tab or remote edit arrives. */
+async function submitComment(text) {
+  const draft = commentDraft;
+  if (!draft || draft.sending) return;
+  draft.sending = true;
+  try {
+    await flushed();
+    if (commentDraft !== draft) return;
+    if (opened?.name !== draft.buffer || view.state.doc.toString() !== draft.doc)
+      throw new Error("Selection changed. Copy your comment, press Esc and select again.");
+    await kit.send("buffer.comment", { buffer: draft.buffer, from: draft.from, to: draft.to,
+      version: CM.getSyncedVersion(view.state), text });
+    if (commentDraft === draft) closeMinibuffer();
+  } catch (error) {
+    if (commentDraft === draft) $("label").textContent = error.message;
+  } finally {
+    draft.sending = false;
+  }
+}
+
+/** Review notes on the cursor or selection, including overlapping comments. */
+function drawComments(state) {
+  const { from, to } = state.selection.main;
+  $("comments").textContent = state.field(spanField)
+    .filter(span => span.props.comment && (from === to
+      ? span.from <= from && from < span.to : span.from < to && span.to > from))
+    .map(span => `L${state.doc.lineAt(span.from).number} · ${span.props.comment}`).join("\n");
+}
+
+/** Add Buf's commands to the editor's Vim command line and Visual mode. */
+function defineVim() {
+  const { Vim } = CM;
+  Vim.defineEx("ask", "ask", (_cm, args) => {
+    const text = args.argString?.trim();
+    if (text) sendRequest(text);
+    else queueMicrotask(() => openMinibuffer("Ask", "", "command"));
+  });
+  Vim.defineEx("tabnew", "tabnew", (_cm, args) => newPage(args.argString?.trim()));
+  Vim.defineEx("write", "w", () => {
+    flushed().then(() => echo("Saved.", "say", 2500), (error) => echo(`Could not save: ${error.message}`, "error", 6000));
+  });
+  const closeCurrent = () => {
+    const tab = tabs.find(each => each.name === current?.name);
+    if (!tab) return;
+    if (tab.permanent) echo(`${tab.name} stays open.`, "say", 4000);
+    else queueMicrotask(() => closeTab(tab));
+  };
+  Vim.defineEx("bdelete", "bd", closeCurrent);
+  Vim.defineEx("quit", "q", closeCurrent);
+  Vim.defineEx("tabclose", "tabc", closeCurrent);
+  Vim.defineEx("ls", "ls", () => echo(`Open buffers: ${tabs.map(tab => tab.name).join(", ")}`, "say", 8000));
+  Vim.defineEx("help", "h", () => echo(":ask, Ctrl-K, Ctrl-Enter · :tabnew, :b, :bd, :ls, :w, gt/gT · v then gc comment · @fast/@max, [[tab]]", "say", 15000));
+  Vim.defineEx("buffer", "b", (_cm, args) => {
+    const query = args.argString?.trim();
+    if (!query) { echo(`Open buffers: ${tabs.map(tab => tab.name).join(", ")}`, "say", 6000); return; }
+    const exact = tabs.find(tab => tab.name === query);
+    if (exact) { queueMicrotask(() => show(exact.name)); return; }
+    const lower = query.toLowerCase();
+    const prefix = tabs.filter(tab => tab.name.toLowerCase().startsWith(lower));
+    const matches = prefix.length > 0 ? prefix : tabs.filter(tab => tab.name.toLowerCase().includes(lower));
+    if (matches.length === 1) queueMicrotask(() => show(matches[0].name));
+    else if (matches.length > 1) echo(`Matching buffers: ${matches.map(tab => tab.name).join(", ")}`, "say", 6000);
+    else echo(`Open buffers: ${tabs.map(tab => tab.name).join(", ")}`, "say", 6000);
+  });
+  for (const [key, delta] of [["gt", 1], ["gT", -1]]) {
+    const action = delta > 0 ? "bufNext" : "bufPrevious";
+    Vim.defineAction(action, () => {
+      const index = tabs.findIndex(tab => tab.name === current?.name);
+      if (index >= 0) queueMicrotask(() => show(tabs[(index + delta + tabs.length) % tabs.length].name));
+    });
+    Vim.mapCommand(key, "action", action, {}, { context: "normal" });
+  }
+  Vim.defineAction("bufComment", startComment);
+  Vim.mapCommand("gc", "action", "bufComment", {}, { context: "visual" });
+}
+
+// ── Asking and commands ───────────────────────────────────────────────
+async function ask() {
+  if (!view || !opened || thinking || asking) return;
+  asking = true;
+  drawEcho();
+  try {
+    for (let tries = 0; tries < 40; tries++) {
+      await flushed();
+      const { from, to } = view.state.selection.main;
+      try {
+        await kit.send("buffer.ask", { buffer: opened.name, version: CM.getSyncedVersion(view.state), from, to });
+        return;
+      } catch (error) {
+        if (!/behind/.test(error.message)) throw error;
+        await pause(80);
+        catchUp();
+      }
+    }
+    throw new Error("the buffer is busy; try again");
+  } catch (error) {
+    echo(`Could not ask: ${error.message}`, "error", 6000);
+  } finally {
+    asking = false;
+    drawEcho();
+  }
+}
+
+/** Runs a command of the buffer's mode at `pos`, once the agent has every
+ * change (a field's text, say). */
+async function command(name, pos) {
+  if (!opened) return;
+  const buffer = opened.name;
+  try {
+    await flushed();
+    await kit.send("buffer.command", { buffer, command: name, pos });
+  } catch (error) {
+    echo(`${name}: ${error.message}`, "error", 6000);
+  }
+}
+
+/** The innermost span at `pos`, or one that ends there (the cursor at the
+ * end of a line of an action). */
+function spanAt(state, pos) {
+  let best = null;
+  for (const span of state.field(spanField)) {
+    const inside = span.from <= pos && pos < span.to;
+    const atEnd = pos === span.to;
+    if (!inside && !atEnd) continue;
+    const score = (inside ? 0 : 1e9) + (span.to - span.from);
+    if (!best || score < best.score) best = { span, score };
+  }
+  return best ? best.span : null;
+}
+
+/** What a key does at the cursor: a span's key, a span's action on Enter,
+ * or the mode's key in read-only text. */
+function keyCommand(state, key) {
+  const pos = state.selection.main.head;
+  const span = spanAt(state, pos);
+  const props = span ? span.props : {};
+  if (props.keys?.[key]) return props.keys[key];
+  if (key === "Enter" && props.action) return props.action;
+  const modeKey = opened?.keys?.[key];
+  if (modeKey && (opened.readOnly || props.readOnly)) return modeKey;
+  return null;
+}
+
+// ── Images ────────────────────────────────────────────────────────────
+const shown = new Map();
+const fileUrl = (path) => `files/${path.split("/").map(encodeURIComponent).join("/")}`;
+function showImage(path, img, frame) {
+  if (!shown.has(path)) shown.set(path, kit.send("image.show", { path }).catch(() => false));
+  shown.get(path).then((ok) => {
+    if (!ok) { missing(frame, path); return; }
+    const started = Date.now();
+    img.onerror = () => {
+      if (Date.now() - started > FILE_GIVE_UP_MS) { missing(frame, path); return; }
+      setTimeout(() => { img.src = ""; img.src = fileUrl(path); }, FILE_RETRY_MS);
+    };
+    img.src = fileUrl(path);
+  });
+}
+function missing(frame, path) {
+  const note = document.createElement("div");
+  note.className = "missing";
+  note.textContent = path.startsWith("uploads/")
+    ? `${path} is not in this chat: it was attached in another one.`
+    : `${path} could not be shown.`;
+  frame.replaceChildren(note);
+}
+function widthOf(attributes) {
+  const match = attributes ? WIDTH.exec(attributes) : null;
+  return match ? Math.max(5, Math.min(100, Number(match[1]))) : null;
+}
+function withWidth(attributes, percent) {
+  if (attributes && WIDTH.test(attributes)) return attributes.replace(WIDTH, `width=${percent}%`);
+  if (attributes) return attributes.replace(/\}$/, ` width=${percent}%}`);
+  return `{width=${percent}%}`;
+}
+/** Drags a Markdown image's corner, then rewrites its line's width. */
+function resize(event, editor, box, frame, handle) {
+  if (thinking) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const full = box.getBoundingClientRect().width;
+  const start = frame.getBoundingClientRect().width;
+  const x = event.clientX;
+  let percent = Math.round((start / full) * 100);
+  const label = document.createElement("span");
+  label.className = "cm-width";
+  frame.append(label);
+  handle.classList.add("dragging");
+  handle.setPointerCapture(event.pointerId);
+  const move = (moved) => {
+    percent = Math.max(5, Math.min(100, Math.round(((start + moved.clientX - x) / full) * 100)));
+    frame.style.width = `${percent}%`;
+    label.textContent = `${percent}%`;
+  };
+  const end = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", end);
+    handle.removeEventListener("pointercancel", end);
+    handle.classList.remove("dragging");
+    label.remove();
+    const line = editor.state.doc.lineAt(editor.posAtDOM(box));
+    const match = IMAGE_LINE.exec(line.text);
+    if (!match) return;
+    const text = `${match[1]}${withWidth(match[4], percent)}`;
+    if (text !== line.text) editor.dispatch({ changes: { from: line.from, to: line.to, insert: text }, userEvent: "input.resize" });
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+}
+
+// ── The editor ────────────────────────────────────────────────────────
+let refresh, flash, unflash, setSpans, setMeta, spanField, spanDecorations, markdownPreview, agentMarks, highlight;
+let markdownMode, keysMode;
+let ImageWidget, CheckWidget;
+
+function defineEditor() {
+  refresh = CM.StateEffect.define();
+  flash = CM.StateEffect.define();
+  unflash = CM.StateEffect.define();
+  setSpans = CM.StateEffect.define();
+  setMeta = CM.StateEffect.define();
+  markdownMode = new CM.Compartment();
+  keysMode = new CM.Compartment();
+
+  ImageWidget = class extends CM.WidgetType {
+    constructor(path, alt, width, block, resizable) {
+      super();
+      Object.assign(this, { path, alt, width, block, resizable });
+      const size = sizes[path];
+      this.size = size ? `${size.width}x${size.height}` : "";
+    }
+    eq(other) {
+      return other.path === this.path && other.alt === this.alt && other.width === this.width && other.size === this.size && other.block === this.block;
+    }
+    toDOM(editor) {
+      const box = document.createElement(this.block ? "div" : "span");
+      box.className = this.block ? "cm-image" : "cm-image cm-image-inline";
+      const frame = document.createElement("span");
+      frame.className = "cm-image-frame";
+      frame.style.display = "block";
+      const size = sizes[this.path];
+      if (!this.block) box.style.width = `${this.width ?? 30}%`;
+      frame.style.width = this.block ? (this.width === null ? (size ? `min(100%, ${size.width}px)` : "100%") : `${this.width}%`) : "100%";
+      const img = document.createElement("img");
+      img.alt = this.alt;
+      img.draggable = false;
+      if (size) img.style.aspectRatio = `${size.width} / ${size.height}`;
+      img.addEventListener("load", () => { img.classList.add("loaded"); editor.requestMeasure(); });
+      frame.append(img);
+      if (this.resizable) {
+        const handle = document.createElement("span");
+        handle.className = "cm-resize";
+        handle.title = "Drag to resize";
+        handle.addEventListener("pointerdown", (event) => resize(event, editor, box, frame, handle));
+        frame.append(handle);
+      }
+      box.append(frame);
+      showImage(this.path, img, frame);
+      return box;
+    }
+    ignoreEvent(event) {
+      return event.target instanceof Element && event.target.classList.contains("cm-resize");
+    }
+  };
+
+  CheckWidget = class extends CM.WidgetType {
+    constructor(checked) { super(); this.checked = checked; }
+    eq(other) { return other.checked === this.checked; }
+    toDOM(editor) {
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.className = "cm-check";
+      box.checked = this.checked;
+      box.setAttribute("aria-label", "Done");
+      box.addEventListener("mousedown", (event) => event.preventDefault());
+      box.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (thinking) return;
+        const line = editor.state.doc.lineAt(editor.posAtDOM(box));
+        const match = TASK_ITEM.exec(line.text);
+        if (!match) return;
+        const at = line.from + match[1].length + 1;
+        editor.dispatch({ changes: { from: at, to: at + 1, insert: this.checked ? " " : "x" }, userEvent: "input.check" });
+      });
+      return box;
+    }
+    ignoreEvent() { return true; }
+  };
+
+  /** The spans, in this editor's positions: set from the agent's, then
+   * moved with every change until the next set. */
+  spanField = CM.StateField.define({
+    create: () => [],
+    update(spans, tr) {
+      for (const effect of tr.effects) if (effect.is(setSpans)) return effect.value;
+      return tr.docChanged ? mapSpans(spans, tr.changes) : spans;
+    },
+  });
+
+  /** How the spans look: faces, actions, buttons, fields, images. */
+  const drawSpans = (state) => {
+    const { Decoration } = CM;
+    const decorations = [];
+    for (const span of state.field(spanField)) {
+      const { props } = span;
+      if (span.from >= span.to || span.to > state.doc.length) continue;
+      if (props.image) {
+        const text = state.doc.sliceString(span.from, span.to);
+        const line = state.doc.lineAt(span.from);
+        const block = line.from === span.from && line.to === span.to;
+        decorations.push(Decoration.replace({
+          widget: new ImageWidget(props.image.path, text, props.image.width, block, false),
+          block,
+        }).range(span.from, span.to));
+        continue;
+      }
+      const classes = [];
+      if (props.face) classes.push(`f-${props.face}`);
+      if (props.button) classes.push("f-button");
+      if (props.action && !props.button) classes.push("f-action");
+      if (props.field) classes.push("f-field");
+      if (props.comment) classes.push("cm-comment");
+      if (classes.length > 0) decorations.push(Decoration.mark({ class: classes.join(" ") }).range(span.from, span.to));
+    }
+    return Decoration.set(decorations, true);
+  };
+  spanDecorations = CM.StateField.define({
+    create: drawSpans,
+    update(decorations, tr) {
+      if (tr.docChanged || tr.effects.some((effect) => effect.is(setSpans) || effect.is(refresh))) return drawSpans(tr.state);
+      return decorations;
+    },
+    provide: (field) => CM.EditorView.decorations.from(field),
+  });
+
+  /** A Markdown buffer's live preview: images, checkboxes, heading sizes,
+   * and marks hidden except on the lines with the cursor. */
+  const decorate = (state) => {
+    const { Decoration } = CM;
+    const tree = CM.ensureSyntaxTree(state, state.doc.length, 200) || CM.syntaxTree(state);
+    const active = new Set();
+    for (const range of state.selection.ranges) {
+      const last = state.doc.lineAt(range.to).number;
+      for (let n = state.doc.lineAt(range.from).number; n <= last; n++) active.add(n);
+    }
+    const decorations = [];
+    const imageLines = new Set();
+    for (let n = 1; n <= state.doc.lines; n++) {
+      const line = state.doc.line(n);
+      const image = IMAGE_LINE.exec(line.text);
+      if (image) {
+        imageLines.add(n);
+        const widget = new ImageWidget(image[3], image[2], widthOf(image[4]), true, true);
+        decorations.push(active.has(n)
+          ? Decoration.widget({ widget, block: true, side: 1 }).range(line.to)
+          : Decoration.replace({ widget, block: true }).range(line.from, line.to));
+        continue;
+      }
+      const task = TASK_ITEM.exec(line.text);
+      if (task) {
+        const from = line.from + task[1].length;
+        decorations.push(Decoration.replace({ widget: new CheckWidget(task[2] !== " ") }).range(from, from + 3));
+      }
+    }
+    tree.iterate({
+      enter(node) {
+        const line = state.doc.lineAt(node.from);
+        if (imageLines.has(line.number)) return;
+        const heading = /^ATXHeading(\d)$/.exec(node.name);
+        if (heading) decorations.push(Decoration.line({ class: `cm-h${heading[1]}` }).range(line.from));
+        if (active.has(line.number)) return;
+        if (node.name === "HeaderMark") {
+          const to = Math.min(node.to + 1, line.to);
+          if (node.from < to) decorations.push(Decoration.replace({}).range(node.from, to));
+        } else if (node.name === "EmphasisMark" || node.name === "StrikethroughMark") {
+          if (node.from < node.to) decorations.push(Decoration.replace({}).range(node.from, node.to));
+        }
+      },
+    });
+    return Decoration.set(decorations, true);
+  };
+  const activeLineKey = (state) =>
+    state.selection.ranges
+      .map((range) => `${state.doc.lineAt(range.from).number}-${state.doc.lineAt(range.to).number}`)
+      .join(",");
+  markdownPreview = CM.StateField.define({
+    create: (state) => ({ decorations: decorate(state), activeKey: activeLineKey(state) }),
+    update(prev, tr) {
+      if (tr.docChanged || tr.effects.some((effect) => effect.is(refresh)))
+        return { decorations: decorate(tr.state), activeKey: activeLineKey(tr.state) };
+      if (tr.selection) {
+        const nextKey = activeLineKey(tr.state);
+        if (nextKey !== prev.activeKey) return { decorations: decorate(tr.state), activeKey: nextKey };
+      }
+      return prev;
+    },
+    provide: (field) => CM.EditorView.decorations.from(field, (value) => value.decorations),
+  });
+
+  agentMarks = CM.StateField.define({
+    create: () => CM.Decoration.none,
+    update(marks, tr) {
+      let next = marks.map(tr.changes);
+      for (const effect of tr.effects) {
+        if (effect.is(flash))
+          next = next.update({ add: effect.value.map(([from, to]) => CM.Decoration.mark({ class: "cm-agent" }).range(from, to)), sort: true });
+        if (effect.is(unflash)) next = CM.Decoration.none;
+      }
+      return next;
+    },
+    provide: (field) => CM.EditorView.decorations.from(field),
+  });
+
+  const { tags } = CM;
+  highlight = CM.HighlightStyle.define([
+    { tag: tags.heading, fontWeight: "700" },
+    { tag: tags.strong, fontWeight: "700" },
+    { tag: tags.emphasis, fontStyle: "italic" },
+    { tag: tags.strikethrough, textDecoration: "line-through" },
+    { tag: tags.link, color: "var(--accent)" },
+    { tag: tags.url, color: "var(--muted)" },
+    { tag: tags.monospace, background: "var(--code)", borderRadius: "3px" },
+    { tag: tags.quote, color: "var(--muted)", fontStyle: "italic" },
+    { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], color: "var(--muted)" },
+  ]);
+}
+
+/** The person's own edits: typing, deleting, pasting, undo. Not changes
+ * that arrive from the agent. */
+const byPerson = (tr) => tr.annotation(CM.Transaction.userEvent) !== undefined;
+
+/** Keeps the person's edits out of read-only text: all of a read-only
+ * buffer but its fields, and read-only spans of an editable one. Typing
+ * waits while a turn runs. */
+function readOnlyFilter() {
+  return CM.EditorState.changeFilter.of((tr) => {
+    if (!tr.docChanged || !byPerson(tr)) return true;
+    if (thinking) return false;
+    const spans = tr.startState.field(spanField);
+    if (opened?.readOnly) {
+      let inFields = true;
+      tr.changes.iterChangedRanges((fromA, toA) => {
+        if (!spans.some((span) => span.props.field && span.from <= fromA && toA <= span.to)) inFields = false;
+      });
+      return inFields;
+    }
+    const locked = [];
+    for (const span of spans) if (span.props.readOnly) locked.push(span.from, span.to);
+    return locked.length === 0 ? true : locked;
+  });
+}
+
+let lastKeysSig = "";
+/** The keys of the buffer and its spans, and Enter on an action, as a
+ * keymap above CodeMirror's own. */
+function keyNames() {
+  const keys = new Set(["Enter", ...Object.keys(opened?.keys || {})]);
+  for (const span of current?.spans || []) for (const key of Object.keys(span.props.keys || {})) keys.add(key);
+  return [...keys].sort();
+}
+function keyBindings(list = keyNames()) {
+  return CM.Prec.highest(CM.keymap.of(list.map((key) => ({
+    key,
+    run: (editor) => {
+      const name = keyCommand(editor.state, key);
+      if (!name) return false;
+      command(name, editor.state.selection.main.head);
+      return true;
+    },
+  }))));
+}
+function reconfigureKeys() {
+  if (!view) return;
+  const list = keyNames();
+  const sig = list.join("\0");
+  if (sig === lastKeysSig) return;
+  lastKeysSig = sig;
+  view.dispatch({ effects: keysMode.reconfigure(keyBindings(list)) });
+}
+
+/** Starts the turn and tells CodeMirror the key was handled. */
+function askFromEditor() {
+  void ask();
+  return true;
+}
+
+function createState(text, version, buffer) {
+  const markdown = buffer.syntax === "markdown";
+  return CM.EditorState.create({
+    doc: text,
+    extensions: [
+      CM.collab({ startVersion: version }),
+      CM.history(),
+      CM.drawSelection(),
+      markdownMode.of(markdown ? [CM.markdown({ base: CM.markdownLanguage }), markdownPreview] : []),
+      CM.syntaxHighlighting(highlight),
+      CM.EditorView.lineWrapping,
+      CM.EditorView.editorAttributes.of({ class: buffer.readOnly ? "cm-readonly" : "" }),
+      buffer.readOnly ? [] : CM.placeholder("Write anything…"),
+      spanField,
+      spanDecorations,
+      agentMarks,
+      readOnlyFilter(),
+      keysMode.of(keyBindings()),
+      CM.vim({ status: true }),
+      CM.keymap.of([
+        { key: "Ctrl-Enter", run: askFromEditor },
+        { mac: "Cmd-Enter", run: askFromEditor },
+        ...CM.defaultKeymap,
+        ...CM.historyKeymap,
+        CM.indentWithTab,
+      ]),
+      CM.EditorView.domEventHandlers({
+        mousedown(event, editor) {
+          const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY });
+          if (pos === null) return false;
+          const span = editor.state.field(spanField).find((s) => s.from <= pos && pos < s.to && (s.props.action || s.props.button));
+          if (!span?.props.action) return false;
+          event.preventDefault();
+          editor.dispatch({ selection: { anchor: pos } });
+          command(span.props.action, pos);
+          return true;
+        },
+      }),
+      CM.EditorView.updateListener.of((update) => {
+        if (update.docChanged) scheduleSend();
+        if (update.selectionSet || update.docChanged || update.transactions.some(tr => tr.effects.some(e => e.is(setSpans)))) drawComments(update.state);
+        if (update.transactions.some((tr) => tr.effects.some((effect) => effect.is(setMeta) || effect.is(setSpans))))
+          queueMicrotask(reconfigureKeys);
+      }),
+    ],
+  });
+}
+
+async function start() {
+  CM = window.CM;
+  defineVim();
+  defineEditor();
+  drawEcho();
+  sync();
+  preload();
+}
+
+// ── Startup ───────────────────────────────────────────────────────────
+// CodeMirror is a bundle asset beside this document, so the editor opens
+// without waiting for the agent; `ready` tells the agent which chat opened.
+drawEcho();
+if (window.CM) start().catch((error) => echo(`The buffer could not open: ${error.message}`, "error"));
+else echo("The editor did not load.", "error");
+kit.send("ready").catch(() => {});
+</script>
+</body>
+</html>

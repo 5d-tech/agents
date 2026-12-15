@@ -1,0 +1,41 @@
+{
+  "manifestVersion": 1,
+  "name": "Appointment-Preper",
+  "displayName": "Appointment Preper",
+  "version": "0.5.1",
+  "about": {
+    "summary": "A calm helper that gets you ready for a visit to the doctor, one small step at a time.",
+    "description": "June helps you get ready for a visit to the doctor. June asks about your symptoms, your medicines and the questions you want to ask, one small step at a time, and keeps your own words. At the end you get a clear summary to bring with you. June does not diagnose or give medical advice."
+  },
+  "visuals": {
+    "creatorColor": "#3e6a53",
+    "icon": "icon.png"
+  },
+  "files": [
+    "SOUL.md",
+    "SYSTEM.md",
+    "OPENING.md",
+    "icon.png",
+    "dist/**",
+    "scene/**",
+    ".agents/**"
+  ],
+  "runtime": {
+    "memory": ["owned"],
+    "mcp": {},
+    "web": [],
+    "userSummary": [],
+    "pay": [],
+    "model": {
+      "capabilities": ["tool_use"]
+    }
+  },
+  "meta": {
+    "harness": "pi",
+    "tags": ["health", "appointments", "accessibility"]
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

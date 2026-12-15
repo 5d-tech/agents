@@ -1,0 +1,12 @@
+{
+  "id": "cue-3",
+  "cues": [
+    { "nod": true },
+    { "gesture": "right" },
+    { "open": { "shelf": "repercussion", "book": 3 } },
+    {
+      "pose": "auto",
+      "say": "Shelved in red book 3, in your words. Close it when you have read it over."
+    }
+  ]
+}

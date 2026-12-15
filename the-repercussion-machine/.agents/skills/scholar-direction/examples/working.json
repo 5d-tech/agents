@@ -1,0 +1,12 @@
+{
+  "id": "cue-4",
+  "cues": [
+    {
+      "expression": "pondering",
+      "pose": "chin",
+      "thought": true,
+      "motes": "surge",
+      "say": "Let me read every volume together."
+    }
+  ]
+}

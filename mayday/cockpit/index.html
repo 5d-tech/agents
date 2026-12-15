@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayday</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <section id="outside">
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <div id="flight-info"></div>
+      <div id="hud-buttons">
+        <button id="voice" type="button" title="Read the controller's calls aloud">🔊 Voice</button>
+        <button id="pause" type="button" title="Pause (P)">⏸ Pause</button>
+      </div>
+    </div>
+    <div id="warnings"></div>
+    <div id="overlay" hidden>
+      <div class="card">
+        <h1 id="overlay-title"></h1>
+        <p id="overlay-text"></p>
+        <p id="overlay-score"></p>
+        <button id="overlay-button" type="button"></button>
+        <p class="keys">Arrow keys: yoke · + / −: throttle · [ / ]: trim · F / Shift+F: flaps · G: gear · B: brakes · P: pause</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel">
+    <div id="gauges">
+      <figure><canvas id="g-airspeed"></canvas><figcaption>Airspeed</figcaption></figure>
+      <figure><canvas id="g-attitude"></canvas><figcaption>Attitude</figcaption></figure>
+      <figure><canvas id="g-altimeter"></canvas><figcaption>Altimeter</figcaption></figure>
+      <figure><canvas id="g-heading"></canvas><figcaption>Heading</figcaption></figure>
+      <figure><canvas id="g-vsi"></canvas><figcaption>Vertical speed</figcaption></figure>
+      <figure><canvas id="g-map"></canvas><figcaption>Map</figcaption></figure>
+    </div>
+
+    <div id="controls">
+      <div class="control" data-control="yoke" id="yoke-box">
+        <canvas id="yoke"></canvas>
+        <span class="name">Yoke</span>
+        <span class="hint">drag here or on the window</span>
+        <div class="control mini" data-control="brakes">
+          <button id="brakes" type="button" title="Hold to brake (B)">BRAKES</button>
+        </div>
+      </div>
+      <div class="control" data-control="throttle" id="throttle-box">
+        <input id="throttle" type="range" min="0" max="100" step="1" value="60" aria-label="Throttle">
+        <span class="name">Throttle</span>
+        <span class="hint" id="throttle-value">60%</span>
+      </div>
+      <div class="control" data-control="trim" id="trim-box">
+        <button id="trim-up" type="button" title="Trim nose up (])">▲<small>nose up</small></button>
+        <div id="trim-wheel"><div id="trim-mark"></div></div>
+        <button id="trim-down" type="button" title="Trim nose down ([)">▼<small>nose down</small></button>
+        <span class="name">Trim</span>
+      </div>
+      <div class="control" data-control="flaps" id="flaps-box">
+        <div id="flaps">
+          <button type="button" data-flaps="0">0°</button>
+          <button type="button" data-flaps="1">10°</button>
+          <button type="button" data-flaps="2">20°</button>
+          <button type="button" data-flaps="3">30°</button>
+        </div>
+        <span class="name">Flaps</span>
+      </div>
+      <div class="control" data-control="gear" id="gear-box">
+        <button id="gear" type="button" title="Gear (G)"><span id="gear-knob">◉</span><span id="gear-label">UP</span></button>
+        <div id="gear-lights"><i></i><i></i><i></i></div>
+        <span class="name">Gear</span>
+      </div>
+    </div>
+
+    <div id="radio" class="control" data-control="radio">
+      <div id="radio-head">
+        <span id="frequency">APPROACH 119.10</span>
+        <span id="phase"></span>
+      </div>
+      <div id="assigned"></div>
+      <div id="log" aria-live="polite"></div>
+      <div id="quick">
+        <button type="button" data-say="Mayday, mayday, mayday! The pilot has passed out and I don't know how to fly!">Mayday!</button>
+        <button type="button" data-say="Say again? I didn't understand.">Say again?</button>
+        <button type="button" data-say="Done. What next?">Done</button>
+        <button type="button" data-say="I'm scared. I don't think I can do this.">I'm scared</button>
+      </div>
+      <div id="tx">
+        <input id="say" type="text" maxlength="400" placeholder="Talk to the controller…" autocomplete="off">
+        <button id="send" type="button">Transmit</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="cockpit.js"></script>
+</body>
+</html>

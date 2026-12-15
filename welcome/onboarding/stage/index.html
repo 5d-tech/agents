@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The agent's icon in the scene's chat: embedded by the build -->
+<meta name="scene-asset" data-name="avatar" content="chat/avatar.png">
+<title>Welcome</title>
+<!-- build: Welcome's scene: one installation for everything after
+     Agency's chat. engine/build/build-stage.ts inlines every stylesheet and
+     script into dist/stage.html (links starting @engine/ point into
+     engine/stage/); `type="module"` scripts are bundled with what they import,
+     on the page's one three.js. Fonts are files of the bundle (fonts/).
+
+     What's on it, bottom to top:
+       #room      the other side: the waves (#world), the blob (presence.js),
+                  the reel and the finale, the blob's words, captions
+       #chat      the scene's own chat, in Agency's look (chat/), with the
+                  crack in its glass (break/)
+       #gl        the break, the wormhole and the dive (break/rift.js),
+                  added by the break when it's needed
+     Agency's composer stays under the scene: the person types there. -->
+<!-- The first frame is the chat's dressed ground (chat.css), never white,
+     in the device's theme -->
+<style>
+html, body { background: linear-gradient(165deg, #f8e6d8, #f4f1ea 55%, #f1e8db); }
+@media (prefers-color-scheme: dark) {
+  html, body { background: linear-gradient(165deg, #1d1511, #121110 55%, #1a1412); }
+}
+</style>
+<link rel="stylesheet" href="@engine/kit/tokens.css">
+<link rel="stylesheet" href="@engine/kit/base.css">
+<link rel="stylesheet" href="@engine/kit/stage.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="chat/chat.css">
+<link rel="stylesheet" href="break/break.css">
+<link rel="stylesheet" href="words/words.css">
+<link rel="stylesheet" href="look/look.css">
+<link rel="stylesheet" href="reel/reel.css">
+<link rel="stylesheet" href="finale/finale.css">
+<link rel="stylesheet" href="expanse/airhockey.css">
+<link rel="stylesheet" href="expanse/fonts/doto.css">
+<link rel="stylesheet" href="expanse/globe.css">
+<link rel="stylesheet" href="expanse/panel.css">
+<link rel="stylesheet" href="beat/fonts/beat-fonts.css">
+<link rel="stylesheet" href="beat/beat.css">
+<link rel="stylesheet" href="talk/talk.css">
+<link rel="stylesheet" href="play/play.css">
+<link rel="stylesheet" href="sound/sfx.css">
+<link rel="stylesheet" href="aside/aside.css">
+</head>
+<body data-announce-open="part.opened">
+<div class="room" id="room" data-captions="bottom">
+  <div class="shot" id="shot">
+    <canvas id="world" aria-hidden="true"></canvas>
+    <!-- The reel's and the finale's renderer (reel/), over the waves, under the blob -->
+    <div id="reel" class="reelhost"></div>
+    <span class="home" id="home" aria-hidden="true"></span>
+  </div>
+  <div class="caption" id="caption" aria-live="polite"></div>
+  <div class="stage-choices" id="stage-choices"></div>
+  <div class="you-said" id="you-said" aria-live="polite"></div>
+</div>
+
+<!-- The scene's own chat: Agency hides its timeline while the scene is up,
+     so the scene draws the conversation itself, in Agency's look. -->
+<section class="chat" id="chat">
+  <div class="ground" id="ground" aria-hidden="true"><i class="g g1"></i><i class="g g2"></i><i class="g g3"></i><i class="grain"></i></div>
+  <canvas id="crackfx" aria-hidden="true"></canvas>
+  <div class="scroll" id="scroll"><div class="column" id="column" aria-live="polite"></div></div>
+</section>
+
+<!-- Silent: nothing in the scene but the beatmaker makes a sound -->
+<script src="look/silent.js"></script>
+<!-- The scene's sound effects (the beatmaker has its own music) -->
+<script src="sound/sfx.js"></script>
+<!-- The kit: the mood, camera, waves, blob, playfield and captions -->
+<script src="@engine/kit/perf.js"></script>
+<script src="@engine/kit/core.js"></script>
+<script src="@engine/kit/mood.js"></script>
+<script src="@engine/kit/camera.js"></script>
+<script src="@engine/kit/world.js"></script>
+<script src="@engine/kit/presence.js"></script>
+<script src="@engine/kit/motion.js"></script>
+<script src="@engine/kit/field.js"></script>
+<script src="@engine/kit/captions.js"></script>
+<script src="@engine/runtime/three.js"></script>
+<script src="@engine/runtime/matter.js"></script>
+<!-- Welcome's chat, the blob's words, and the look receding -->
+<script src="chat/chat.js"></script>
+<script src="words/words.js"></script>
+<script src="look/look.js"></script>
+<script src="@engine/scene.js"></script>
+<!-- The break: the bubbles fall, the crack, the wormhole, the other side -->
+<script src="break/crack.js"></script>
+<script src="break/paint.js"></script>
+<script type="module" src="break/rift.js"></script>
+<script src="break/arrive.js"></script>
+<!-- The reel and the finale -->
+<script type="module" src="reel/reel.js"></script>
+<script type="module" src="finale/finale.js"></script>
+<!-- The interactive agents: air hockey, the globe, the beatmaker -->
+<script src="expanse/airhockey.js"></script>
+<script src="expanse/globe-land.js"></script>
+<script src="expanse/globe-sky.js"></script>
+<script src="expanse/globe.js"></script>
+<script src="expanse/ask.js"></script>
+<script src="expanse/tip.js"></script>
+<script src="expanse/images.js"></script>
+<script src="expanse/panel.js"></script>
+<script src="../beat/arrange.js"></script>
+<script src="beat/world.js"></script>
+<script src="beat/console.js"></script>
+<script src="beat/beat.js"></script>
+<!-- After the welcome: the conversation as a trail in the room -->
+<script src="talk/talk.js"></script>
+<!-- Playing again after the welcome: Back to chat -->
+<script src="play/play.js"></script>
+<!-- Typing while the welcome plays: the blob's aside, and the note -->
+<script src="aside/aside.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# The link to the run logs (scripts/setup.sh).
+runs
+# Built by scripts/build.ts, and packed by aex.
+agents/*/dist/
+*.axe
+.DS_Store
+*.ai

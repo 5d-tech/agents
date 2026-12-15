@@ -1,0 +1,25 @@
+{
+  "name": "mayday",
+  "displayName": "Mayday",
+  "version": "0.2.0",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "The pilot has passed out. Air traffic control talks you down.",
+    "description": "A cockpit simulator: you take over a small single-engine plane after the pilot passes out, and an approach controller guides you over the radio, from the first mayday call to stopping on the runway. Every flight starts somewhere new."
+  },
+  "files": ["dist/agent.js", "dist/cockpit/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "description": "The controller's voice: short, calm radio calls."
+      }
+    },
+    "memory": [],
+    "mcp": {}
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

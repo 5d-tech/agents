@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "name": "triage",
+  "version": "0.1.0",
+  "about": {
+    "summary": "A to-do inbox that routes what you type with a decision model: to-dos and ticks in code, questions to the assistant."
+  },
+  "files": ["dist/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["deepseek/deepseek-v4-flash"],
+        "capabilities": ["tool_use"],
+        "description": "Answers what the router sends to the conversation."
+      },
+      "triage": {
+        "type": "systemone",
+        "recommended": ["typesafe/jev-latest"],
+        "description": "Routes each line the person types, and scores how urgent it is."
+      }
+    },
+    "mcp": {}
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

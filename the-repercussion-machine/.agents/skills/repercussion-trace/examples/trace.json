@@ -1,0 +1,47 @@
+{
+  "title": "Repercussions: a Crown iron mine",
+  "pages": [
+    {
+      "title": "Verdict",
+      "body": "**Strained**, but repairable. A Crown mine answers the canon's open question of where Crown steel comes from (The Southern Crowns, p. 1), and in doing so it breaks the League's claim to hold *the only* iron south of the ice (The Iron League, p. 1). The smallest repair: the mine is newly found, and The Iron League says its claim held until now."
+    },
+    {
+      "title": "Load-bearing assumptions",
+      "body": "- The mine is in Crown land, south of the river.\n- It yields enough ore to matter to an army.\n- The League learns of it, sooner or later."
+    },
+    {
+      "title": "Direct fallout",
+      "body": "The League's monopoly ends. Its toll at Kessel Ford (The Iron League, p. 2) was tolerated because the Crowns needed League iron; a Crown with its own ore has less reason to pay, and the other two Crowns have a reason to court it."
+    },
+    {
+      "title": "Secondary consequences",
+      "body": "If the League's leverage falls, then the forty-year peace since the Old War (The Southern Crowns, p. 2) rests on something else, or it ends. The League must either buy the mine, sabotage it, or march south through the passes that broke the Crowns. I stopped at the second step: the canon says nothing of the League's army."
+    },
+    {
+      "title": "Conflicts with canon",
+      "body": "One. \"The only iron south of the ice\" (The Iron League, p. 1) cannot stand beside a working Crown mine unless the line means *the only iron known* until now."
+    },
+    {
+      "title": "Openings",
+      "body": "A surveyor who found the vein and has not yet told her king. League agents sent south to buy silence. A Crown that hides its mine from the other two."
+    }
+  ],
+  "cue": {
+    "id": "trace-1",
+    "cues": [
+      {
+        "thought": false,
+        "motes": true,
+        "pose": "auto",
+        "expression": "concerned",
+        "say": "Strained, but repairable. A Crown mine ends the League's claim to the only iron south of the ice."
+      },
+      { "gesture": "right" },
+      { "open": { "shelf": "lore", "book": 2 } },
+      {
+        "say": "The trace is in the Lore Library: the toll loses its leverage, and the peace since the Old War must rest on something else."
+      },
+      { "expression": "neutral", "pose": "auto" }
+    ]
+  }
+}

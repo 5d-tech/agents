@@ -1,0 +1,104 @@
+/* The title drop (finale.js): the wall and the light on one canvas, the
+   category names and the mark as real text over it. */
+
+/* The finale's faces, files of the bundle (fonts/): Bebas Neue for the
+   category names, Fraunces for the wall's scenes. Both SIL OFL 1.1
+   (BebasNeue-OFL.txt, Fraunces-OFL.txt beside them), latin only. */
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("fonts/bebas-neue.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/fraunces.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/fraunces-italic.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: italic;
+  font-display: block;
+}
+
+.finale {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.finale.on {
+  opacity: 1;
+}
+.finale-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* The categories, at speed */
+.finale-cats {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+}
+.finale-cats .fc {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  font:
+    400 clamp(72px, 10vw, 168px) / 1 "Bebas Neue",
+    Impact,
+    sans-serif;
+  letter-spacing: 0.015em;
+  color: #f7f3ec;
+  white-space: nowrap;
+  text-shadow: 0 6px 48px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* The wordmark, over the wormhole (finale.js): each letter's outline drawn
+   in light, then filled. Real SVG, so it's sharp at any pixel ratio. */
+.finale-logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(54vw, 62vh * 5.18, 720px);
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  color: #f6f1e7;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.finale-logo path {
+  fill: currentColor;
+  fill-rule: evenodd;
+  fill-opacity: 0;
+  stroke: #fff1e8;
+  stroke-width: 3.6;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+/* Its glow: a blurred copy under it, so the letters stay crisp. */
+.finale-logo.fl-glow {
+  filter: blur(14px);
+  color: #ff9a6e;
+}
+.finale-logo.fl-glow path {
+  stroke: #ff9a6e;
+  stroke-width: 10;
+}

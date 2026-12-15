@@ -1,0 +1,17 @@
+{
+  "name": "hallucination-chess",
+  "version": "0.1.0",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A runtime-backed chess agent that plays legal chess using SAN moves and durable FEN state.",
+    "description": "Play White by sending standard algebraic notation such as e4, Nf3, or O-O. The agent plays Black and explains each move."
+  },
+  "runtime": {
+    "memory": [],
+    "mcp": {}
+  },
+  "entrypoint": "bun agent.bundle.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

@@ -1,0 +1,148 @@
+/* The baccarat table's own pieces: the bet buttons on the rail (Player
+   blue, Banker red, Tie green, like the bead road) and the bead road. */
+
+.bc {
+  --felt: #5e1424;
+  --player: #3d7fd9;
+  --banker: #d9473d;
+  --tie: #3aa66b;
+}
+
+.bc-bets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.bc-bet {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  min-width: 84px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+  color: #fff3cf;
+  background: #ffffff0c;
+  border: 1px solid var(--panel-line);
+  font-family: system-ui, sans-serif;
+}
+.bc-bet.player {
+  border-color: color-mix(in srgb, var(--player) 70%, transparent);
+}
+.bc-bet.banker {
+  border-color: color-mix(in srgb, var(--banker) 70%, transparent);
+}
+.bc-bet.tie {
+  border-color: color-mix(in srgb, var(--tie) 70%, transparent);
+}
+.bc-bet.placed.player {
+  background: color-mix(in srgb, var(--player) 30%, transparent);
+}
+.bc-bet.placed.banker {
+  background: color-mix(in srgb, var(--banker) 30%, transparent);
+}
+.bc-bet.placed.tie {
+  background: color-mix(in srgb, var(--tie) 30%, transparent);
+}
+.bc-bet.placed.playerPair,
+.bc-bet.placed.bankerPair {
+  background: #c9a86630;
+}
+.bc-bet:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bc-bet-name {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.bc-bet-pays {
+  font-size: 11px;
+  color: var(--brass-soft);
+}
+.bc-bet-amount {
+  position: absolute;
+  top: -9px;
+  right: -6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1a1408;
+  background: #f1dfae;
+}
+.bc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.bc-road {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 30;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  font-family: system-ui, sans-serif;
+}
+.bc-road-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(6, 16px);
+  grid-auto-columns: 16px;
+  gap: 3px;
+  min-height: calc(6 * 16px + 5 * 3px);
+  min-width: calc(8 * 16px + 7 * 3px);
+}
+.bc-bead {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff;
+}
+.bc-bead.player {
+  background: var(--player);
+}
+.bc-bead.banker {
+  background: var(--banker);
+}
+.bc-bead.tie {
+  background: var(--tie);
+}
+.bc-road-counts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.bc-road-counts .player {
+  color: #8bb8f2;
+}
+.bc-road-counts .banker {
+  color: #f29b8b;
+}
+.bc-road-counts .tie {
+  color: #8be0b0;
+}
+
+@media (max-width: 640px) {
+  .bc-road {
+    top: 6px;
+    right: 6px;
+    transform: scale(0.62);
+    transform-origin: top right;
+  }
+  .bc-bet {
+    min-width: 64px;
+    padding: 8px 8px;
+  }
+}

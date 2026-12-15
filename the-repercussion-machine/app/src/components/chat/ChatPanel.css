@@ -1,0 +1,520 @@
+/* The Scholar's conversation, as a 16-bit RPG dialogue window. */
+.chat {
+  --chat-ink: #f3ecdc;
+  --chat-dim: #aaa6c8;
+  --chat-gold: #e0b04e;
+  --chat-navy-1: #1c1a3e;
+  --chat-navy-2: #0d0c22;
+  --chat-rim: #6d6aa8;
+  --chat-parchment: #ead9b4;
+  --chat-parchment-ink: #3a2516;
+  --chat-pixel: "Pixelify Sans", ui-monospace, monospace;
+  --chat-label: "Silkscreen", ui-monospace, monospace;
+
+  flex: none;
+  width: 312px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #17142f 0%, #0b0a1c 100%);
+  color: var(--chat-ink);
+  font-family: var(--chat-pixel);
+  transition: width 0.28s steps(7);
+  z-index: 2;
+}
+
+.chat-open {
+  width: min(600px, 52vw);
+}
+
+/* The double pixel rim faces the scene. */
+.chat-left {
+  box-shadow:
+    3px 0 0 #000,
+    6px 0 0 var(--chat-ink),
+    9px 0 0 var(--chat-rim),
+    12px 0 0 #000;
+  margin-right: 12px;
+}
+
+.chat-right {
+  order: 2;
+  box-shadow:
+    -3px 0 0 #000,
+    -6px 0 0 var(--chat-ink),
+    -9px 0 0 var(--chat-rim),
+    -12px 0 0 #000;
+  margin-left: 12px;
+}
+
+.chat-compact-body,
+.chat-full-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 16px;
+  gap: 12px;
+}
+
+.chat-compact-body {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Mouse target: a click anywhere on the compact window opens it. The
+   controls sit above it. */
+.chat-open-area,
+.chat-skip {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.chat-open-area {
+  z-index: 1;
+}
+
+.chat-head,
+.chat-full-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chat-head {
+  justify-content: space-between;
+}
+
+.chat-full-head {
+  padding-bottom: 12px;
+  border-bottom: 3px solid #000;
+  box-shadow: 0 3px 0 #2e2b58;
+}
+
+.chat-full-head > div:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat-name {
+  font-family: var(--chat-label);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--chat-gold);
+  text-transform: uppercase;
+}
+
+.chat-status {
+  font-family: var(--chat-label);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--chat-dim);
+  text-transform: uppercase;
+}
+
+.chat-icon-btn {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--chat-ink);
+  background: var(--chat-navy-1);
+  border: 2px solid #000;
+  box-shadow: inset 0 0 0 2px var(--chat-rim);
+  cursor: pointer;
+}
+
+.chat-icon-btn:hover {
+  background: #2c2960;
+}
+
+/* Portrait in a gilt frame. */
+.chat-portrait-frame {
+  position: relative;
+  align-self: center;
+  background: #2b1a1a;
+  padding: 3px;
+  box-shadow:
+    0 0 0 3px #000,
+    0 0 0 6px var(--chat-gold),
+    0 0 0 9px #000;
+  margin: 9px;
+}
+
+.chat-portrait-frame .chat-status {
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.chat-portrait-small {
+  align-self: auto;
+  margin: 9px;
+  padding: 0;
+}
+
+.chat-asked {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--chat-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chat-asked span {
+  font-family: var(--chat-label);
+  font-size: 10px;
+  color: #9fc3ff;
+  margin-right: 8px;
+  text-transform: uppercase;
+}
+
+/* The navy RPG box. */
+.chat-window {
+  background: linear-gradient(var(--chat-navy-1), var(--chat-navy-2));
+  box-shadow:
+    0 0 0 2px #000,
+    0 0 0 4px var(--chat-ink),
+    0 0 0 6px var(--chat-rim),
+    0 0 0 8px #000;
+  margin: 8px;
+  padding: 12px 14px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.chat-window p {
+  margin: 0;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+
+.chat-latest {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Long replies fade out at the bottom; the full text is one click away. */
+.chat-latest-text {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 80%, transparent);
+  mask-image: linear-gradient(#000 80%, transparent);
+}
+
+.chat-next {
+  display: inline-block;
+  margin-left: 0.4em;
+  color: var(--chat-gold);
+  animation: chat-bounce 0.7s steps(2) infinite;
+}
+
+@keyframes chat-bounce {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.chat-dots {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.chat-dots i {
+  width: 8px;
+  height: 8px;
+  background: var(--chat-ink);
+  box-shadow: 0 0 0 2px #000;
+  animation: chat-dot 1.2s steps(1) infinite;
+}
+
+.chat-dots i:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.chat-dots i:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes chat-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+}
+
+.chat-more {
+  font: inherit;
+  font-size: 13px;
+  align-self: stretch;
+  text-align: center;
+  color: var(--chat-gold);
+  background: none;
+  border: 2px dashed #3c3970;
+  padding: 7px;
+  cursor: pointer;
+}
+
+.chat-more span {
+  color: var(--chat-dim);
+}
+
+.chat-more:hover {
+  background: #1d1b40;
+}
+
+/* Full conversation. */
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px 6px 4px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-color: #3c3970 transparent;
+}
+
+.chat-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.chat-msg-scholar .chat-window {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-top: 8px;
+  image-rendering: pixelated;
+  background: #2b1a1a;
+  box-shadow:
+    0 0 0 2px #000,
+    0 0 0 4px var(--chat-gold);
+}
+
+.chat-msg-user {
+  justify-content: flex-end;
+}
+
+.chat-parchment {
+  max-width: 82%;
+  margin: 6px;
+  padding: 10px 13px;
+  background: var(--chat-parchment);
+  color: var(--chat-parchment-ink);
+  box-shadow:
+    0 0 0 2px #000,
+    inset 0 -3px 0 #c9b48a;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.chat-parchment p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-suggestions button {
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--chat-ink);
+  background: #15133a;
+  border: 2px solid #000;
+  box-shadow: inset 0 0 0 2px #2e2b58;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+.chat-suggestions button:hover {
+  box-shadow: inset 0 0 0 2px var(--chat-gold);
+}
+
+/* Composer. */
+.chat-composer {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  cursor: auto;
+}
+
+.chat-composer textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--chat-ink);
+  background: #08071a;
+  border: 2px solid #000;
+  box-shadow: inset 0 0 0 2px #2e2b58;
+  padding: 9px 11px;
+}
+
+.chat-composer textarea:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--chat-gold);
+}
+
+.chat-composer button {
+  font-family: var(--chat-label);
+  font-size: 12px;
+  color: #2a1606;
+  background: var(--chat-gold);
+  border: 2px solid #000;
+  box-shadow:
+    inset 0 2px 0 #f7d68b,
+    inset 0 -3px 0 #9c6d1f;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.chat-composer button:disabled {
+  filter: grayscale(0.8) brightness(0.6);
+  cursor: default;
+}
+
+.chat button:focus-visible {
+  outline: 2px solid var(--chat-gold);
+  outline-offset: 2px;
+}
+
+/* The compact window's controls sit above its click-to-open area. */
+.chat-compact-body > .chat-head,
+.chat-compact-body > .chat-more,
+.chat-compact-body > .chat-composer,
+.chat-compact-body > .chat-typing {
+  position: relative;
+  z-index: 2;
+}
+
+/* Under the scene, when the phone is held upright: the rim faces up. */
+.chat-bottom {
+  order: 2;
+  flex: 1;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  position: relative;
+  margin-top: 12px;
+  box-shadow:
+    0 -3px 0 #000,
+    0 -6px 0 var(--chat-ink),
+    0 -9px 0 var(--chat-rim),
+    0 -12px 0 #000;
+}
+
+/* The phone layout. Nothing here applies without `mobile`. */
+.chat-mobile {
+  height: auto;
+  position: relative;
+  transition: none;
+}
+
+.chat-right.chat-mobile {
+  width: 264px;
+}
+
+.chat-mobile .chat-name {
+  white-space: nowrap;
+}
+
+.chat-mobile .chat-compact-body {
+  padding: 10px 12px 12px;
+  gap: 8px;
+}
+
+.chat-mobile .chat-head {
+  gap: 10px;
+}
+
+.chat-mobile .chat-head .chat-status {
+  margin-right: auto;
+}
+
+.chat-mobile .chat-asked {
+  margin: 0;
+  -webkit-line-clamp: 1;
+}
+
+.chat-mobile .chat-window {
+  margin: 8px 8px 4px;
+}
+
+.chat-mobile .chat-icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.chat-mobile .chat-more,
+.chat-mobile .chat-suggestions button {
+  min-height: 44px;
+}
+
+/* 16px keeps iOS from zooming in when you tap the box. */
+.chat-mobile .chat-composer textarea {
+  font-size: 16px;
+}
+
+.chat-mobile .chat-composer button {
+  min-width: 56px;
+  min-height: 44px;
+}
+
+/* The full conversation covers the screen, above the keyboard. */
+.chat-mobile.chat-open {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
+  width: auto;
+  height: var(--vv-h, 100dvh);
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-shadow: none;
+  z-index: 30;
+}
+
+.chat-mobile .chat-full-body {
+  padding: 12px;
+}

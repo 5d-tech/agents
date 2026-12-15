@@ -1,0 +1,118 @@
+/* Air hockey's hint (expanse/airhockey.js): a finger tapping the blob, with
+   a ring going out: click it. The scene chat's tap hint, on the stage. */
+.hockey-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 33;
+  pointer-events: none;
+  animation: hockey-hint-in 0.4s both;
+}
+.hockey-hint .finger {
+  position: absolute;
+  left: -14px;
+  top: 10px;
+  font-size: 52px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  animation: hockey-tap 1s ease-in-out infinite;
+}
+.hockey-hint .ring {
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.8);
+  animation: hockey-ring 1s ease-out infinite;
+}
+.hockey-hint.out {
+  transition: opacity 0.35s;
+  opacity: 0;
+}
+@keyframes hockey-hint-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hockey-tap {
+  0%,
+  100% {
+    transform: translateY(16px);
+  }
+  45% {
+    transform: translateY(2px) scale(0.92);
+  }
+}
+@keyframes hockey-ring {
+  0%,
+  40% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+/* Played again after the welcome: the score board over the table. */
+.hockey-score {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px 8px 20px;
+  border-radius: 999px;
+  border: 1px solid hsla(var(--hue, 150), 65%, 72%, 0.45);
+  background: rgba(14, 14, 18, 0.72);
+  color: #f6f0e8;
+  font: 550 15px / 1 var(--font);
+  box-shadow: 0 0 24px hsla(var(--hue, 150), 70%, 45%, 0.25);
+  transform: translate(-50%, -8px);
+  opacity: 0;
+  transition:
+    opacity 0.35s,
+    transform 0.35s;
+  z-index: 3000;
+  font-variant-numeric: tabular-nums;
+}
+.hockey-score.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.hockey-score .hs-side {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.hockey-score b {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+}
+.hockey-score .hs-dash {
+  opacity: 0.5;
+}
+.hockey-score .hs-reset {
+  margin-left: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hockey-score .hs-reset:hover {
+  background: rgba(255, 255, 255, 0.14);
+}

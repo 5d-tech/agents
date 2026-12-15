@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Local dev scene host (trusted UI). Everything outside the iframe belongs
+     to the host: the approval question, the transcript, the composer. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Black Jack · dev scene host</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#101614;color:#e8e3d3;font:14px system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid #2a3531;font-size:12px}
+header strong{font:15px Georgia,serif}#status{color:#93a49b}
+.content{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
+#viewport{position:relative;min-height:0}#viewport iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b1110}
+#placeholder{position:absolute;inset:0;display:grid;place-items:center;color:#93a49b;padding:24px;text-align:center}
+aside{border-left:1px solid #2a3531;display:flex;flex-direction:column;min-height:0}
+#transcript{flex:1;overflow:auto;padding:10px}.msg{padding:8px 10px;border-radius:10px;margin:6px 0;background:#1b2522;line-height:1.35}.msg.user{background:#294235;margin-left:24px}.note{color:#93a49b;font-size:12px;margin:6px 0}
+form{display:flex;gap:6px;padding:8px;border-top:1px solid #2a3531}input{flex:1;min-width:0;background:#0b1110;color:inherit;border:1px solid #2a3531;border-radius:8px;padding:9px}
+button{cursor:pointer;border:1px solid #3c4b45;border-radius:8px;background:#1b2522;color:inherit;padding:7px 11px}button.primary{background:#2c6c50;border-color:#3f8f6c}
+dialog{background:#18211e;color:inherit;border:1px solid #3c4b45;border-radius:14px;max-width:420px}dialog::backdrop{background:#000a}dialog h3{font:20px Georgia,serif;margin:0 0 8px}dialog p{color:#b5c2bb;line-height:1.45}.buttons{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:900px){.content{grid-template-columns:1fr}aside{display:none}}
+</style>
+</head>
+<body>
+<header><div><strong>Black Jack</strong> · dev scene host <span id="status">connecting…</span></div><div><button type="button" id="toggle-view">Show conversation</button> <button type="button" id="new-session">New session</button></div></header>
+<div class="content">
+  <section id="viewport"><div id="placeholder">Waiting for the agent…</div></section>
+  <aside><div id="transcript"></div><form id="composer"><input id="prompt" placeholder="Talk to the dealer…" autocomplete="off"><button class="primary" type="submit" id="send">Send</button></form></aside>
+</div>
+<dialog id="approval"><h3>Open the table?</h3><p><strong id="approval-agent"></strong> wants to show an interactive scene, “<span id="approval-title"></span>”: <span id="approval-size"></span>.</p><p>It can read this conversation's events and send commands to the agent. It cannot reach this page, your account, or the network.</p><div class="buttons"><button type="button" id="decline">Stay in chat</button><button type="button" class="primary" id="open">Open table</button></div></dialog>
+<script type="module" src="/host.js"></script>
+</body>
+</html>

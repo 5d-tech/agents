@@ -1,0 +1,30 @@
+{
+  "name": "morphy-loop",
+  "displayName": "Morphy (scene-loop)",
+  "version": "0.9.1",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "Morphy on @5d-tech/scene-loop: the canvas, image search and saved screens as modules.",
+    "description": "Morphy is a new kind of agent, an agent that you interact with visually. It can create interactive visualizations, apps, or anything you can imagine."
+  },
+  "files": ["SYSTEM.md", "DESIGN.md", "dist/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "capabilities": ["tool_use", "long_context", "vision"],
+        "description": "Talks with the person, does the research, and briefs the designer."
+      },
+      "design": {
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "description": "Writes the canvas's screens from morphy's briefs."
+      }
+    },
+    "web": ["search"],
+    "mcp": {}
+  },
+  "network": "*",
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

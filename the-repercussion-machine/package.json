@@ -1,0 +1,25 @@
+{
+  "name": "@agency/the-repercussion-machine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:scene": "cd app && pnpm install --frozen-lockfile && pnpm build",
+    "build:agent": "bun scripts/build.ts",
+    "build": "bun run build:scene && bun run build:agent",
+    "start": "bun src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test ./tests/agent.test.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.0.4",
+    "@earendil-works/pi-coding-agent": "1.0.4",
+    "@earendil-works/pi-mcp": "1.0.4",
+    "portal-protocol": "0.1.0",
+    "axe-protocol": "0.1.0",
+    "axe-kit": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.3",
+    "typescript": "6.0.3"
+  }
+}

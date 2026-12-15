@@ -1,0 +1,1449 @@
+{
+  "piano/grand-piano": {
+    "description": "concert grand piano (Yamaha C5), recorded every few notes across the keyboard: real hammer, strings and room. Plays any note; softer velocities sound darker",
+    "release": 0.15,
+    "license": "CC-BY-3.0",
+    "credit": "Salamander Grand Piano V3 by Alexander Holm",
+    "source": "https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html",
+    "zones": [
+      {
+        "root": 24,
+        "file": "24.wav",
+        "tune": 13
+      },
+      {
+        "root": 27,
+        "file": "27.wav",
+        "tune": 11
+      },
+      {
+        "root": 30,
+        "file": "30.wav",
+        "tune": -3
+      },
+      {
+        "root": 33,
+        "file": "33.wav",
+        "tune": -9
+      },
+      {
+        "root": 36,
+        "file": "36.wav",
+        "tune": -9
+      },
+      {
+        "root": 39,
+        "file": "39.wav",
+        "tune": -11
+      },
+      {
+        "root": 42,
+        "file": "42.wav",
+        "tune": -7
+      },
+      {
+        "root": 45,
+        "file": "45.wav",
+        "tune": -4
+      },
+      {
+        "root": 48,
+        "file": "48.wav",
+        "tune": 0
+      },
+      {
+        "root": 51,
+        "file": "51.wav",
+        "tune": -6
+      },
+      {
+        "root": 54,
+        "file": "54.wav",
+        "tune": -3
+      },
+      {
+        "root": 57,
+        "file": "57.wav",
+        "tune": -3
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": -6
+      },
+      {
+        "root": 63,
+        "file": "63.wav",
+        "tune": -3
+      },
+      {
+        "root": 66,
+        "file": "66.wav",
+        "tune": 0
+      },
+      {
+        "root": 69,
+        "file": "69.wav",
+        "tune": -4
+      },
+      {
+        "root": 72,
+        "file": "72.wav",
+        "tune": -8
+      },
+      {
+        "root": 75,
+        "file": "75.wav",
+        "tune": -8
+      },
+      {
+        "root": 78,
+        "file": "78.wav",
+        "tune": -5
+      },
+      {
+        "root": 81,
+        "file": "81.wav",
+        "tune": -7
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": -8
+      },
+      {
+        "root": 87,
+        "file": "87.wav",
+        "tune": -12
+      },
+      {
+        "root": 90,
+        "file": "90.wav",
+        "tune": -13
+      },
+      {
+        "root": 93,
+        "file": "93.wav",
+        "tune": -12
+      },
+      {
+        "root": 96,
+        "file": "96.wav",
+        "tune": -17
+      }
+    ]
+  },
+  "strings/violin-section": {
+    "description": "violin section, bowed and held with vibrato: a real orchestral string section from G3 up. Sustains as long as the note; lush chords, soaring lines, swells",
+    "release": 0.35,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Violin%20Section/susVib",
+    "zones": [
+      {
+        "root": 55,
+        "file": "55.wav",
+        "tune": -3,
+        "loop": [1.4, 2.59621]
+      },
+      {
+        "root": 59,
+        "file": "59.wav",
+        "tune": 6,
+        "loop": [1.4, 2.5973]
+      },
+      {
+        "root": 62,
+        "file": "62.wav",
+        "tune": 1,
+        "loop": [1.4, 2.59687]
+      },
+      {
+        "root": 66,
+        "file": "66.wav",
+        "tune": 3,
+        "loop": [1.4, 2.59912]
+      },
+      {
+        "root": 69,
+        "file": "69.wav",
+        "tune": 1,
+        "loop": [1.4, 2.60152]
+      },
+      {
+        "root": 72,
+        "file": "72.wav",
+        "tune": 5,
+        "loop": [1.4, 2.59807]
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": -3,
+        "loop": [1.4, 2.60145]
+      },
+      {
+        "root": 79,
+        "file": "79.wav",
+        "tune": 3,
+        "loop": [1.4, 2.60093]
+      },
+      {
+        "root": 83,
+        "file": "83.wav",
+        "tune": -3,
+        "loop": [1.4, 2.601]
+      },
+      {
+        "root": 86,
+        "file": "86.wav",
+        "tune": 2,
+        "loop": [1.4, 2.59939]
+      }
+    ]
+  },
+  "strings/cello-section": {
+    "description": "cello section, bowed and held with vibrato: warm, dark, singing low strings from C2 up. Sustains as long as the note; bass lines, low pads, melodies under the violins",
+    "release": 0.35,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Cello%20Section/susvib",
+    "zones": [
+      {
+        "root": 36,
+        "file": "36.wav",
+        "tune": -1,
+        "loop": [1.4, 2.58533]
+      },
+      {
+        "root": 40,
+        "file": "40.wav",
+        "tune": 6,
+        "loop": [1.4, 2.6076]
+      },
+      {
+        "root": 43,
+        "file": "43.wav",
+        "tune": 1,
+        "loop": [1.4, 2.59304]
+      },
+      {
+        "root": 47,
+        "file": "47.wav",
+        "tune": 1,
+        "loop": [1.4, 2.60433]
+      },
+      {
+        "root": 50,
+        "file": "50.wav",
+        "tune": 3,
+        "loop": [1.4, 2.59882]
+      },
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": 3,
+        "loop": [1.4, 2.59857]
+      },
+      {
+        "root": 57,
+        "file": "57.wav",
+        "tune": -1,
+        "loop": [1.4, 2.60079]
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": 4,
+        "loop": [1.4, 2.59694]
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": -1,
+        "loop": [1.4, 2.60014]
+      },
+      {
+        "root": 67,
+        "file": "67.wav",
+        "tune": 6,
+        "loop": [1.4, 2.60107]
+      },
+      {
+        "root": 71,
+        "file": "71.wav",
+        "tune": 7,
+        "loop": [1.4, 2.59873]
+      },
+      {
+        "root": 74,
+        "file": "74.wav",
+        "tune": -7,
+        "loop": [1.4, 2.60093]
+      },
+      {
+        "root": 77,
+        "file": "77.wav",
+        "tune": -7,
+        "loop": [1.4, 2.60132]
+      }
+    ]
+  },
+  "strings/contrabass": {
+    "description": "double bass, bowed and held: the deepest orchestral string, from E1 up. Sustains as long as the note; a dark, woody low end under strings",
+    "release": 0.3,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Solo%20Contrabass/SusVib",
+    "zones": [
+      {
+        "root": 30,
+        "file": "30.wav",
+        "tune": -1,
+        "loop": [1.4, 2.59796]
+      },
+      {
+        "root": 34,
+        "file": "34.wav",
+        "tune": 0,
+        "loop": [1.4, 2.60086]
+      },
+      {
+        "root": 38,
+        "file": "38.wav",
+        "tune": 0,
+        "loop": [1.4, 2.59707]
+      },
+      {
+        "root": 42,
+        "file": "42.wav",
+        "tune": 0,
+        "loop": [1.4, 2.60213]
+      },
+      {
+        "root": 45,
+        "file": "45.wav",
+        "tune": -1,
+        "loop": [1.4, 2.60045]
+      },
+      {
+        "root": 49,
+        "file": "49.wav",
+        "tune": 4,
+        "loop": [1.4, 2.59841]
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": 0,
+        "loop": [1.4, 2.59499]
+      },
+      {
+        "root": 56,
+        "file": "56.wav",
+        "tune": -4,
+        "loop": [1.4, 2.60213]
+      },
+      {
+        "root": 59,
+        "file": "59.wav",
+        "tune": 3,
+        "loop": [1.4, 2.60063]
+      }
+    ]
+  },
+  "strings/pizzicato": {
+    "description": "string section pizzicato: plucked cellos below, plucked violins above, short and bouncy. The classic plucked-strings loop of film, trap and boom-bap",
+    "release": 0.08,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Cello%20Section/pizzT + Strings/Violin%20Section/Pizz",
+    "zones": [
+      {
+        "root": 36,
+        "file": "36.wav",
+        "tune": 3
+      },
+      {
+        "root": 40,
+        "file": "40.wav",
+        "tune": -13
+      },
+      {
+        "root": 43,
+        "file": "43.wav",
+        "tune": -16
+      },
+      {
+        "root": 47,
+        "file": "47.wav",
+        "tune": 16
+      },
+      {
+        "root": 50,
+        "file": "50.wav",
+        "tune": 6
+      },
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": -12
+      },
+      {
+        "root": 57,
+        "file": "57.wav",
+        "tune": 2
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": -1
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": -2
+      },
+      {
+        "root": 67,
+        "file": "67.wav",
+        "tune": 7
+      },
+      {
+        "root": 71,
+        "file": "71.wav",
+        "tune": 6
+      },
+      {
+        "root": 74,
+        "file": "74.wav",
+        "tune": -15
+      },
+      {
+        "root": 77,
+        "file": "77.wav",
+        "tune": 5
+      },
+      {
+        "root": 83,
+        "file": "83.wav",
+        "tune": 14
+      },
+      {
+        "root": 86,
+        "file": "86.wav",
+        "tune": -3
+      }
+    ]
+  },
+  "strings/contrabass-pizz": {
+    "description": "double bass plucked (pizzicato): the round, thumpy upright bass of jazz and soul, from E1 up. Short notes",
+    "release": 0.1,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Solo%20Contrabass/Pizz",
+    "zones": [
+      {
+        "root": 28,
+        "file": "28.wav",
+        "tune": 6
+      },
+      {
+        "root": 31,
+        "file": "31.wav",
+        "tune": -16
+      },
+      {
+        "root": 34,
+        "file": "34.wav",
+        "tune": 4
+      },
+      {
+        "root": 38,
+        "file": "38.wav",
+        "tune": -15
+      },
+      {
+        "root": 42,
+        "file": "42.wav",
+        "tune": 4
+      },
+      {
+        "root": 45,
+        "file": "45.wav",
+        "tune": 13
+      },
+      {
+        "root": 49,
+        "file": "49.wav",
+        "tune": -2
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": -15
+      },
+      {
+        "root": 56,
+        "file": "56.wav",
+        "tune": 1
+      },
+      {
+        "root": 59,
+        "file": "59.wav",
+        "tune": -3
+      }
+    ]
+  },
+  "strings/harp": {
+    "description": "concert harp, plucked: shimmering, bell-like strings across seven octaves. Arpeggios, glissando-like runs, dreamy intros",
+    "release": 0.3,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Harp",
+    "zones": [
+      {
+        "root": 28,
+        "file": "28.wav",
+        "tune": 10
+      },
+      {
+        "root": 35,
+        "file": "35.wav",
+        "tune": 13
+      },
+      {
+        "root": 41,
+        "file": "41.wav",
+        "tune": 5
+      },
+      {
+        "root": 45,
+        "file": "45.wav",
+        "tune": 0
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": 2
+      },
+      {
+        "root": 59,
+        "file": "59.wav",
+        "tune": 8
+      },
+      {
+        "root": 65,
+        "file": "65.wav",
+        "tune": 0
+      },
+      {
+        "root": 69,
+        "file": "69.wav",
+        "tune": 10
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": 11
+      },
+      {
+        "root": 83,
+        "file": "83.wav",
+        "tune": 7
+      },
+      {
+        "root": 89,
+        "file": "89.wav",
+        "tune": 5
+      },
+      {
+        "root": 93,
+        "file": "93.wav",
+        "tune": 15
+      },
+      {
+        "root": 98,
+        "file": "98.wav",
+        "tune": -1
+      }
+    ]
+  },
+  "brass/french-horn": {
+    "description": "French horn, held: a round, noble, heroic brass tone. Sustains as long as the note; film-score swells, big chords with strings",
+    "release": 0.25,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Brass/F%20Horn/sus",
+    "zones": [
+      {
+        "root": 33,
+        "file": "33.wav",
+        "tune": 0,
+        "loop": [1.4, 2.40222]
+      },
+      {
+        "root": 36,
+        "file": "36.wav",
+        "tune": 14,
+        "loop": [1.4, 2.39202]
+      },
+      {
+        "root": 39,
+        "file": "39.wav",
+        "tune": -2,
+        "loop": [1.4, 2.39036]
+      },
+      {
+        "root": 43,
+        "file": "43.wav",
+        "tune": 5,
+        "loop": [1.4, 2.39982]
+      },
+      {
+        "root": 46,
+        "file": "46.wav",
+        "tune": 3,
+        "loop": [1.4, 2.40476]
+      },
+      {
+        "root": 50,
+        "file": "50.wav",
+        "tune": -6,
+        "loop": [1.4, 2.4002]
+      },
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": 7,
+        "loop": [1.4, 2.40163]
+      },
+      {
+        "root": 57,
+        "file": "57.wav",
+        "tune": 4,
+        "loop": [1.4, 2.39973]
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": -3,
+        "loop": [1.4, 2.40206]
+      },
+      {
+        "root": 74,
+        "file": "74.wav",
+        "tune": -4,
+        "loop": [1.4, 2.39914]
+      },
+      {
+        "root": 77,
+        "file": "77.wav",
+        "tune": -3,
+        "loop": [1.4, 2.4005]
+      }
+    ]
+  },
+  "brass/trumpet": {
+    "description": "trumpet, held: a bright, brassy, cutting tone from F#3 up. Sustains as long as the note; fanfares, stabs (short notes), soul horn lines",
+    "release": 0.2,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Brass/Trumpet/sus",
+    "zones": [
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": 5,
+        "loop": [1.4, 2.39642]
+      },
+      {
+        "root": 57,
+        "file": "57.wav",
+        "tune": 2,
+        "loop": [1.4, 2.40116]
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": 1,
+        "loop": [1.4, 2.40306]
+      },
+      {
+        "root": 63,
+        "file": "63.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39946]
+      },
+      {
+        "root": 67,
+        "file": "67.wav",
+        "tune": -2,
+        "loop": [1.4, 2.401]
+      },
+      {
+        "root": 70,
+        "file": "70.wav",
+        "tune": -2,
+        "loop": [1.4, 2.40088]
+      },
+      {
+        "root": 74,
+        "file": "74.wav",
+        "tune": -3,
+        "loop": [1.4, 2.39887]
+      },
+      {
+        "root": 77,
+        "file": "77.wav",
+        "tune": 2,
+        "loop": [1.4, 2.40075]
+      },
+      {
+        "root": 81,
+        "file": "81.wav",
+        "tune": 1,
+        "loop": [1.4, 2.39927]
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": 4,
+        "loop": [1.4, 2.3995]
+      }
+    ]
+  },
+  "woodwinds/flute": {
+    "description": "concert flute with vibrato: airy, sweet and breathy, from C4 up. Sustains as long as the note; the flute loops of trap and soul samples",
+    "release": 0.2,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Woodwinds/Flute/susvib",
+    "zones": [
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39866]
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": -2,
+        "loop": [1.4, 2.39921]
+      },
+      {
+        "root": 69,
+        "file": "69.wav",
+        "tune": 6,
+        "loop": [1.4, 2.39907]
+      },
+      {
+        "root": 72,
+        "file": "72.wav",
+        "tune": -1,
+        "loop": [1.4, 2.39889]
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": -2,
+        "loop": [1.4, 2.39916]
+      },
+      {
+        "root": 81,
+        "file": "81.wav",
+        "tune": -7,
+        "loop": [1.4, 2.39887]
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39918]
+      },
+      {
+        "root": 88,
+        "file": "88.wav",
+        "tune": -3,
+        "loop": [1.4, 2.39959]
+      },
+      {
+        "root": 93,
+        "file": "93.wav",
+        "tune": -4,
+        "loop": [1.4, 2.39993]
+      },
+      {
+        "root": 96,
+        "file": "96.wav",
+        "tune": -9,
+        "loop": [1.4, 2.40043]
+      }
+    ]
+  },
+  "percussion/timpani": {
+    "description": "orchestral timpani (kettle drums), struck: a deep, tuned boom with a long ring. Epic hits on the one, rolls (fast repeated notes), film-trailer drama; plays any low note",
+    "release": 0.4,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Percussion/Timpani",
+    "zones": [
+      {
+        "root": 41,
+        "file": "41.wav",
+        "tune": -46
+      },
+      {
+        "root": 47,
+        "file": "47.wav",
+        "tune": 19
+      },
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": 49
+      },
+      {
+        "root": 56,
+        "file": "56.wav",
+        "tune": -36
+      },
+      {
+        "root": 61,
+        "file": "61.wav",
+        "tune": -36
+      }
+    ]
+  },
+  "percussion/glockenspiel": {
+    "description": "glockenspiel: small, bright metal bars struck with hard mallets, sparkling and bell-like, high register. Music-box melodies, twinkly hooks",
+    "release": 0.5,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Percussion/Glock",
+    "zones": [
+      {
+        "root": 79,
+        "file": "79.wav",
+        "tune": -11
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": -11
+      },
+      {
+        "root": 91,
+        "file": "91.wav",
+        "tune": -11
+      },
+      {
+        "root": 96,
+        "file": "96.wav",
+        "tune": -16
+      },
+      {
+        "root": 103,
+        "file": "103.wav",
+        "tune": -16
+      },
+      {
+        "root": 108,
+        "file": "108.wav",
+        "tune": -26
+      }
+    ]
+  },
+  "woodwinds/alto-sax": {
+    "description": "alto saxophone, played loud and held: a bright, singing, slightly raspy reed tone from D♭3 up. Sustains as long as the note; jazz and soul leads, R&B and boom-bap sax hooks, smooth solos",
+    "release": 0.2,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "Weresax (Karoryfer Samples)",
+    "source": "https://github.com/sfzinstruments/karoryfer.weresax/tree/master/Samples/alto",
+    "zones": [
+      {
+        "root": 49,
+        "file": "49.wav",
+        "tune": -1,
+        "loop": [1.4, 2.40288]
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": 0,
+        "loop": [1.4, 2.40122]
+      },
+      {
+        "root": 55,
+        "file": "55.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39497]
+      },
+      {
+        "root": 58,
+        "file": "58.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39964]
+      },
+      {
+        "root": 61,
+        "file": "61.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39941]
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": -1,
+        "loop": [1.4, 2.39807]
+      },
+      {
+        "root": 67,
+        "file": "67.wav",
+        "tune": 1,
+        "loop": [1.4, 2.40025]
+      },
+      {
+        "root": 70,
+        "file": "70.wav",
+        "tune": 1,
+        "loop": [1.4, 2.40204]
+      },
+      {
+        "root": 73,
+        "file": "73.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39946]
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": 2,
+        "loop": [1.4, 2.39957]
+      },
+      {
+        "root": 79,
+        "file": "79.wav",
+        "tune": -2,
+        "loop": [1.4, 2.3988]
+      }
+    ]
+  },
+  "woodwinds/tenor-sax": {
+    "description": "tenor saxophone, held without vibrato: a warm, husky, breathy reed tone, lower and darker than the alto, from A♭2 up. Sustains as long as the note; soulful jazz lines, late-night R&B, horn sections",
+    "release": 0.2,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "Versilian Community Sample Library (Versilian Studios)",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato",
+    "zones": [
+      {
+        "root": 44,
+        "file": "44.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39195]
+      },
+      {
+        "root": 48,
+        "file": "48.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39361]
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39512]
+      },
+      {
+        "root": 56,
+        "file": "56.wav",
+        "tune": 0,
+        "loop": [1.4, 2.40147]
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39757]
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": 0,
+        "loop": [1.4, 2.40113]
+      },
+      {
+        "root": 68,
+        "file": "68.wav",
+        "tune": 0,
+        "loop": [1.4, 2.3993]
+      },
+      {
+        "root": 72,
+        "file": "72.wav",
+        "tune": 0,
+        "loop": [1.4, 2.40141]
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": 1,
+        "loop": [1.4, 2.39907]
+      },
+      {
+        "root": 80,
+        "file": "80.wav",
+        "tune": -1,
+        "loop": [1.4, 2.40052]
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": -1,
+        "loop": [1.4, 2.40045]
+      },
+      {
+        "root": 88,
+        "file": "88.wav",
+        "tune": 0,
+        "loop": [1.4, 2.40034]
+      }
+    ]
+  },
+  "vocals/aah": {
+    "description": "a low male voice singing a held \"aah\", no words, from D2 to A♭3 (deep, warm, a little vibrato). Sustains as long as the note; stack it into choir-like pads, a wordless hook or melody, soul and gospel backing",
+    "release": 0.35,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "Legato vocal (sfzinstruments)",
+    "source": "https://github.com/sfzinstruments/legato_vocal_tutorial/tree/main/Samples/vowel_sustain/a",
+    "zones": [
+      {
+        "root": 38,
+        "file": "38.wav",
+        "tune": -5,
+        "loop": [1.4, 2.59488]
+      },
+      {
+        "root": 41,
+        "file": "41.wav",
+        "tune": -5,
+        "loop": [1.4, 2.60039]
+      },
+      {
+        "root": 44,
+        "file": "44.wav",
+        "tune": 20,
+        "loop": [1.4, 2.59646]
+      },
+      {
+        "root": 47,
+        "file": "47.wav",
+        "tune": 43,
+        "loop": [1.4, 2.59649]
+      },
+      {
+        "root": 50,
+        "file": "50.wav",
+        "tune": 38,
+        "loop": [1.4, 2.59841]
+      },
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": 42,
+        "loop": [1.4, 2.59966]
+      },
+      {
+        "root": 56,
+        "file": "56.wav",
+        "tune": 6,
+        "loop": [1.4, 2.59934]
+      }
+    ]
+  },
+  "vocals/ah-chops": {
+    "description": "short sung \"ah\" stabs from a low male voice, no words, from D♭2 to B♭3: rhythmic vocal chops (play them an octave or two up for a brighter, pitched-up chop). Off-beats or fast patterns, for the chopped-vocal hooks of house, future bass, trap and pop",
+    "release": 0.05,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "Legato vocal (sfzinstruments)",
+    "source": "https://github.com/sfzinstruments/legato_vocal_tutorial/tree/main/Samples/vowel_short/a",
+    "zones": [
+      {
+        "root": 37,
+        "file": "37.wav",
+        "tune": -47
+      },
+      {
+        "root": 40,
+        "file": "40.wav",
+        "tune": 0
+      },
+      {
+        "root": 42,
+        "file": "42.wav",
+        "tune": -36
+      },
+      {
+        "root": 44,
+        "file": "44.wav",
+        "tune": -22
+      },
+      {
+        "root": 46,
+        "file": "46.wav",
+        "tune": 33
+      },
+      {
+        "root": 48,
+        "file": "48.wav",
+        "tune": -5
+      },
+      {
+        "root": 50,
+        "file": "50.wav",
+        "tune": 11
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": -33
+      },
+      {
+        "root": 54,
+        "file": "54.wav",
+        "tune": 17
+      },
+      {
+        "root": 56,
+        "file": "56.wav",
+        "tune": -12
+      },
+      {
+        "root": 58,
+        "file": "58.wav",
+        "tune": 47
+      }
+    ]
+  },
+  "strings/fiddle": {
+    "description": "solo fiddle (one violin, bowed, with vibrato) from G3 up: a single bright, singing, slightly gritty bowed string, not a section. Sustains as long as the note; bluegrass and old-time fiddle tunes, country lead lines, folk melodies, double stops (two notes at once)",
+    "release": 0.25,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "VSCO-2 Community Edition (Versilian Studios)",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Solo%20Violin/Arco%20Vib",
+    "zones": [
+      {
+        "root": 55,
+        "file": "55.wav",
+        "tune": 3,
+        "loop": [1.4, 2.40036]
+      },
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": 9,
+        "loop": [1.4, 2.40168]
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": 0,
+        "loop": [1.4, 2.39719]
+      },
+      {
+        "root": 67,
+        "file": "67.wav",
+        "tune": -4,
+        "loop": [1.4, 2.40034]
+      },
+      {
+        "root": 72,
+        "file": "72.wav",
+        "tune": 7,
+        "loop": [1.4, 2.40088]
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": -26,
+        "loop": [1.4, 2.40073]
+      },
+      {
+        "root": 79,
+        "file": "79.wav",
+        "tune": -13,
+        "loop": [1.4, 2.40025]
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": -8,
+        "loop": [1.4, 2.40068]
+      },
+      {
+        "root": 88,
+        "file": "88.wav",
+        "tune": -29,
+        "loop": [1.4, 2.40048]
+      },
+      {
+        "root": 91,
+        "file": "91.wav",
+        "tune": 16,
+        "loop": [1.4, 2.40005]
+      },
+      {
+        "root": 96,
+        "file": "96.wav",
+        "tune": 3,
+        "loop": [1.4, 2.39991]
+      }
+    ]
+  },
+  "strings/banjo": {
+    "description": "banjo, plucked: bright, twangy, metallic and short, from E2 up. Fast picking rolls (repeating three-note patterns in steady 16ths), bluegrass and country, folk, Americana; quick notes ring better than long ones",
+    "release": 0.08,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "ganjo (itsclipping)",
+    "source": "https://github.com/sfzinstruments/ganjo/tree/master/Common",
+    "zones": [
+      {
+        "root": 39,
+        "file": "39.wav",
+        "tune": -33
+      },
+      {
+        "root": 41,
+        "file": "41.wav",
+        "tune": -45
+      },
+      {
+        "root": 43,
+        "file": "43.wav",
+        "tune": -44
+      },
+      {
+        "root": 45,
+        "file": "45.wav",
+        "tune": -33
+      },
+      {
+        "root": 48,
+        "file": "48.wav",
+        "tune": 49
+      },
+      {
+        "root": 51,
+        "file": "51.wav",
+        "tune": 46
+      },
+      {
+        "root": 53,
+        "file": "53.wav",
+        "tune": -44
+      },
+      {
+        "root": 55,
+        "file": "55.wav",
+        "tune": -18
+      },
+      {
+        "root": 57,
+        "file": "57.wav",
+        "tune": -12
+      },
+      {
+        "root": 59,
+        "file": "59.wav",
+        "tune": 17
+      },
+      {
+        "root": 61,
+        "file": "61.wav",
+        "tune": -42
+      },
+      {
+        "root": 63,
+        "file": "63.wav",
+        "tune": -19
+      },
+      {
+        "root": 67,
+        "file": "67.wav",
+        "tune": -12
+      },
+      {
+        "root": 70,
+        "file": "70.wav",
+        "tune": -49
+      }
+    ]
+  },
+  "guitars/acoustic-guitar": {
+    "description": "steel-string acoustic guitar (Martin dreadnought), plucked: warm, full, ringing, from E2 up. Bluegrass rhythm (bass note on the beat, chord on the off-beat), strummed chords (stack notes a step apart), flatpicked runs, folk, country and singer-songwriter",
+    "release": 0.2,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "Martin HD28 acoustic guitar by Jeff Learman, Discord SFZ GM Bank",
+    "source": "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/tree/master/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)",
+    "zones": [
+      {
+        "root": 40,
+        "file": "40.wav",
+        "tune": 6
+      },
+      {
+        "root": 43,
+        "file": "43.wav",
+        "tune": 6
+      },
+      {
+        "root": 46,
+        "file": "46.wav",
+        "tune": 1
+      },
+      {
+        "root": 49,
+        "file": "49.wav",
+        "tune": 4
+      },
+      {
+        "root": 52,
+        "file": "52.wav",
+        "tune": 2
+      },
+      {
+        "root": 55,
+        "file": "55.wav",
+        "tune": 3
+      },
+      {
+        "root": 58,
+        "file": "58.wav",
+        "tune": 8
+      },
+      {
+        "root": 61,
+        "file": "61.wav",
+        "tune": 6
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": 6
+      },
+      {
+        "root": 68,
+        "file": "68.wav",
+        "tune": 9
+      },
+      {
+        "root": 71,
+        "file": "71.wav",
+        "tune": 10
+      },
+      {
+        "root": 74,
+        "file": "74.wav",
+        "tune": 12
+      },
+      {
+        "root": 77,
+        "file": "77.wav",
+        "tune": 10
+      },
+      {
+        "root": 80,
+        "file": "80.wav",
+        "tune": 12
+      },
+      {
+        "root": 83,
+        "file": "83.wav",
+        "tune": 12
+      }
+    ]
+  },
+  "woodwinds/harmonica": {
+    "description": "harmonica (a diatonic blues harp in C), held: a reedy, breathy, slightly buzzy tone from middle C (C4) up. Sustains as long as the note; bluegrass and country fills, blues bends (slide between two notes), folk and Americana melodies, train-rhythm chugs (short repeated notes)",
+    "release": 0.15,
+    "late": true,
+    "license": "CC0-1.0",
+    "credit": "Versilian Community Sample Library (Versilian Studios)",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Aerophones/Free%20Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal",
+    "zones": [
+      {
+        "root": 60,
+        "file": "60.wav",
+        "tune": -1,
+        "loop": [1.3, 2.19776]
+      },
+      {
+        "root": 64,
+        "file": "64.wav",
+        "tune": 0,
+        "loop": [1.3, 2.19782]
+      },
+      {
+        "root": 72,
+        "file": "72.wav",
+        "tune": -2,
+        "loop": [1.3, 2.19837]
+      },
+      {
+        "root": 76,
+        "file": "76.wav",
+        "tune": 1,
+        "loop": [1.3, 2.2]
+      },
+      {
+        "root": 79,
+        "file": "79.wav",
+        "tune": -1,
+        "loop": [1.3, 2.20127]
+      },
+      {
+        "root": 84,
+        "file": "84.wav",
+        "tune": -1,
+        "loop": [1.3, 2.20023]
+      },
+      {
+        "root": 88,
+        "file": "88.wav",
+        "tune": 0,
+        "loop": [1.3, 2.20002]
+      },
+      {
+        "root": 91,
+        "file": "91.wav",
+        "tune": -6,
+        "loop": [1.3, 2.19971]
+      },
+      {
+        "root": 96,
+        "file": "96.wav",
+        "tune": -9,
+        "loop": [1.3, 2.20023]
+      }
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "black-board-agent",
+  "displayName": "Blackboard",
+  "version": "0.3.0",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A live blackboard: ask it to draw or write, and watch the cursor do it, stroke by stroke.",
+    "description": "Say what you want on the board (a circle, a smiley face, \"hello world\") and the agent draws it live with a visible cursor, like a Khan Academy lesson."
+  },
+  "visuals": {
+    "icon": "icon.png"
+  },
+  "files": ["dist/agent.bundle.js", "dist/board.html", "icon.png"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": [
+          "anthropic/claude-sonnet-5.5",
+          "deepseek/deepseek-v4-flash"
+        ],
+        "description": "Draws: writes each request as SVG, streamed onto the board. A model that can see also looks at the board and fixes it (Sonnet 5.5 draws best; DeepSeek V4 Flash starts fastest)."
+      },
+      "vision": {
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "capabilities": ["vision"],
+        "optional": true,
+        "description": "Looks at a picture of each finished drawing and fixes what's wrong, when the drawing model can't see."
+      }
+    },
+    "memory": [],
+    "mcp": {},
+    "web": [],
+    "userSummary": [],
+    "pay": []
+  },
+  "network": "none",
+  "entrypoint": "bun dist/agent.bundle.js",
+  "protocol": "portal.v1",
+  "env": { "requires": ["bun"] },
+  "meta": {
+    "harness": "black-board-agent",
+    "tags": ["Drawing", "Teaching", "Whiteboard"]
+  }
+}

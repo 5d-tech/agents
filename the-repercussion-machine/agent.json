@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 1,
+  "name": "The-Repercussion-Machine",
+  "displayName": "The Repercussion Machine",
+  "version": "0.6.0",
+  "about": {
+    "summary": "Audits worldbuilding by asking: if this is true, what else must become true? Traces consequences and exposes contradictions.",
+    "description": "Built for dungeon masters and narrative designers aiming for Tolkien-level worldbuilding, the Repercussion Machine ensures canonical consistency whenever new lore is introduced. Propose an addition—like a new geopolitical faction—and the agent asks: If this new fact is true, what else must become true? It traces the downstream impact across technology, resources, warfare, trade, and social structures, returning a clear verdict on world cohesion alongside direct fallout, secondary consequences, and emerging narrative opportunities. Powered by a persistent database of typed entities, relationships, fundamental laws, and versioned world states, it provides rigorous continuity and consequence-tracking far beyond what a giant prompt can achieve."
+  },
+  "visuals": {
+    "creatorColor": "#ffd478",
+    "icon": "icon.png"
+  },
+  "runtime": {
+    "memory": ["shared"],
+    "mcp": {},
+    "web": ["search"],
+    "userSummary": ["read"],
+    "pay": [],
+    "model": {
+      "capabilities": ["tool_use", "long_context"]
+    }
+  },
+  "meta": {
+    "harness": "pi"
+  },
+  "files": ["SOUL.md", "OPENING.md", "icon.png", ".agents/**", "dist/**"],
+  "entrypoint": "bun dist/agent.js",
+  "protocol": "portal.v1",
+  "env": {
+    "requires": ["bun"]
+  }
+}

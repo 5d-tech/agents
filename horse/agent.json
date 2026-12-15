@@ -1,0 +1,39 @@
+{
+  "manifestVersion": 1,
+  "name": "horse",
+  "displayName": "Horse",
+  "version": "0.1.0",
+  "about": {
+    "summary": "A sentient AI that believes it is a horse, living one day at a time in a world that grows as it explores.",
+    "description": "Each morning the horse wakes in its stable and decides what to do with its day: it wanders its valley and walks on into land nobody has seen, which a model designs as it arrives. It grazes, writes a diary, decides who it is, puts what it finds on the map, searches the web, and asks you questions. Each hour of its day is one turn. Talk to it in the chat, leave it treats on the fence post, or ask it to start the next day."
+  },
+  "files": ["dist/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["anthropic/claude-sonnet-5.5"],
+        "capabilities": ["tool_use"],
+        "description": "The horse: lives its day, one hour per turn, and talks with the human."
+      },
+      "world": {
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "description": "The world itself: designs new land and new creatures, keeps the hidden truth, answers the horse's experiments, writes its dreams."
+      },
+      "creature": {
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "description": "Speaks for each creature in its conversations with the horse, from that creature's own system prompt."
+      }
+    },
+    "web": ["search"],
+    "schedule": ["resume"],
+    "mcp": {}
+  },
+  "schedule": {
+    "cron": "0 8 * * *",
+    "prompt": "Morning: the horse wakes for a new day."
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 1,
+  "name": "assistant",
+  "version": "0.1.0",
+  "about": {
+    "summary": "A personal assistant: to-dos, reminders, a morning briefing, and a chat that sees them."
+  },
+  "files": ["dist/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["deepseek/deepseek-v4-flash"],
+        "capabilities": ["tool_use"],
+        "description": "Talks with the person and uses the to-do and reminder tools."
+      },
+      "fast": {
+        "recommended": ["deepseek/deepseek-v4-flash"],
+        "description": "Reads reminder times and writes the briefing."
+      }
+    },
+    "memory": ["owned"],
+    "schedule": ["resume"],
+    "mcp": {}
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

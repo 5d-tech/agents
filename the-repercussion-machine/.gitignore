@@ -1,0 +1,10 @@
+# Written by Agency when the agent is published.
+ai.lock.json
+# The app's Python asset scripts.
+__pycache__/
+# Design references: a local symlink to the art outside the repo, never merged.
+Designs
+# Design notes and plans for coding agents: local only, never merged.
+docs/
+# Built by `pnpm build` in app/.
+/.agents/skills/study-scene/assets/scene/

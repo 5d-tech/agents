@@ -1,0 +1,192 @@
+/* The hold'em table's own pieces: name plates on the rail, your hand's
+   name, and the action bar with its raise slider. */
+
+.ph {
+  --felt: #17496a;
+}
+
+.ph-plate {
+  position: absolute;
+  z-index: 20;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 116px;
+  padding: 4px 11px 4px 4px;
+  border-radius: 999px;
+  background: #070b0de6;
+  border: 1px solid var(--panel-line);
+  box-shadow: 0 6px 16px #0009;
+  font-family: system-ui, sans-serif;
+  transition:
+    box-shadow 200ms ease,
+    opacity 200ms ease;
+}
+.ph-plate.you {
+  border-color: #e7cf8f;
+}
+.ph-plate.acting {
+  box-shadow:
+    0 0 0 2px #f1dfae,
+    0 0 22px #f1dfae88;
+}
+.ph-plate.folded {
+  opacity: 0.5;
+}
+.ph-plate.winner {
+  box-shadow:
+    0 0 0 2px var(--win),
+    0 0 24px #49c27a88;
+}
+.ph-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 10px;
+  color: #1a1408;
+  background: linear-gradient(#e7cf8f, #b99a61);
+}
+.ph-plate-text {
+  display: grid;
+  line-height: 1.15;
+}
+.ph-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff3cf;
+}
+.ph-pos {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+}
+.ph-stack {
+  font-size: 13px;
+  color: var(--brass-soft);
+}
+.ph-button {
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+  color: #111;
+  background: #f5f1e6;
+  box-shadow: 0 2px 4px #0008;
+}
+.ph-last,
+.ph-won,
+.ph-shown {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.ph-last {
+  top: -22px;
+  padding: 2px 9px;
+  font-size: 11px;
+  color: #1a1408;
+  background: #d8cba8;
+}
+.ph-last.fold {
+  background: #6b6b6b;
+  color: #eee;
+}
+.ph-last.raise,
+.ph-last.bet,
+.ph-last.allin {
+  background: #e7a44f;
+}
+.ph-won {
+  top: -24px;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: #04140b;
+  background: var(--win);
+}
+.ph-shown {
+  bottom: -22px;
+  padding: 2px 9px;
+  font-size: 11px;
+  color: #fff3cf;
+  background: #000c;
+}
+.ph-best {
+  position: absolute;
+  z-index: 25;
+  transform: translate(-50%, 0);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font:
+    700 12px / 1.2 system-ui,
+    sans-serif;
+  color: #1a1408;
+  background: #f1dfae;
+  white-space: nowrap;
+}
+
+.ph-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.ph-raise {
+  display: grid;
+  gap: 6px;
+  min-width: 200px;
+}
+.ph-raise input[type="range"] {
+  width: 100%;
+  accent-color: #e7cf8f;
+}
+.ph-sizes {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.ph-waiting {
+  margin: 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  font:
+    600 14px / 1 system-ui,
+    sans-serif;
+  color: var(--brass-soft);
+}
+
+@media (max-width: 640px) {
+  .ph-plate {
+    min-width: 0;
+    padding: 3px 8px 3px 3px;
+    gap: 5px;
+  }
+  .ph-avatar {
+    width: 18px;
+    height: 18px;
+    font-size: 8px;
+  }
+  .ph-name,
+  .ph-stack {
+    font-size: 11px;
+  }
+  .ph-pos {
+    display: none;
+  }
+}

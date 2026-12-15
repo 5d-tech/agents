@@ -1,0 +1,622 @@
+<!-- The Croaker scene: a blobby green frog on a grassy island, drawn with
+     three.js, and a panel of controls. It is untrusted content from the host's
+     point of view and runs in a sandboxed frame with no network. It runs on
+     @5d-tech/scene-loop, which gives it window.kit (src/app.ts).
+
+     three.js (with OrbitControls, as window.THREE) is a file of the scene's
+     bundle, three.iife.min.js beside this document, which the host serves.
+     The scene draws Croaker at once, in the pose from the log, without
+     waiting for the agent; "ready" only brings the hello.
+
+     Contract with the agent (src/app.ts, src/protocol.ts):
+       out  kit.send("ready")                 -> the hello steps, or null
+            kit.send("perform", { steps })    the panel's buttons and keys
+            kit.send("poke", { part })        head|eye|belly|arm|foot|hat
+            scene.saveFile("Croaker", png)    no agent turn
+       in   kit.view("pose")                  { color, hat, mood, x, z }, applied at once when the scene opens
+            kit.onCue("perform")              { steps }, played in order
+            kit.onTurn                        whether the model is working
+
+     A Step is { do: "animate", name, times } | { do: "mood", mood }
+       | { do: "say", text } | { do: "walk", x, z } | { do: "look", at }
+       | { do: "color", value } | { do: "hat", value } | { do: "wait", seconds }.
+     Every performance, the model's and the panel's, is a perform event: the
+     agent checks it, moves the pose, and cues every open scene to play it.
+     The panel starts closed; the "Controls" button on the stage opens it.
+     "Voice" (off by default) reads bubbles aloud with speechSynthesis;
+     the first bubble shown with the voice off points at the button. -->
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:minmax(0,1fr);background:#eaf6fb;color:#1d2b1f;font:13px/1.45 system-ui,sans-serif;overflow:hidden}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:linear-gradient(#bfe6ff,#e9f7ff 70%)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#bubble{position:absolute;z-index:2;max-width:260px;padding:8px 12px;background:#fff;border:2px solid #1d2b1f;border-radius:16px;font:600 14px/1.3 system-ui,sans-serif;transform:translate(-50%,-100%);pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 4px 0 #1d2b1f22}
+#bubble.show{opacity:1}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-9px;width:14px;height:14px;background:#fff;border-right:2px solid #1d2b1f;border-bottom:2px solid #1d2b1f;transform:translateX(-50%) rotate(45deg)}
+.floater{position:absolute;z-index:1;pointer-events:none;font:700 20px system-ui,sans-serif;animation:float 2.2s ease-out forwards}
+@keyframes float{from{opacity:0;transform:translate(-50%,0) scale(.6)}15%{opacity:1}to{opacity:0;transform:translate(calc(-50% + var(--dx)),-90px) scale(1.2)}}
+#fallback{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:#51625a}
+#panel{flex-direction:column;gap:12px;padding:14px;border-left:1px solid #cfe3ea;background:#f7fcfd;overflow:auto}
+h1{font:700 16px system-ui,sans-serif;margin:0}
+.meta{color:#5d7166;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button,select{font:inherit;color:inherit;background:#fff;border:1px solid #c5d9d0;border-radius:8px;padding:6px 8px;cursor:pointer}
+button:hover:not(:disabled){background:#eaf7ee;border-color:#8fc79d}button:disabled{opacity:.45;cursor:default}
+button.on{background:#dff3e3;border-color:#5fbf4a}
+select{width:100%}input[type=color]{width:100%;height:30px;padding:0;border:1px solid #c5d9d0;border-radius:8px;background:none}
+#status{position:absolute;left:12px;bottom:12px;z-index:3;max-width:min(360px,calc(100% - 24px));padding:5px 10px;background:#ffffffe0;border:1px solid #cfe3ea;border-radius:8px;color:#5d7166;font-size:12px;pointer-events:none}#status:empty{display:none}#status.error{color:#b42318}
+#corner{position:absolute;top:12px;right:12px;z-index:3;display:flex;gap:6px}#corner button{box-shadow:0 2px 6px #1d2b1f1f}
+#voice.nudge{border-color:#5fbf4a;animation:nudge 1s ease-in-out 4}
+@keyframes nudge{50%{box-shadow:0 0 0 5px #5fbf4a55}}
+#panel{display:none}body.open{grid-template-columns:minmax(0,1fr) 240px}body.open #panel{display:flex}
+#hint{color:#5d7166;font-size:12px}
+@media(max-width:720px){body.open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}#panel{border-left:0;border-top:1px solid #cfe3ea;max-height:45vh}}
+</style>
+<div id="stage"><div id="bubble"></div><div id="fallback">This scene needs WebGL, and this browser has none.</div>
+  <div id="corner"><button type="button" id="voice" aria-pressed="false">Voice off</button><button type="button" id="toggle" aria-controls="panel" aria-expanded="false">Controls</button></div><div id="status" role="status"></div></div>
+<aside id="panel">
+  <div><h1>Croaker</h1><div id="hint">Tell him what to do, poke him, or drag to look around.</div></div>
+  <div><div class="meta">Moves</div><div class="grid" id="moves"></div></div>
+  <div><div class="meta">Face</div><div class="grid" id="moods"></div></div>
+  <div><div class="meta">Walk (or arrow keys)</div><div class="pad">
+    <span></span><button type="button" data-walk="0,-1" aria-label="Walk away">↑</button><span></span>
+    <button type="button" data-walk="-1,0" aria-label="Walk left">←</button><button type="button" data-walk="home" aria-label="Walk to the middle">•</button><button type="button" data-walk="1,0" aria-label="Walk right">→</button>
+    <span></span><button type="button" data-walk="0,1" aria-label="Walk closer">↓</button><span></span>
+  </div></div>
+  <div class="grid"><div><div class="meta">Skin</div><input type="color" id="skin" value="#5fbf4a"></div>
+    <div><div class="meta">Hat</div><select id="hat"><option>none</option><option>top hat</option><option>party</option><option>crown</option><option>beanie</option></select></div></div>
+  <button type="button" id="save">Save snapshot</button>
+</aside>
+<script src="three.iife.min.js"></script>
+<script>
+/** Builds the world and starts it; returns `perform`, to queue steps. */
+function croaker() {
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage");
+  const MOVES = ["wave", "jump", "hop", "dance", "spin", "flip", "nod", "shake", "wiggle", "sleep"];
+  const MOODS = ["neutral", "happy", "sad", "surprised", "angry", "sleepy", "love"];
+  const HATS = ["none", "top hat", "party", "crown", "beanie"];
+  const GAZE = { user: [0, 0], left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] };
+  const SX = 2.4, SZ = 1.8;        // stage x, z in [-1, 1] -> world units
+  const CENTER = 0.85;             // body center above the ground
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  const setStatus = (text, error) => { $("status").textContent = text; $("status").className = error ? "error" : ""; };
+
+  // ---- three.js world -------------------------------------------------------
+  let renderer;
+  try {
+    // preserveDrawingBuffer keeps the last frame readable for "Save snapshot".
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  } catch (_) {
+    $("fallback").style.display = "grid";
+    return;
+  }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  stage.append(renderer.domElement);
+  renderer.domElement.tabIndex = 0;
+
+  const world = new THREE.Scene();
+  world.background = new THREE.Color("#bfe6ff");
+  world.fog = new THREE.Fog("#bfe6ff", 14, 30);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  camera.position.set(0, 2.8, 8);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 1, 0);
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.minDistance = 4;
+  controls.maxDistance = 13;
+  controls.maxPolarAngle = 1.45;
+
+  world.add(new THREE.HemisphereLight("#e8f6ff", "#6a9a4c", 1.4));
+  const sun = new THREE.DirectionalLight("#fff4e0", 2.2);
+  sun.position.set(3, 7, 5);
+  world.add(sun);
+
+  /** A soft round shadow drawn on a canvas; cheaper and softer than a shadow map. */
+  function softDisc(color) {
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
+    const pen = canvas.getContext("2d"), grad = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, color); grad.addColorStop(1, "rgba(0,0,0,0)");
+    pen.fillStyle = grad; pen.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(canvas);
+  }
+  const flat = (mesh, y) => { mesh.rotation.x = -Math.PI / 2; mesh.position.y = y; return mesh; };
+  const std = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.8 }, extra));
+
+  // The island, its pond, a few lily pads, reeds and flowers.
+  world.add(flat(new THREE.Mesh(new THREE.CircleGeometry(7, 64), std("#9fd67f")), 0));
+  const pond = flat(new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), std("#6cc3e8", { roughness: 0.15, metalness: 0.1 })), 0.01);
+  pond.position.set(-3.6, 0.01, -2.6); pond.scale.set(1.3, 1, 1); world.add(pond);
+  for (const [x, z, r, turn] of [[-3.1, -2.2, 0.35, 0.4], [-4.2, -2.9, 0.28, 2.2], [-3.7, -3.3, 0.22, 4]]) {
+    const pad = flat(new THREE.Mesh(new THREE.CircleGeometry(r, 24, turn, Math.PI * 1.8), std("#3f9a3a")), 0.02);
+    pad.position.x = x; pad.position.z = z; world.add(pad);
+  }
+  for (const [x, z] of [[-2.2, -3.4], [-2.0, -3.1], [-2.4, -3.0], [3.8, -2.4], [4.0, -2.1]]) {
+    const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 1.1, 6), std("#4c8a36"));
+    reed.position.set(x, 0.55, z); world.add(reed);
+    const tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.22, 4, 8), std("#7a5230"));
+    tip.position.set(x, 1.15, z); world.add(tip);
+  }
+  const petals = ["#ffd166", "#ff8fab", "#ffffff", "#c3a6ff"];
+  for (let i = 0; i < 18; i++) {
+    const angle = i * 2.4, radius = 3.2 + (i % 4) * 0.8;
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), std(petals[i % 4]));
+    flower.position.set(Math.cos(angle) * radius, 0.07, Math.sin(angle) * radius);
+    if (Math.hypot(flower.position.x + 3.6, flower.position.z + 2.6) > 2.1) world.add(flower);
+  }
+
+  // ---- the character ---------------------------------------------------------
+  // root (x, z, facing) -> lift (jump height) -> pivot (body center: tilt and
+  // squash) -> parts, positioned relative to the body center.
+  const root = new THREE.Group(), lift = new THREE.Group(), pivot = new THREE.Group();
+  root.add(lift); lift.add(pivot); world.add(root);
+  const shadow = flat(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: softDisc("rgba(20,50,20,0.45)"), transparent: true, depthWrite: false })), 0.015);
+  root.add(shadow);
+
+  const skin = new THREE.MeshPhysicalMaterial({ color: "#5fbf4a", roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 });
+  const bellyMat = new THREE.MeshPhysicalMaterial({ color: "#d9f0a8", roughness: 0.5, clearcoat: 0.3 });
+  const dark = std("#22331c", { roughness: 0.6 });
+  const white = std("#ffffff", { roughness: 0.15 });
+  const pupilMat = std("#111611", { roughness: 0.2 });
+  const cheekMat = std("#ff8fab", { transparent: true, opacity: 0.5 });
+  const parts = [];                // meshes a poke can hit
+  const tag = (mesh, part) => { mesh.userData.part = part; parts.push(mesh); return mesh; };
+
+  // The body wobbles: its vertices breathe along their rest direction.
+  const bodyGeo = new THREE.SphereGeometry(1, 64, 48); bodyGeo.scale(0.95, 0.85, 0.9);
+  const rest = Float32Array.from(bodyGeo.attributes.position.array);
+  const body = tag(new THREE.Mesh(bodyGeo, skin), "body"); pivot.add(body);
+  const belly = tag(new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 24), bellyMat), "belly");
+  belly.scale.set(1, 0.85, 0.5); belly.position.set(0, -0.22, 0.62); pivot.add(belly);
+
+  const eyes = [-1, 1].map((side) => {
+    const group = new THREE.Group(); group.position.set(side * 0.36, 0.55, 0.5); pivot.add(group);
+    group.add(tag(new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), skin), "eye"));
+    const ball = tag(new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), white), "eye");
+    ball.position.set(0, 0.04, 0.12); group.add(ball);
+    // A flat pupil and a lid wider than it, so a shut lid hides the whole eye.
+    const pupil = tag(new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), pupilMat), "eye");
+    pupil.position.set(0, 0.05, 0.32); group.add(pupil);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff" }));
+    pupil.add(glint); glint.position.set(0.04, 0.05, 0.1);
+    // The lid is the top half of a sphere around the eyeball: tipped back it
+    // is open, upright it is half shut, tipped forward it is closed.
+    const lid = tag(new THREE.Mesh(new THREE.SphereGeometry(0.29, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin), "eye");
+    lid.position.copy(ball.position); group.add(lid);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.2, 4, 8), dark);
+    brow.rotation.z = Math.PI / 2; const browArm = new THREE.Group(); browArm.add(brow); group.add(browArm);
+    return { side, ball, pupil, lid, browArm };
+  });
+  const _cheeks = [-1, 1].map((side) => {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), cheekMat);
+    cheek.scale.set(1, 0.6, 0.3); cheek.position.set(side * 0.52, 0.02, 0.77); pivot.add(cheek);
+    return cheek;
+  });
+  const mouth = new THREE.Group(); mouth.position.set(0, 0.12, 0.95); pivot.add(mouth);
+  const arms = [-1, 1].map((side) => {
+    const arm = new THREE.Group(); arm.position.set(side * 0.82, -0.2, 0.1); pivot.add(arm);
+    const limb = tag(new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.3, 6, 12), skin), "arm");
+    limb.position.y = -0.2; arm.add(limb);
+    return arm;
+  });
+  for (const side of [-1, 1]) {
+    const foot = tag(new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 12), skin), "foot");
+    foot.scale.set(1.1, 0.35, 1.5); foot.position.set(side * 0.42, -0.78, 0.35); pivot.add(foot);
+  }
+  const hatSlot = new THREE.Group(); hatSlot.position.set(0, 0.8, -0.2); hatSlot.rotation.x = -0.15; pivot.add(hatSlot);
+
+  /** Builds one hat as a group whose base sits at y = 0. */
+  function buildHat(name) {
+    const hat = new THREE.Group();
+    const add = (geo, mat, y) => { const mesh = tag(new THREE.Mesh(geo, mat), "hat"); mesh.position.y = y; hat.add(mesh); return mesh; };
+    if (name === "top hat") {
+      const black = std("#1b1b1f", { roughness: 0.5 });
+      add(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 32), black, 0.02);
+      add(new THREE.CylinderGeometry(0.27, 0.29, 0.5, 32), black, 0.29);
+      add(new THREE.CylinderGeometry(0.295, 0.295, 0.08, 32), std("#c0392b"), 0.09);
+    } else if (name === "party") {
+      add(new THREE.ConeGeometry(0.24, 0.6, 24), std("#ff5fa2"), 0.3);
+      add(new THREE.SphereGeometry(0.07, 12, 8), std("#ffd166"), 0.62);
+    } else if (name === "crown") {
+      const gold = std("#f5c542", { roughness: 0.25, metalness: 0.8, side: THREE.DoubleSide });
+      add(new THREE.CylinderGeometry(0.3, 0.28, 0.2, 24, 1, true), gold, 0.1);
+      for (let i = 0; i < 5; i++) {
+        const spike = add(new THREE.ConeGeometry(0.06, 0.16, 8), gold, 0.28), angle = (i / 5) * Math.PI * 2;
+        spike.position.x = Math.sin(angle) * 0.29; spike.position.z = Math.cos(angle) * 0.29;
+        const gem = add(new THREE.SphereGeometry(0.035, 8, 6), std("#e63946", { roughness: 0.1 }), 0.1);
+        gem.position.x = Math.sin(angle) * 0.305; gem.position.z = Math.cos(angle) * 0.305;
+      }
+    } else if (name === "beanie") {
+      const knit = add(new THREE.SphereGeometry(0.36, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), std("#3a7bd5"), 0);
+      knit.scale.y = 0.85;
+      add(new THREE.TorusGeometry(0.35, 0.05, 8, 32), std("#2c5fa8"), 0.02).rotation.x = Math.PI / 2;
+      add(new THREE.SphereGeometry(0.09, 12, 8), std("#ffffff"), 0.33);
+    }
+    return hat;
+  }
+
+  // ---- face ------------------------------------------------------------------
+  // Per mood: brow tilt (inner end up > 0), brow lift, lid (0 open, 1 shut),
+  // smile (mouth curve; null = an "O"), mouth width, cheek opacity.
+  const FACES = {
+    neutral: [0, 0, 0.05, 0.03, 0.26, 0.2], happy: [0.05, 0.03, 0, 0.14, 0.3, 0.55],
+    sad: [0.35, 0, 0.25, -0.1, 0.22, 0.1], surprised: [0, 0.1, 0, null, 0, 0.2],
+    angry: [-0.45, -0.04, 0.3, -0.05, 0.22, 0], sleepy: [0, -0.04, 0.55, 0.02, 0.16, 0.15],
+    love: [0.15, 0.04, 0.1, 0.16, 0.3, 0.85],
+  };
+  const face = { tilt: 0, lift: 0, lid: 0, cheek: 0.5 };
+  let mood = "happy";
+
+  /** Rebuilds the mouth for a mood: a curved tube, or a small ring. */
+  function buildMouth(name) {
+    for (const child of mouth.children) child.geometry.dispose();
+    mouth.clear();
+    const [, , , smile, width] = FACES[name];
+    if (smile === null) { mouth.add(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.026, 10, 24), dark)); return; }
+    const half = width / 2;
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-half, 0, -0.04), new THREE.Vector3(0, -smile, 0.04), new THREE.Vector3(half, 0, -0.04));
+    mouth.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.028, 8), dark));
+  }
+  function setMood(name) {
+    if (!FACES[name]) return;
+    mood = name; buildMouth(name);
+    pupilMat.color.set(name === "love" ? "#e63973" : "#111611");
+    for (const button of $("moods").children) button.classList.toggle("on", button.dataset.mood === name);
+  }
+
+  // ---- motion ----------------------------------------------------------------
+  // A clip writes offsets for one repetition, t in [0, 1]. The frame loop adds
+  // them to the idle pose. `o` = { y, rx, ry, rz, sq, armL, armR }.
+  const CLIPS = {
+    wave: [1.1, (t, o) => { const e = smooth(0, 0.2, t) * (1 - smooth(0.8, 1, t)); o.armR += e * (2.4 + 0.35 * Math.sin(t * Math.PI * 6)); o.rz -= 0.08 * e; }],
+    jump: [0.9, (t, o) => leap(t, o, 1.3, 0.22)],
+    hop: [0.5, (t, o) => leap(t, o, 0.35, 0.12)],
+    dance: [2.0, (t, o) => { const b = t * 4 * Math.PI; o.y += 0.12 * Math.abs(Math.sin(b)); o.rz += 0.18 * Math.sin(b); o.ry += 0.3 * Math.sin(b / 2); o.armL += 1.6 + 0.6 * Math.sin(b); o.armR += 1.6 - 0.6 * Math.sin(b); o.sq -= 0.05 * Math.abs(Math.cos(b)); }],
+    spin: [1.0, (t, o) => { o.ry += Math.PI * 2 * ease(t); o.y += 0.2 * Math.sin(Math.PI * t); o.armL += 0.9 * Math.sin(Math.PI * t); o.armR += 0.9 * Math.sin(Math.PI * t); }],
+    flip: [1.3, (t, o) => { leap(t, o, 1.7, 0.25); const u = clamp((t - 0.2) / 0.6, 0, 1); o.rx -= Math.PI * 2 * ease(u); }],
+    nod: [0.9, (t, o) => { o.rx += 0.25 * Math.abs(Math.sin(t * Math.PI * 2)); }],
+    shake: [0.9, (t, o) => { o.ry += 0.4 * Math.sin(t * Math.PI * 6) * Math.sin(Math.PI * t); }],
+    wiggle: [1.0, (t, o) => { const w = Math.sin(t * Math.PI * 8) * Math.sin(Math.PI * t); o.rz += 0.15 * w; o.sq += 0.06 * w; o.armL += 0.5 + 0.5 * w; o.armR += 0.5 - 0.5 * w; }],
+    sleep: [3.0, (t, o) => { o.rz += 0.05 * Math.sin(t * Math.PI * 2); o.sq += 0.04 * Math.sin(t * Math.PI * 3); o.lid = 1; }],
+  };
+  /** A jump: crouch, fly a parabola with arms up, land with a squash. */
+  function leap(t, o, height, crouch) {
+    if (t < 0.2) { o.sq -= crouch * Math.sin((t / 0.2) * Math.PI / 2); return; }
+    if (t < 0.8) { const u = (t - 0.2) / 0.6; o.y += height * 4 * u * (1 - u); o.sq += 0.12 * (1 - u) - 0.04; o.armL += 1.2 * Math.sin(Math.PI * u); o.armR += 1.2 * Math.sin(Math.PI * u); return; }
+    o.sq -= crouch * Math.sin(((t - 0.8) / 0.2) * Math.PI);
+  }
+
+  const place = { x: 0, z: 0 };    // where the character stands (stage units)
+  let gaze = "user", facing = 0;   // facing: the yaw the body turns toward
+  let queue = [], active = null, bubbleUntil = 0, sleeping = false;
+  const spring = { pos: 0, vel: 0 }; // the jiggle a poke gives
+  const tint = { from: new THREE.Color(), to: new THREE.Color("#5fbf4a"), start: -1 };
+  let _hatName = "none";
+
+  function setHat(name, pop) {
+    if (!HATS.includes(name)) return;
+    _hatName = name; $("hat").value = name;
+    // A hat owns its geometries and materials (buildHat makes new ones every
+    // time), and the GPU buffers behind them are not garbage collected, so
+    // the old hat frees them before it goes.
+    const owned = new Set();
+    for (const hat of hatSlot.children) hat.traverse((node) => {
+      if (!node.isMesh) return;
+      const at = parts.indexOf(node); if (at >= 0) parts.splice(at, 1);
+      owned.add(node.geometry); owned.add(node.material);
+    });
+    for (const resource of owned) resource.dispose();
+    hatSlot.clear();
+    if (name !== "none") { const hat = buildHat(name); if (pop) hat.scale.setScalar(0.01); hatSlot.add(hat); }
+  }
+  function setColor(value, now) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(value)) return;
+    $("skin").value = value.toLowerCase();
+    tint.from.copy(skin.color); tint.to.set(value); tint.start = now === undefined ? -1 : now;
+    if (now === undefined) paint(tint.to);
+  }
+  /** Colors the skin, and the belly as a pale version of it. */
+  function paint(color) { skin.color.copy(color); bellyMat.color.copy(color).lerp(new THREE.Color("#fff6d8"), 0.6); }
+
+  /** Applies a step at once, with no motion: for history, and for a restore. */
+  function applyNow(step) {
+    if (step.do === "mood") setMood(step.mood);
+    if (step.do === "color") setColor(step.value);
+    if (step.do === "hat") setHat(step.value, false);
+    if (step.do === "look" && GAZE[step.at]) gaze = step.at;
+    if (step.do === "walk") { place.x = clamp(step.x, -1, 1); place.z = clamp(step.z, -1, 1); }
+  }
+
+  /** Starts one step. Returns the running step, or null when it is instant. */
+  function begin(step, now) {
+    if (step.do === "animate" && CLIPS[step.name]) {
+      const [dur, clip] = CLIPS[step.name], times = clamp(Math.round(step.times || 1), 1, 5);
+      sleeping = step.name === "sleep";
+      return { end: now + dur * times, run: (t, o) => clip((t * times) % 1, o), done: () => { sleeping = false; } };
+    }
+    if (step.do === "walk") return walk(step, now);
+    if (step.do === "wait") return { end: now + clamp(Number(step.seconds) || 1, 0.1, 5) };
+    if (step.do === "say") {
+      const text = String(step.text || "").slice(0, 140);
+      // A second line waits until the first is read; a first line does not wait.
+      if (bubbleUntil > now) return { end: bubbleUntil, done: (at) => showBubble(text, at) };
+      showBubble(text, now); return null;
+    }
+    if (step.do === "color") { setColor(step.value, now); return null; }
+    if (step.do === "hat") { setHat(step.value, true); return null; }
+    applyNow(step);
+    return null;
+  }
+  /** Hops from where the character stands to a new spot, facing the way. */
+  function walk(step, now) {
+    const from = { ...place }, to = { x: clamp(step.x, -1, 1), z: clamp(step.z, -1, 1) };
+    const dx = (to.x - from.x) * SX, dz = (to.z - from.z) * SZ, dist = Math.hypot(dx, dz);
+    if (dist < 0.05) return null;
+    const hops = Math.ceil(dist / 0.7), turn = 0.25, dur = turn + hops * 0.45;
+    facing = Math.atan2(dx, dz);
+    return {
+      end: now + dur,
+      run: (t, o) => {
+        const s = t * dur; if (s < turn) return;
+        const h = (s - turn) / 0.45, k = Math.min(hops - 1, Math.floor(h)), u = h - k;
+        const at = Math.min(1, (k + ease(Math.min(1, u))) / hops);
+        place.x = lerp(from.x, to.x, at); place.z = lerp(from.z, to.z, at);
+        o.y += 0.28 * 4 * u * (1 - u); o.sq += u < 0.15 ? -0.1 : u > 0.85 ? -0.08 : 0.04;
+      },
+      done: () => { place.x = to.x; place.z = to.z; facing = 0; },
+    };
+  }
+
+  const bubble = $("bubble");
+  let _bubbleText = "";
+  function showBubble(text, now) {
+    _bubbleText = text; bubble.textContent = text; bubble.classList.add("show");
+    bubbleUntil = now + 1.8 + text.length * 0.055;
+    speak(text);
+    nudgeVoice();
+  }
+  /** A floating heart or "z" near the head, gone after its CSS animation. */
+  function floater(text, color) {
+    const at = screenOf(0, 1.1);
+    const span = document.createElement("span"); span.className = "floater"; span.textContent = text; span.style.color = color;
+    span.style.left = `${at.x}px`; span.style.top = `${at.y}px`; span.style.setProperty("--dx", `${Math.random() * 60 - 30}px`);
+    span.addEventListener("animationend", () => span.remove()); stage.append(span);
+  }
+  const probe = new THREE.Vector3();
+  /** Screen position (stage pixels) of a point given relative to the body center. */
+  function screenOf(x, y) {
+    probe.set(x, y, 0); pivot.localToWorld(probe); probe.project(camera);
+    return { x: (probe.x + 1) / 2 * stage.clientWidth, y: (1 - probe.y) / 2 * stage.clientHeight };
+  }
+
+  // ---- voice -----------------------------------------------------------------
+  // The browser's own speech engine reads each live bubble aloud, in a high
+  // froggy pitch. It is off until the user turns it on: a browser lets a frame
+  // speak only after a click in it. History never speaks (it shows no bubbles),
+  // and emoji are left out of what is spoken.
+  const speech = "speechSynthesis" in window ? window.speechSynthesis : null;
+  let voiceOn = false, voice = null;
+  function pickVoice() {
+    const voices = speech.getVoices();
+    voice = voices.find((v) => /^en\b/i.test(v.lang) && v.localService) || voices.find((v) => /^en\b/i.test(v.lang)) || null;
+  }
+  if (speech) { pickVoice(); speech.addEventListener("voiceschanged", pickVoice); } else $("voice").hidden = true;
+  function speak(text) {
+    if (!speech || !voiceOn) return;
+    const words = text.replace(/\p{Extended_Pictographic}|\u200d|\ufe0f/gu, "").trim();
+    if (!words) return;
+    const line = new SpeechSynthesisUtterance(words);
+    if (voice) line.voice = voice;
+    line.pitch = 1.8; line.rate = 1.08;
+    speech.speak(line);
+  }
+  // The voice is off after every mount of the scene (a sandboxed frame keeps
+  // no state), and a browser speaks only after a click in the frame. So the
+  // first bubble shown with the voice off points at the button, once.
+  let nudged = false;
+  function nudgeVoice() {
+    if (nudged || voiceOn || !speech) return;
+    nudged = true;
+    const button = $("voice");
+    button.textContent = "Click to hear Croaker"; button.classList.add("nudge");
+    setTimeout(() => { button.classList.remove("nudge"); if (!voiceOn) button.textContent = "Voice off"; }, 8000);
+  }
+  $("voice").addEventListener("click", () => {
+    voiceOn = !voiceOn;
+    $("voice").textContent = voiceOn ? "Voice on" : "Voice off";
+    $("voice").setAttribute("aria-pressed", String(voiceOn));
+    $("voice").classList.toggle("on", voiceOn);
+    $("voice").classList.remove("nudge");
+    if (voiceOn) speak("Ribbit!"); else speech.cancel();
+  });
+
+  // ---- frame loop ------------------------------------------------------------
+  const timer = new THREE.Timer();
+  let nextBlink = 2, lastFloat = 0;
+  function frame(timestamp) {
+    timer.update(timestamp);
+    const dt = Math.min(0.05, timer.getDelta()), now = timer.getElapsed();
+    if (active && now >= active.end) { const done = active.done; active = null; if (done) done(now); }
+    while (!active && queue.length) { const step = queue.shift(); const started = begin(step, now); if (started) active = { ...started, start: now }; }
+
+    const o = { y: 0, rx: 0, ry: 0, rz: 0, sq: 0.015 * Math.sin(now * 2.2), armL: 0, armR: 0, lid: undefined };
+    if (active?.run) active.run(clamp((now - active.start) / Math.max(0.001, active.end - active.start), 0, 1), o);
+
+    // A poke's jiggle: a damped spring on the squash.
+    spring.vel += (-70 * spring.pos - 7 * spring.vel) * dt; spring.pos += spring.vel * dt;
+    const sq = o.sq + spring.pos;
+
+    root.position.set(place.x * SX, 0, place.z * SZ);
+    const [gx, gy] = GAZE[gaze];
+    // Standing still, the body turns a little toward where the eyes look.
+    const yaw = facing === 0 ? gx * 0.35 : facing;
+    root.rotation.y = lerp(root.rotation.y, yaw, 1 - Math.exp(-dt * 8));
+    lift.position.y = o.y;
+    pivot.position.y = CENTER * (1 + sq);
+    pivot.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+    pivot.rotation.set(o.rx, o.ry, o.rz);
+    shadow.scale.setScalar(clamp(1 - o.y * 0.35, 0.4, 1.1));
+    shadow.material.opacity = clamp(1 - o.y * 0.4, 0.3, 1);
+    arms[0].rotation.z = lerp(arms[0].rotation.z, -(0.45 + o.armL), 0.35);
+    arms[1].rotation.z = lerp(arms[1].rotation.z, 0.45 + o.armR, 0.35);
+
+    // The body breathes: each vertex moves along its rest direction.
+    const pos = bodyGeo.attributes.position.array;
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = rest[i], y = rest[i + 1], z = rest[i + 2];
+      const k = 1 + 0.018 * Math.sin(now * 2.3 + x * 3 + y * 4) + 0.012 * Math.sin(now * 3.1 + z * 5 - y * 2);
+      pos[i] = x * k; pos[i + 1] = y * k; pos[i + 2] = z * k;
+    }
+    bodyGeo.attributes.position.needsUpdate = true;
+
+    // Face: ease toward the mood, blink now and then, look where told.
+    const [tilt, raise, lidMood, , , cheek] = FACES[mood], f = 1 - Math.exp(-dt * 10);
+    face.tilt = lerp(face.tilt, tilt, f); face.lift = lerp(face.lift, raise, f); face.cheek = lerp(face.cheek, cheek, f);
+    if (now > nextBlink) nextBlink = now + 2 + Math.random() * 3.5;
+    const blink = nextBlink - now < 0.14 ? 1 : 0;
+    face.lid = lerp(face.lid, Math.max(lidMood, blink, o.lid || 0, sleeping ? 1 : 0), blink ? 0.6 : f);
+    for (const eye of eyes) {
+      eye.lid.rotation.x = lerp(-1.75, 1.62, face.lid);
+      eye.browArm.position.set(0, 0.34 + face.lift, 0.12);
+      eye.browArm.rotation.z = -eye.side * face.tilt;
+      const aim = new THREE.Vector3(gx * 0.55, gy * 0.5 + 0.05, 1).normalize().multiplyScalar(0.2);
+      eye.pupil.position.lerp(aim.add(eye.ball.position), f);
+      const size = mood === "love" ? 1.2 : mood === "surprised" ? 0.75 : 1; eye.pupil.scale.set(size, size, 0.5);
+    }
+    cheekMat.opacity = face.cheek;
+    if (tint.start >= 0) { const t = clamp((now - tint.start) / 0.6, 0, 1); paint(tint.from.clone().lerp(tint.to, t)); if (t >= 1) tint.start = -1; }
+    for (const hat of hatSlot.children) hat.scale.setScalar(lerp(hat.scale.x, 1, 0.2));
+
+    if (bubbleUntil && now > bubbleUntil) { bubble.classList.remove("show"); bubbleUntil = 0; }
+    if (bubble.classList.contains("show")) { const at = screenOf(0, 1.45); bubble.style.left = `${at.x}px`; bubble.style.top = `${at.y - 14}px`; }
+    if (now - lastFloat > 0.7 && (sleeping || mood === "love")) { lastFloat = now; floater(sleeping ? "z" : "♥", sleeping ? "#3b5ba5" : "#e63973"); }
+
+    controls.update();
+    renderer.render(world, camera);
+    requestAnimationFrame(frame);
+  }
+
+  function fit() {
+    const width = Math.max(1, stage.clientWidth), height = Math.max(1, stage.clientHeight);
+    renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(fit).observe(stage);
+
+  // ---- agent events ----------------------------------------------------------
+  /** Queues a performance; a long queue drops its oldest steps. */
+  function perform(steps) { queue = queue.concat(steps).slice(-24); }
+  /** Sends a performance from the panel. The agent checks it and cues it
+   * back, so every open scene plays it and the model sees the new pose. */
+  function act(steps) {
+    kit.send("perform", { steps }).catch((error) => setStatus(`Not sent: ${error.message}`, true));
+  }
+
+  // The pose the chat has, at once, when the scene opens. Later changes
+  // arrive as performances, which move him there.
+  let posed = false;
+  kit.view("pose", (pose) => {
+    if (posed || !pose) return;
+    posed = true;
+    applyNow({ do: "color", value: pose.color }); applyNow({ do: "hat", value: pose.hat });
+    applyNow({ do: "mood", mood: pose.mood }); applyNow({ do: "walk", x: Number(pose.x) || 0, z: Number(pose.z) || 0 });
+  });
+  kit.onCue("perform", (data) => { if (data && Array.isArray(data.steps)) perform(data.steps); });
+  kit.onTurn((turn) => setStatus(turn.active ? "Croaker is thinking…" : ""));
+
+  // ---- input -----------------------------------------------------------------
+  for (const name of MOVES) {
+    const button = document.createElement("button"); button.type = "button"; button.textContent = name[0].toUpperCase() + name.slice(1);
+    button.addEventListener("click", () => act([{ do: "animate", name, times: 1 }])); $("moves").append(button);
+  }
+  for (const name of MOODS) {
+    const button = document.createElement("button"); button.type = "button"; button.dataset.mood = name; button.textContent = name[0].toUpperCase() + name.slice(1);
+    button.addEventListener("click", () => act([{ do: "mood", mood: name }])); $("moods").append(button);
+  }
+  /** Walks one grid step, or home; the target is where the queue will end. */
+  function walkBy(dx, dz) {
+    const last = queue.filter((s) => s.do === "walk").at(-1) || place;
+    const x = dx === null ? 0 : clamp(last.x + dx * 0.3, -1, 1), z = dz === null ? 0 : clamp(last.z + dz * 0.3, -1, 1);
+    act([{ do: "walk", x: Number(x.toFixed(2)), z: Number(z.toFixed(2)) }]);
+  }
+  for (const button of document.querySelectorAll("[data-walk]")) button.addEventListener("click", () => {
+    const value = button.dataset.walk; if (value === "home") return walkBy(null, null);
+    const [dx, dz] = value.split(",").map(Number); walkBy(dx, dz);
+  });
+  const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+  window.addEventListener("keydown", (event) => {
+    const move = KEYS[event.key]; if (!move || event.target.tagName === "SELECT" || event.target.tagName === "INPUT") return;
+    event.preventDefault(); if (queue.length < 4) walkBy(move[0], move[1]);
+  });
+  $("skin").addEventListener("change", () => act([{ do: "color", value: $("skin").value }]));
+  $("hat").addEventListener("change", () => act([{ do: "hat", value: $("hat").value }]));
+
+  // A poke: a click (not a drag) that hits the character. The jiggle is local
+  // and instant; the agent's reaction comes as a performance.
+  const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", (event) => { down = { x: event.clientX, y: event.clientY }; });
+  renderer.domElement.addEventListener("pointerup", (event) => {
+    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) return;
+    const box = renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObjects(parts, false)[0];
+    if (!hit) return;
+    let part = hit.object.userData.part;
+    if (part === "body") part = pivot.worldToLocal(hit.point.clone()).y > 0.3 ? "head" : "belly";
+    spring.vel -= 3.2; nextBlink = timer.getElapsed();
+    kit.send("poke", { part }).catch((error) => setStatus(`Not sent: ${error.message}`, true));
+  });
+
+  // The panel starts closed so Croaker has the whole frame. The stage resizes
+  // itself through its ResizeObserver when the panel opens or closes.
+  $("toggle").addEventListener("click", () => {
+    const open = document.body.classList.toggle("open");
+    $("toggle").textContent = open ? "Hide controls" : "Controls";
+    $("toggle").setAttribute("aria-expanded", String(open));
+  });
+
+  // The frame on screen as a PNG. A scene cannot download, so it asks the
+  // app, which checks the bytes and asks the user. No agent turn.
+  $("save").addEventListener("click", () => {
+    renderer.domElement.toBlob((blob) => {
+      if (!blob) return setStatus("The picture could not be read.", true);
+      if (!saveFile) return setStatus("This host cannot save files.", true);
+      blob.arrayBuffer().then((bytes) => saveFile("Croaker", bytes)).then(
+        (saved) => setStatus(`Saved as ${saved.name}.`),
+        (error) => setStatus(error.message === "declined" ? "Not saved." : `Not saved: ${error.message}`, error.message !== "declined"),
+      );
+    }, "image/png");
+  });
+
+  setMood("happy");
+  setHat("none", false);
+  fit();
+  $("save").disabled = !saveFile;
+  requestAnimationFrame(frame);
+  return perform;
+}
+
+// The host's own bridge, for saving a picture: no agent turn.
+const saveFile = window.scene?.saveFile ? window.scene.saveFile.bind(window.scene) : null;
+
+// three.js is a file of the bundle, loaded by the script tag above: the
+// host serves it without the agent, so Croaker is drawn at once, in the
+// pose the log holds. "ready" reaches the agent when it is up, and answers
+// with the hello performance the first time this chat opens.
+let perform;
+if (window.THREE) perform = croaker();
+else document.getElementById("status").textContent = "Croaker's 3D library did not load.";
+window.kit.send("ready").then((hello) => {
+  if (perform && hello && Array.isArray(hello.steps)) perform(hello.steps);
+}, (error) => {
+  document.getElementById("status").textContent = `Croaker could not start: ${error.message}`;
+});
+</script>

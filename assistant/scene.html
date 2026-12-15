@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assistant</title>
+<style>
+  :root { color-scheme: light dark; --muted: #777; --line: #8884; }
+  body { font: 14px system-ui; margin: 16px; max-width: 640px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 6px; }
+  .row { display: flex; gap: 8px; }
+  input { flex: 1; font: inherit; padding: 4px 6px; }
+  button { font: inherit; }
+  ul { list-style: none; padding: 0; margin: 6px 0; }
+  li { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); }
+  li span { flex: 1; }
+  li time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .x { border: none; background: none; cursor: pointer; color: var(--muted); }
+  #briefing { white-space: pre-wrap; }
+  #tasks li { color: var(--muted); border: none; }
+  #toast { position: fixed; top: 12px; right: 12px; padding: 10px 14px; border-radius: 8px; background: #fd4; color: #000; }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<h2>Briefing <button type="button" id="refresh">Refresh</button></h2>
+<div id="briefing" class="empty">No briefing yet.</div>
+
+<h2>To-dos</h2>
+<div class="row" id="todo-form"><input id="todo" placeholder="Add a to-do"><button type="button">Add</button></div>
+<ul id="todos"></ul>
+
+<h2>Reminders</h2>
+<div class="row" id="remind-form"><input id="remind" placeholder="Remind me… (e.g. call mum at 5pm)"><button type="button">Set</button></div>
+<ul id="reminders"></ul>
+
+<h2>Ask</h2>
+<div class="row" id="ask-form"><input id="ask" placeholder="Ask your assistant"><button type="button">Ask</button></div>
+<p id="busy" hidden>Thinking…</p>
+<p id="answer"></p>
+
+<ul id="tasks"></ul>
+<div id="toast" hidden></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const item = (text, extra = []) => {
+    const li = document.createElement("li");
+    const span = document.createElement("span");
+    span.textContent = text;
+    li.append(...extra, span);
+    return li;
+  };
+  const button = (label, className, onclick) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.className = className;
+    b.onclick = onclick;
+    return b;
+  };
+  // A scene's frame may not submit forms: a button and the Enter key.
+  const submit = (row, input, send) => {
+    const go = () => {
+      const text = $(input).value.trim();
+      if (!text) return;
+      send(text);
+      $(input).value = "";
+    };
+    $(row).querySelector("button").onclick = go;
+    $(input).onkeydown = (event) => { if (event.key === "Enter") go(); };
+  };
+
+  // Views: drawn now, and again whenever the agent's state changes.
+  kit.view("briefing", (text) => {
+    $("briefing").textContent = text || "No briefing yet.";
+    $("briefing").className = text ? "" : "empty";
+  });
+  kit.view("todos", (todos) => {
+    $("todos").replaceChildren(...todos.map((todo) => {
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.onchange = () => kit.send("todo.done", { id: todo.id });
+      const li = item(todo.text, [box]);
+      li.append(button("×", "x", () => kit.send("todo.remove", { id: todo.id })));
+      return li;
+    }));
+  });
+  kit.view("reminders", (reminders) => {
+    $("reminders").replaceChildren(...reminders.map((reminder) => {
+      const time = document.createElement("time");
+      time.textContent = new Date(reminder.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      const li = item(reminder.text, [time]);
+      li.append(button("×", "x", () => kit.send("reminder.remove", { id: reminder.id })));
+      return li;
+    }));
+  });
+  kit.view("answer", (text) => { $("answer").textContent = text || ""; });
+
+  // Events.
+  submit("todo-form", "todo", (text) => kit.send("todo.add", { text }));
+  submit("remind-form", "remind", (text) => kit.send("reminder.read", { text }));
+  submit("ask-form", "ask", (question) => kit.send("ask", { question }));
+  $("refresh").onclick = () => kit.send("briefing.refresh", null, { latest: "briefing" });
+
+  // The loop's own: the model's state, tasks, and cues.
+  kit.onTurn((turn) => { $("busy").hidden = !turn.active; });
+  kit.onTask((tasks) => {
+    $("tasks").replaceChildren(...tasks
+      .filter((task) => task.status === "running" || task.status === "waiting" || task.status === "failed")
+      .map((task) => {
+        const li = item(`${task.label}${task.progress ? `: ${task.progress}` : ""}${task.error ? ` (failed: ${task.error})` : ""}`);
+        if (task.status !== "failed") li.append(button("Cancel", "x", () => kit.cancelTask(task.id)));
+        return li;
+      }));
+  });
+  kit.onCue("chime", ({ text }) => {
+    $("toast").textContent = `⏰ ${text}`;
+    $("toast").hidden = false;
+    setTimeout(() => { $("toast").hidden = true; }, 8000);
+    try {
+      const audio = new AudioContext();
+      const tone = audio.createOscillator();
+      tone.frequency.value = 880;
+      tone.connect(audio.destination);
+      tone.start();
+      tone.stop(audio.currentTime + 0.25);
+    } catch {}
+  });
+</script>
+</body>
+</html>

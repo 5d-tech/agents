@@ -1,0 +1,73 @@
+/* The blob's words: they ride beside it (words.js). */
+.mwords {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  text-wrap: balance;
+  /* The anchor of the screen: however busy the scene, the
+     blob's words read first. Bigger, heavier, and a dark halo close in and
+     wide, all text-shadow: rasterised once per line, never per frame. */
+  color: #fff;
+  font-family: var(--font);
+  font-size: clamp(30px, 2.9vw, 44px);
+  font-weight: 560;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.6),
+    0 2px 12px rgba(0, 0, 0, 0.55),
+    0 0 36px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.4s ease;
+}
+.mline.free span {
+  position: absolute;
+  white-space: nowrap;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform-origin: 0 60%;
+  will-change: transform, opacity;
+}
+.mline span.lead {
+  display: block;
+  font-size: 0.48em;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--hue) 70% 88% / 0.95);
+  margin-bottom: 0.25em;
+}
+.mline span.strong {
+  font-weight: 700;
+  color: #fff;
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.6),
+    0 0 18px hsl(var(--hue) 70% 70% / 0.9),
+    0 0 36px rgba(0, 0, 0, 0.45);
+}
+.mline.out {
+  opacity: 0;
+}
+
+.mline.ink {
+  color: #1f1a15;
+  text-shadow:
+    0 0 1px rgba(255, 250, 240, 1),
+    0 0 4px rgba(255, 250, 240, 0.95),
+    0 0 16px rgba(255, 250, 240, 0.9),
+    0 0 36px rgba(255, 250, 240, 0.7);
+}
+.mline.ink span.lead {
+  color: rgba(50, 36, 24, 0.85);
+}

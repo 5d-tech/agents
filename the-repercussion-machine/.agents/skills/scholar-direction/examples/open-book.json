@@ -1,0 +1,14 @@
+{
+  "id": "cue-6",
+  "cues": [
+    { "say": "The report is in the Lore Library." },
+    { "shelf": "lore" },
+    { "gesture": "right" },
+    { "open": { "shelf": "lore", "book": 1 } },
+    {
+      "expression": "serene",
+      "pose": "auto",
+      "say": "Coherent. Read the first page; the rest is detail."
+    }
+  ]
+}

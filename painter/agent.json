@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "name": "painter",
+  "displayName": "Painter",
+  "version": "0.1.0",
+  "about": {
+    "summary": "Makes pictures from a description, and changes the pictures you upload.",
+    "description": "A small agent that shows the `image` model type: the host pins an image model to the `art` alias, and the agent calls it with axe-kit's `generate_image` tool. Ask for a picture in words, or upload one and ask for a change. Each picture is a session file in the chat."
+  },
+  "files": ["SYSTEM.md", "dist/**"],
+  "runtime": {
+    "model": {
+      "default": { "capabilities": ["tool_use"] },
+      "art": {
+        "type": "image",
+        "capabilities": ["edit"],
+        "description": "Makes the pictures, and edits the person's uploads."
+      }
+    }
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  },
+  "meta": {
+    "tags": ["images", "example"]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@agency/bank-auth-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "auth-server": "bun src/auth-server.ts",
+    "agent": "bun src/agent.ts",
+    "client": "bun src/client.ts",
+    "serve": "bun src/server.ts",
+    "smoke": "bun src/smoke.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.7",
+    "@better-auth/oauth-provider": "1.7.7",
+    "portal-protocol": "0.1.0",
+    "better-auth": "1.7.7",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@better-auth/core": "1.7.7",
+    "@better-auth/utils": "0.4.2",
+    "better-call": "1.4.0"
+  }
+}

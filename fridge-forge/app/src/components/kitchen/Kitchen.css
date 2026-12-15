@@ -1,0 +1,114 @@
+.kitchen {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  user-select: none;
+  background: #2a1a10;
+}
+
+.kitchen--cover {
+  height: 100%;
+}
+
+/* The picture and everything placed on it. In cover mode the camera pans
+   it; the transition makes that a gentle glide rather than a jump. */
+.kitchen__world {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.kitchen--cover .kitchen__world {
+  transition: transform 1.1s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.kitchen__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kitchen--cover .kitchen__world {
+    transition: none;
+  }
+}
+
+.kitchen__bg {
+  transition: filter 900ms ease;
+}
+
+.kitchen--busy .kitchen__bg {
+  filter: saturate(1.45) contrast(1.1) sepia(0.18);
+}
+
+/* The cooking mood: everything but the pool of light around her dims to a
+   warm, flickering amber. Above the fire, below her and her bubble. */
+.kitchen__heat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    circle var(--hr) at 50% 50%,
+    rgba(255, 200, 110, 0.22) 0%,
+    rgba(255, 140, 40, 0.06) 30%,
+    rgba(90, 30, 0, 0.45) 65%,
+    rgba(40, 10, 0, 0.68) 100%
+  );
+  transition: opacity 900ms ease;
+}
+
+.kitchen--busy .kitchen__heat {
+  opacity: 1;
+  animation: kitchen-flicker 2.3s ease-in-out infinite;
+}
+
+@keyframes kitchen-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0.82;
+  }
+  55% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.78;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kitchen--busy .kitchen__heat {
+    animation: none;
+  }
+}
+
+.kitchen__chef {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.kitchen__debug {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10000;
+  font:
+    12px / 1.2 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}

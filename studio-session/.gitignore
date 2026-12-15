@@ -1,0 +1,7 @@
+# Built by `bun run build`: the packed kit (kit/), the scene and the harness
+# bundle (dist/ is also ignored at the repository root).
+/kit/
+/dist/
+*.axe
+# Written by Agency when the agent is published.
+ai.lock.json

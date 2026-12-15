@@ -1,0 +1,2689 @@
+<!-- A persistent retro desktop scene with isolated generated apps and local utilities. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Desktop 97</title>
+    <style>
+    :root {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12px;
+      color: #111;
+      background: #008080;
+      color-scheme: light;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+    }
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+    button {
+      color: inherit;
+      cursor: pointer;
+      background: #c0c0c0;
+      border: 0;
+      box-shadow:
+        inset -1px -1px #000,
+        inset 1px 1px #fff,
+        inset -2px -2px #808080,
+        inset 2px 2px #dfdfdf;
+      padding: 6px 12px;
+    }
+    button:active,
+    .pressed {
+      box-shadow:
+        inset 1px 1px #000,
+        inset -1px -1px #fff,
+        inset 2px 2px #808080 !important;
+    }
+    button:focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: -5px;
+    }
+    button:disabled {
+      color: #666;
+      cursor: default;
+    }
+    #desktop {
+      height: calc(100dvh - 36px);
+      position: relative;
+      overflow: hidden;
+    }
+    #icons {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: repeat(auto-fill, 90px);
+      grid-auto-columns: 88px;
+      align-content: start;
+      height: 100%;
+      padding: 18px 8px;
+      gap: 10px 4px;
+      width: max-content;
+    }
+    .desktop-icon {
+      width: 84px;
+      height: 86px;
+      padding: 5px 2px;
+      background: none;
+      box-shadow: none;
+      color: #fff;
+      text-shadow: 1px 1px #004545;
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      gap: 6px;
+      line-height: 16px;
+    }
+    .desktop-icon:focus,
+    .desktop-icon:hover {
+      background: #ffffff16;
+    }
+    .desktop-icon span:last-child {
+      padding: 0 3px;
+    }
+    .desktop-icon:focus span:last-child {
+      background: #000080;
+      outline: 1px dotted #fff;
+    }
+    .icon-art {
+      font-family: monospace;
+      font-size: 30px;
+      line-height: 34px;
+      text-shadow: 2px 2px #004040;
+      image-rendering: pixelated;
+    }
+    .desktop-mark {
+      position: absolute;
+      right: 30px;
+      bottom: 25px;
+      color: #005f5f;
+      pointer-events: none;
+      text-align: right;
+    }
+    .desktop-mark strong {
+      font-size: 48px;
+      letter-spacing: -3px;
+    }
+    .desktop-mark p {
+      margin: 4px;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+    .window {
+      position: absolute;
+      left: 140px;
+      top: 45px;
+      width: 480px;
+      height: 390px;
+      min-width: 270px;
+      min-height: 210px;
+      max-width: 100%;
+      max-height: 100%;
+      padding: 3px;
+      background: #c0c0c0;
+      box-shadow:
+        inset -1px -1px #000,
+        inset 1px 1px #fff,
+        inset -2px -2px #808080,
+        inset 2px 2px #dfdfdf;
+      display: flex;
+      flex-direction: column;
+      resize: both;
+      overflow: hidden;
+    }
+    .window.maximized {
+      left: 0 !important;
+      top: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      resize: none;
+    }
+    .titlebar {
+      background: #808080;
+      color: white;
+      height: 23px;
+      min-height: 23px;
+      padding: 3px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: bold;
+      touch-action: none;
+      user-select: none;
+    }
+    .window.active .titlebar {
+      background: linear-gradient(90deg, #000080, #1084d0);
+    }
+    .titlebar .title {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .titlebar button {
+      width: 18px;
+      height: 17px;
+      font:
+        bold 13px Arial,
+        sans-serif;
+      padding: 0;
+      color: #000;
+    }
+    .window-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+    .menubar {
+      padding: 6px 7px;
+      border-bottom: 1px solid #aaa;
+    }
+    .statusbar {
+      margin-top: 3px;
+      border: 1px solid;
+      border-color: #808080 #fff #fff #808080;
+      padding: 3px 6px;
+      color: #333;
+      font-size: 11px;
+    }
+    .taskbar {
+      height: 36px;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: #c0c0c0;
+      box-shadow: inset 0 1px #fff;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px;
+      z-index: 10000;
+    }
+    .start-button {
+      height: 28px;
+      font-weight: bold;
+      font-size: 14px;
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+    .start-logo {
+      display: inline-grid;
+      grid-template-columns: repeat(2, 7px);
+      gap: 2px;
+      transform: skewY(-10deg);
+      margin-right: 6px;
+    }
+    .start-logo i {
+      width: 7px;
+      height: 7px;
+      background: #f33;
+    }
+    .start-logo i:nth-child(2) {
+      background: #33bd41;
+    }
+    .start-logo i:nth-child(3) {
+      background: #3254ed;
+    }
+    .start-logo i:nth-child(4) {
+      background: #f9dc17;
+    }
+    #tasks {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+      overflow: hidden;
+      border-left: 1px solid #888;
+      padding-left: 5px;
+    }
+    .task {
+      width: 150px;
+      min-width: 60px;
+      height: 27px;
+      text-align: left;
+      padding: 5px 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .task.selected {
+      font-weight: bold;
+      background: #ddd;
+    }
+    .tray {
+      box-shadow:
+        inset 1px 1px #888,
+        inset -1px -1px #fff;
+      padding: 7px 10px;
+      white-space: nowrap;
+    }
+    #start-menu {
+      display: none;
+      position: absolute;
+      bottom: 36px;
+      left: 3px;
+      width: 235px;
+      padding: 3px;
+      background: #c0c0c0;
+      box-shadow:
+        inset -1px -1px #000,
+        inset 1px 1px #fff;
+      z-index: 10001;
+    }
+    #start-menu.open {
+      display: flex;
+    }
+    .start-brand {
+      background: linear-gradient(#000080, #1084d0);
+      color: #fff;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 22px;
+      padding: 10px 6px;
+    }
+    .start-items {
+      flex: 1;
+    }
+    .start-items button {
+      display: block;
+      width: 100%;
+      height: 43px;
+      text-align: left;
+      box-shadow: none;
+    }
+    .start-items button:hover {
+      background: #000080;
+      color: white;
+    }
+    .intro {
+      background: #fff;
+      padding: 20px;
+      display: flex;
+      gap: 16px;
+      border-bottom: 1px solid #808080;
+    }
+    .intro-icon {
+      font-size: 40px;
+    }
+    .intro h1 {
+      font-size: 21px;
+      letter-spacing: -0.5px;
+      margin: 0 0 7px;
+    }
+    .intro p {
+      margin: 0;
+      line-height: 1.5;
+      color: #444;
+    }
+    .workshop-content {
+      padding: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 7px;
+    }
+    textarea {
+      width: 100%;
+      height: 75px;
+      resize: vertical;
+      padding: 8px;
+      background: #fff;
+      border: 2px solid;
+      border-color: #808080 #fff #fff #808080;
+      line-height: 1.5;
+    }
+    input {
+      border: 2px solid;
+      border-color: #808080 #fff #fff #808080;
+      padding: 8px;
+    }
+    .build-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 9px;
+      gap: 10px;
+    }
+    .hint {
+      color: #555;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .build-button {
+      min-width: 112px;
+      font-weight: bold;
+    }
+    .progress {
+      margin-top: 15px;
+      border: 1px solid #888;
+      background: #ddd;
+      padding: 10px;
+      line-height: 1.5;
+    }
+    .progress p {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .progress-title {
+      font-weight: bold;
+      margin-bottom: 5px !important;
+    }
+    .progress.busy::before {
+      content: "";
+      display: block;
+      height: 8px;
+      background: repeating-linear-gradient(
+        90deg,
+        #000080 0 12px,
+        transparent 12px 15px
+      );
+      margin-bottom: 8px;
+      animation: pulse 1s steps(2) infinite;
+    }
+    @keyframes pulse {
+      50% {
+        opacity: 0.4;
+      }
+    }
+    .suggestions {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin: 9px 0;
+    }
+    .suggestions button {
+      font-size: 11px;
+      padding: 5px 8px;
+    }
+    .app-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+    .calc {
+      padding: 14px;
+      max-width: 340px;
+      margin: auto;
+    }
+    .calc-display {
+      background: #fff;
+      border: 2px solid;
+      border-color: #808080 #fff #fff #808080;
+      text-align: right;
+      font: 24px monospace;
+      padding: 8px;
+      margin: 0 0 13px;
+      overflow: hidden;
+    }
+    .calc-keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+    .calc-keys button {
+      height: 38px;
+      font-size: 15px;
+      color: #000080;
+    }
+    .calc-keys .operation {
+      color: #900;
+    }
+    .worm {
+      padding: 12px;
+      text-align: center;
+    }
+    .worm canvas {
+      display: block;
+      background: #101b14;
+      border: 3px solid;
+      border-color: #808080 #fff #fff #808080;
+      margin: 8px auto;
+      width: min(100%, 320px);
+      image-rendering: pixelated;
+    }
+    .worm-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 320px;
+      margin: auto;
+    }
+    .worm-controls {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+      margin: 8px;
+    }
+    .worm-controls button {
+      width: 40px;
+      padding: 7px;
+    }
+    .demo-label {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      color: #d9ffff;
+      font-size: 11px;
+    }
+    .chat-button {
+      padding: 5px 8px;
+      height: 27px;
+    }
+    .notice {
+      color: #900;
+    }
+    @media (max-width: 600px) {
+      .window {
+        left: 95px;
+        top: 20px;
+        width: calc(100% - 100px);
+        height: 450px;
+      }
+      .desktop-mark {
+        right: 15px;
+      }
+      .desktop-mark strong {
+        font-size: 36px;
+      }
+      .intro {
+        padding: 14px;
+        gap: 10px;
+      }
+      .intro-icon {
+        font-size: 28px;
+      }
+      .intro h1 {
+        font-size: 18px;
+      }
+      .workshop-content {
+        padding: 10px;
+      }
+      .hint {
+        display: none;
+      }
+      .tray {
+        padding: 7px;
+      }
+      .chat-button {
+        display: none;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .progress.busy::before {
+        animation: none;
+      }
+    }
+
+    .desktop-icon {
+      position: relative;
+    }
+    .desktop-icon.unread::after {
+      content: "NEW";
+      position: absolute;
+      right: 0;
+      top: 0;
+      background: #ffff9c;
+      color: #111;
+      text-shadow: none;
+      font-size: 9px;
+      padding: 1px 3px;
+      border: 1px solid #111;
+    }
+    .app-actions {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .app-toolbar {
+      padding: 5px;
+      border-bottom: 1px solid #808080;
+    }
+    .app-toolbar button {
+      padding: 5px 7px;
+      font-size: 11px;
+    }
+    .generated-body {
+      display: flex;
+      flex-direction: column;
+    }
+    .generated-body .app-frame {
+      flex: 1;
+      min-height: 0;
+    }
+    .template-picker {
+      margin-bottom: 18px;
+    }
+    .app-settings {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    .app-settings input:first-child {
+      min-width: 0;
+      flex: 1;
+    }
+    .app-settings input[type="color"] {
+      width: 36px;
+      padding: 3px;
+    }
+    .job-stage {
+      font-weight: bold;
+      color: #000080;
+    }
+    .job-panel p {
+      line-height: 1.6;
+    }
+    .job-panel textarea {
+      margin: 10px 0;
+    }
+    .trash-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #aaa;
+    }
+    </style>
+  </head>
+  <body>
+    <main id="desktop" aria-label="Desktop 97">
+      <div id="icons"></div>
+      <div class="desktop-mark">
+        <strong>Desktop 97</strong>
+        <p>A little computer. Made for you.</p>
+      </div>
+    </main>
+    <nav id="start-menu" aria-label="Start menu">
+      <div class="start-brand">Desktop <b>97</b></div>
+      <div class="start-items" id="start-items"></div>
+    </nav>
+    <footer class="taskbar">
+      <button
+        type="button"
+        class="start-button"
+        id="start"
+        aria-expanded="false"
+      >
+        <span class="start-logo" aria-hidden="true"
+          ><i></i><i></i><i></i><i></i></span
+        >Start
+      </button>
+      <div id="tasks"></div>
+      <button type="button" class="chat-button" id="chat">Back to chat</button>
+      <div class="tray">◷ <span id="clock"></span></div>
+    </footer>
+    <script>
+    // The host owns durable state; this document owns windows and immediate interaction.
+    const desktop = document.getElementById("desktop");
+    const apps = new Map();
+    const windows = new Map();
+    const saved = new Map();
+    // A save waiting to go, and the apps whose save is on its way: one at a
+    // time per app, so each carries the revision the last one returned.
+    const pendingSaves = new Map();
+    const inFlightSaves = new Set();
+    const revisions = new Map();
+    const jobs = new Map();
+    const candidates = new Map();
+    const automationSessions = new Map();
+    const automationQueue = [];
+    const liveControlPending = new Map();
+    let liveControl = Promise.resolve();
+    const unread = new Set();
+    let trashItems = [],
+      desktopId = null,
+      improveId = null,
+      pendingCounter = 0;
+    const terminalJobs = new Set(["ready", "failed", "cancelled"]);
+    let layer = 10,
+      activeId = null,
+      live = false,
+      visible = true;
+    let progress = "Ask me to use an app, change one, or make something new.";
+
+    // The scene kit (`window.kit`, added by the agent) carries everything:
+    // slots for what the desktop shows, calls for what the person does, and
+    // the agent's requests (operate an app, test one, check one).
+    const demo = !globalThis.kit;
+    const bridge = globalThis.scene;
+    if (!demo) {
+      // Slots apply in order: an app's source loads before its data.
+      let slotQueue = Promise.resolve();
+      kit.onSlot((name, value, replay) => {
+        slotQueue = slotQueue
+          .then(() => applySlot(name, value, replay))
+          .catch((error) => {
+            progress = `Could not load app: ${error.message}. Reopen the desktop to retry.`;
+            refreshProgress();
+          });
+      });
+      kit.handle("operate", (request) => {
+        const run = liveControl.then(() => runLiveControl(request));
+        liveControl = run.catch(() => undefined);
+        return run;
+      });
+      kit.handle("automate", automationRequest);
+      kit.handle("check", checkCandidate);
+      bridge.onStatus((status) => {
+        live = status.mode === "live";
+        visible = status.visible;
+        if (!live || !visible)
+          for (const candidate of candidates.values()) {
+            clearTimeout(candidate.timeout);
+            candidate.frame?.remove();
+            candidate.frame = null;
+          }
+        for (const win of windows.values())
+          if (win.frame) {
+            win.frame.style.pointerEvents = live ? "" : "none";
+            win.frame.inert = !live;
+            win.frame.contentWindow?.postMessage(
+              {
+                type: "desktop.lifecycle",
+                visible: visible && win.node.style.display !== "none",
+                active: win.node.classList.contains("active"),
+                readOnly: !live,
+              },
+              "*",
+            );
+          }
+        refreshProgress();
+        for (const id of pendingSaves.keys()) pumpSave(id);
+        void slotQueue.then(() => {
+          runCandidates();
+          runAutomation();
+        });
+      });
+    }
+    /** Applies one slot the agent set. */
+    async function applySlot(name, value, replay) {
+      if (name.startsWith("app:")) {
+        const id = name.slice("app:".length);
+        if (value === null) removeApp(id);
+        else {
+          await loadAppSource(value);
+          install(value, !replay);
+        }
+      } else if (name.startsWith("data:")) {
+        if (value) restore({ ...value, id: name.slice("data:".length) });
+      } else if (name.startsWith("job:")) updateJob(value);
+      else if (name === "trash") {
+        trashItems = value || [];
+        renderTrash();
+      } else if (name === "operation") {
+        progress = value?.message || "";
+        refreshProgress();
+      } else if (name === "desktop") desktopId = value?.id ?? null;
+    }
+    if (demo) {
+      const label = document.createElement("div");
+      label.className = "demo-label";
+      label.textContent = "LOCAL PREVIEW · app generation needs the agent";
+      desktop.append(label);
+      live = true;
+    }
+    /** Builds a text-only element so model-supplied labels never become markup. */
+    function element(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+    /** Creates a button with an explicit action. */
+    function button(text, action, className) {
+      const el = element("button", className, text);
+      el.type = "button";
+      el.addEventListener("click", action);
+      return el;
+    }
+    /** Draws the built-in shortcuts as crisp, locally defined pixel icons. */
+    function appIcon(app) {
+      const host = element("span", "icon-art");
+      const designs = {
+        calculator: [
+          [5, 1, 24, 30, "#111"],
+          [3, 0, 24, 29, "#eee"],
+          [5, 2, 20, 25, "#aaa"],
+          [7, 4, 16, 7, "#173c2b"],
+          [8, 5, 13, 4, "#b6d2ac"],
+          [7, 14, 4, 4, "#fff"],
+          [13, 14, 4, 4, "#fff"],
+          [19, 14, 4, 4, "#f99"],
+          [7, 20, 4, 4, "#fff"],
+          [13, 20, 4, 4, "#fff"],
+          [19, 20, 4, 4, "#78a1f7"],
+        ],
+        workshop: [
+          [2, 2, 29, 22, "#111"],
+          [0, 0, 29, 22, "#ddd"],
+          [2, 2, 25, 17, "#777"],
+          [3, 3, 23, 15, "#000080"],
+          [7, 7, 5, 4, "#ff5858"],
+          [14, 7, 5, 4, "#53d34f"],
+          [7, 12, 5, 4, "#5f94f0"],
+          [14, 12, 5, 4, "#ffdc48"],
+          [10, 22, 9, 5, "#aaa"],
+          [6, 27, 18, 3, "#111"],
+          [5, 26, 18, 3, "#ddd"],
+        ],
+        worm: [
+          [2, 17, 8, 8, "#234b1a"],
+          [8, 20, 8, 8, "#234b1a"],
+          [15, 17, 8, 8, "#234b1a"],
+          [19, 9, 10, 11, "#234b1a"],
+          [1, 15, 7, 7, "#91d349"],
+          [7, 18, 7, 7, "#91d349"],
+          [14, 15, 7, 7, "#91d349"],
+          [18, 7, 10, 11, "#c5ef69"],
+          [20, 9, 2, 3, "#111"],
+          [25, 9, 2, 3, "#111"],
+          [4, 3, 7, 7, "#e75147"],
+          [7, 0, 2, 4, "#79b84d"],
+        ],
+      };
+      const pixels = designs[app.id];
+      if (!pixels) {
+        host.textContent = app.icon || "▣";
+        return host;
+      }
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 32 32");
+      svg.setAttribute("width", "34");
+      svg.setAttribute("height", "34");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("shape-rendering", "crispEdges");
+      for (const [x, y, width, height, fill] of pixels) {
+        const rect = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "rect",
+        );
+        for (const [key, value] of Object.entries({
+          x,
+          y,
+          width,
+          height,
+          fill,
+        }))
+          rect.setAttribute(key, String(value));
+        svg.append(rect);
+      }
+      host.append(svg);
+      return host;
+    }
+    /** Registers an app and renders its desktop and Start shortcuts. */
+    function register(app) {
+      apps.set(app.id, app);
+      let shortcut = document.getElementById(`icon-${app.id}`);
+      if (!shortcut) {
+        shortcut = button("", () => openApp(app.id), "desktop-icon");
+        shortcut.id = `icon-${app.id}`;
+        document.getElementById("icons").append(shortcut);
+      }
+      shortcut.replaceChildren(appIcon(app), element("span", "", app.title));
+      shortcut.setAttribute("aria-label", `Open ${app.title}`);
+      shortcut.classList.toggle("unread", unread.has(app.id));
+      renderStart();
+    }
+    /** Rebuilds the small Start menu after an app is installed. */
+    function renderStart() {
+      const list = document.getElementById("start-items");
+      list.replaceChildren();
+      for (const app of apps.values())
+        list.append(
+          button(`${app.icon || "▣"}  ${app.title}`, () => {
+            toggleStart(false);
+            openApp(app.id);
+          }),
+        );
+      list.append(
+        button("↩  Back to chat", () => {
+          toggleStart(false);
+          bridge?.minimize();
+        }),
+      );
+    }
+    /** Restricts each app and test frame to its own declared API origins. */
+    function appPolicy(app) {
+      const origins = Array.isArray(app?.connectDomains) ? app.connectDomains : [];
+      if (origins.length > 16 || origins.some(origin => typeof origin !== "string" || !/^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/.test(origin)))
+        throw new Error("Invalid app API origins");
+      return `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src ${origins.length ? origins.join(" ") : "'none'"}; frame-src 'none'; form-action 'none'; base-uri 'none'`;
+    }
+
+    /** Fetches only immutable app files from this scene's declared session folder. */
+    async function loadAppSource(app) {
+      if (!app || typeof app.htmlFile !== "string") return;
+      if (!/^files:desktop-apps\/[a-f0-9]{64}\.html$/.test(app.htmlFile))
+        throw new Error("Invalid app file reference");
+      // Local preview resolves file bytes in its host because its srcdoc bridge has no file URLs.
+      if (typeof app.html === "string") return;
+      const response = await fetch(`files/${app.htmlFile.slice(6)}`);
+      if (!response.ok) throw new Error(`App file unavailable (${response.status})`);
+      const html = await response.text();
+      if (new TextEncoder().encode(html).length > 262144) throw new Error("App file is too large");
+      app.html = html;
+    }
+    /** Installs completed apps without changing the user's current window. */
+    function install(app, announce) {
+      if (
+        !app ||
+        typeof app.id !== "string" ||
+        typeof app.title !== "string" ||
+        typeof app.html !== "string" ||
+        ["workshop", "calculator", "worm", "trash"].includes(app.id)
+      )
+        return;
+      const existing = windows.get(app.id);
+      const previousApp = apps.get(app.id);
+      if (
+        previousApp &&
+        previousApp.version === app.version &&
+        previousApp.html === app.html
+      ) {
+        configure(app);
+        return;
+      }
+      if (announce) unread.add(app.id);
+      register(app);
+      if (existing) {
+        existing.frame?.contentWindow?.postMessage(
+          { type: "desktop.lifecycle", closed: true },
+          "*",
+        );
+        existing.body.replaceChildren();
+        existing.frame = null;
+        existing.node.querySelector(".title").textContent = app.title;
+        generated(existing, app);
+      }
+      progress = `${app.title} is ready on your desktop.`;
+      refreshProgress();
+    }
+    /** Applies authoritative saved data from the agent, without echoing it. */
+    function restore(data) {
+      if (!data || typeof data.id !== "string") return;
+      const previous = revisions.get(data.id) || 0;
+      if (
+        revisions.has(data.id) &&
+        Number.isInteger(data.revision) &&
+        data.revision <= previous
+      )
+        return;
+      saved.set(data.id, data.value);
+      revisions.set(data.id, data.revision || 0);
+      // This window's own save settles through its reply.
+      if (pendingSaves.has(data.id) || inFlightSaves.has(data.id)) return;
+      reloadData(data.id, "Changes saved");
+    }
+    /** Gives an open app its saved data again. */
+    function reloadData(id, message) {
+      const win = windows.get(id);
+      if (!win) return;
+      win.status.textContent = message;
+      win.frame?.contentWindow?.postMessage(
+        {
+          type: "desktop.init",
+          value: saved.get(id) ?? null,
+          revision: revisions.get(id) || 0,
+          version: apps.get(id)?.version || 1,
+        },
+        "*",
+      );
+    }
+    /** Saves an app's data: the newest value waits while one is on its way. */
+    function queueSave(id, value) {
+      pendingSaves.set(id, value);
+      pumpSave(id);
+    }
+    /** Sends the waiting save of one app, with the revision it is based on. */
+    async function pumpSave(id) {
+      if (!live || inFlightSaves.has(id) || !pendingSaves.has(id)) return;
+      const value = pendingSaves.get(id);
+      pendingSaves.delete(id);
+      inFlightSaves.add(id);
+      const version = apps.get(id)?.version || 1;
+      try {
+        const result = await kit.call("desktop.save", {
+          id,
+          value,
+          version,
+          baseRevision: revisions.get(id) || 0,
+        });
+        saved.set(id, result.value);
+        revisions.set(id, result.revision || 0);
+        if (result.conflict) {
+          pendingSaves.delete(id);
+          reloadData(
+            id,
+            result.version !== version
+              ? "The app was updated. Loaded its latest saved changes."
+              : "Another window changed this app. Loaded its saved changes.",
+          );
+        } else {
+          const win = windows.get(id);
+          if (win)
+            win.status.textContent = pendingSaves.has(id)
+              ? "Saving your latest changes…"
+              : "Changes saved";
+        }
+      } catch (error) {
+        const win = windows.get(id);
+        if (win) win.status.textContent = `Could not save: ${error.message}`;
+      } finally {
+        inFlightSaves.delete(id);
+        pumpSave(id);
+      }
+    }
+    /** Removes an app shortcut and window; the host retains its recoverable copy. */
+    function removeApp(id) {
+      closeWindow(id);
+      apps.delete(id);
+      pendingSaves.delete(id);
+      inFlightSaves.delete(id);
+      unread.delete(id);
+      document.getElementById(`icon-${id}`)?.remove();
+      renderStart();
+    }
+    /** Updates app labels and the accent without replacing the running app. */
+    function configure(config) {
+      const app = apps.get(config.id);
+      if (!app) return;
+      Object.assign(app, config);
+      register(app);
+      const win = windows.get(app.id);
+      if (win) {
+        win.node.querySelector(".title").textContent = app.title;
+        win.task.textContent = `${app.icon || "▣"} ${app.title}`;
+        win.frame?.contentWindow?.postMessage(
+          { type: "desktop.theme", title: app.title, accent: app.accent },
+          "*",
+        );
+      }
+    }
+    /** Calls the agent; a refusal shows as progress. The kit holds a call
+     * while the host is busy and sends it when it can. */
+    function act(name, data, onFailure) {
+      if (demo) {
+        progress =
+          "Open this desktop through its agent to save changes and make apps.";
+        refreshProgress();
+        onFailure?.(new Error(progress));
+        return Promise.resolve(undefined);
+      }
+      if (!live) {
+        progress = "This desktop is read-only.";
+        refreshProgress();
+        return Promise.resolve(undefined);
+      }
+      return kit.call(name, data).catch((error) => {
+        progress = `Could not complete that action: ${error.message}`;
+        refreshProgress();
+        onFailure?.(error);
+        return undefined;
+      });
+    }
+    /** Adds a provisional job immediately so a submitted request has a visible home. */
+    function submitBuild(request, appId) {
+      if (!request.trim()) return;
+      if (!appId) {
+        progress = "Working out how to help…";
+        refreshProgress();
+        act("desktop.request", { request });
+        return;
+      }
+      const id = `pending-${++pendingCounter}`,
+        shortcutId = `job:${id}`;
+      const job = {
+        id,
+        request,
+        appId,
+        title: appId
+          ? `Improving ${apps.get(appId)?.title || "app"}`
+          : request.slice(0, 38),
+        status: "queued",
+        message: "Your request is queued.",
+        optimistic: true,
+        shortcutId,
+      };
+      jobs.set(id, job);
+      register({ id: shortcutId, title: job.title, icon: "◷", jobId: id });
+      openApp(shortcutId);
+      act(
+        "desktop.build",
+        { request, ...(appId ? { appId } : {}) },
+        (error) => {
+          job.status = "failed";
+          job.message = error.message;
+          renderJob(job);
+        },
+      );
+    }
+    /** Reconciles host job events with immediately visible provisional jobs. */
+    function updateJob(incoming) {
+      if (!incoming || typeof incoming.id !== "string") return;
+      incoming = { ...incoming };
+      let previous = jobs.get(incoming.id);
+      if (!previous) {
+        previous = [...jobs.values()].find(
+          (job) => job.optimistic && job.request === incoming.request,
+        );
+        if (previous) jobs.delete(previous.id);
+      }
+      const job = {
+        ...previous,
+        ...incoming,
+        optimistic: false,
+        shortcutId: previous?.shortcutId || `job:${incoming.id}`,
+      };
+      jobs.set(job.id, job);
+      if (job.status !== "ready") {
+        register({
+          id: job.shortcutId,
+          title: job.title || "Making an app",
+          icon: terminalJobs.has(job.status) ? "!" : "◷",
+          jobId: job.id,
+        });
+      } else {
+        document.getElementById(`icon-${job.shortcutId}`)?.remove();
+        apps.delete(job.shortcutId);
+        renderStart();
+      }
+      renderJob(job);
+    }
+    /** Draws one job's status and its cancel or change-request controls. */
+    function renderJob(job) {
+      const win = windows.get(job.shortcutId);
+      if (!win) return;
+      win.node.querySelector(".title").textContent =
+        job.title || "Your new app";
+      win.task.textContent = `◷ ${job.title || "Your new app"}`;
+      const oldInput = win.body.querySelector("textarea");
+      const draft = oldInput?.value;
+      const hadFocus = document.activeElement === oldInput;
+      const caret = oldInput?.selectionStart;
+      win.body.replaceChildren();
+      const panel = element("div", "workshop-content job-panel");
+      panel.append(
+        element("h2", "", job.title || "Your new app"),
+        element(
+          "p",
+          "job-stage",
+          {
+            queued: "Queued",
+            designing: "Finding the right shape…",
+            building: "Making your app…",
+            checking: "Trying it out…",
+            ready: "Ready to use",
+            failed: "This app needs another try",
+            cancelled: "Cancelled",
+          }[job.status] || job.status,
+        ),
+        element("p", "", job.message || ""),
+      );
+      const controls = element("div", "app-actions");
+      if (!terminalJobs.has(job.status)) {
+        const change = element("textarea");
+        change.placeholder = "Change the request…";
+        change.setAttribute("aria-label", "Change this app request");
+        change.value = draft ?? job.request;
+        const cancel = button("Cancel", () =>
+          act("desktop.cancel", { id: job.id }),
+        );
+        // A request not yet accepted has no job to cancel.
+        cancel.disabled = job.optimistic;
+        const steer = button("Change request", () =>
+          act("desktop.steer", {
+            id: job.id,
+            request: change.value.trim(),
+          }),
+        );
+        steer.disabled = job.optimistic;
+        controls.append(cancel, steer);
+        panel.append(change);
+      } else if (job.status === "ready" && job.appId) {
+        controls.append(button("Open app", () => openApp(job.appId)));
+      } else if (job.status === "failed")
+        controls.append(
+          button("Try again", () => act("desktop.resume", { id: job.id })),
+        );
+      if (automationSessions.has(job.id))
+        controls.append(button("Watch testing", () => watchAutomation(job.id)));
+      panel.append(controls);
+      win.body.append(panel);
+      if (hadFocus) {
+        const input = panel.querySelector("textarea");
+        input?.focus();
+        if (input && caret !== undefined) input.setSelectionRange(caret, caret);
+      }
+      win.status.textContent = job.status;
+    }
+    /** Shows recoverable applications in the desktop's Trash. */
+    function renderTrash() {
+      const win = windows.get("trash");
+      if (!win) return;
+      win.body.replaceChildren();
+      const root = element("div", "workshop-content");
+      root.append(element("h2", "", "Trash"));
+      if (!trashItems.length)
+        root.append(element("p", "", "Nothing in the Trash."));
+      for (const app of trashItems) {
+        const row = element("div", "trash-row");
+        row.append(
+          element("span", "", `${app.icon || "▣"} ${app.title}`),
+          button("Restore", () => act("desktop.restore", { id: app.id })),
+        );
+        root.append(row);
+      }
+      win.body.append(root);
+    }
+    /** Brings one window forward and updates the taskbar. */
+    function focusWindow(id) {
+      activeId = id;
+      const target = windows.get(id);
+      if (target) {
+        target.node.hidden = false;
+        target.node.style.display = "flex";
+      }
+      for (const [key, win] of windows) {
+        win.node.classList.toggle("active", key === id);
+        win.task.classList.toggle("selected", key === id);
+        win.frame?.contentWindow?.postMessage(
+          {
+            type: "desktop.lifecycle",
+            visible: visible && win.node.style.display !== "none",
+            active: key === id,
+            readOnly: !live,
+          },
+          "*",
+        );
+      }
+      const win = windows.get(id);
+      if (win) {
+        win.node.hidden = false;
+        win.node.style.display = "flex";
+        win.node.style.zIndex = String(++layer);
+      }
+    }
+    /** Closes a window and releases its timers and handlers. */
+    function closeWindow(id) {
+      const win = windows.get(id);
+      if (!win) return;
+      win.frame?.contentWindow?.postMessage(
+        { type: "desktop.lifecycle", closed: true },
+        "*",
+      );
+      win.cleanup?.();
+      win.node.remove();
+      win.task.remove();
+      windows.delete(id);
+      if (activeId === id) {
+        activeId = null;
+        const last = [...windows.keys()].pop();
+        if (last) focusWindow(last);
+      }
+    }
+    /** Creates the shared window frame and delegates its content to the app. */
+    function openApp(id) {
+      unread.delete(id);
+      document.getElementById(`icon-${id}`)?.classList.remove("unread");
+      if (windows.has(id)) {
+        focusWindow(id);
+        return;
+      }
+      const app = apps.get(id);
+      if (!app) return;
+      const node = element("section", "window");
+      node.setAttribute("aria-label", app.title);
+      const offset = windows.size * 25;
+      node.style.left = `clamp(0px, ${130 + offset}px, max(0px, calc(100% - 360px)))`;
+      node.style.top = `clamp(0px, ${45 + offset}px, max(0px, calc(100% - 320px)))`;
+      const titlebar = element("div", "titlebar");
+      titlebar.append(
+        element("span", "", app.icon || "▣"),
+        element("span", "title", app.title),
+      );
+      const minimize = button("−", () => {
+        node.style.display = "none";
+        win.task.classList.remove("selected");
+        win.frame?.contentWindow?.postMessage(
+          {
+            type: "desktop.lifecycle",
+            visible: false,
+            active: false,
+            readOnly: !live,
+          },
+          "*",
+        );
+      });
+      minimize.setAttribute("aria-label", `Minimize ${app.title}`);
+      const maximize = button("□", () => node.classList.toggle("maximized"));
+      maximize.setAttribute("aria-label", `Maximize ${app.title}`);
+      const close = button("×", () => closeWindow(id));
+      close.setAttribute("aria-label", `Close ${app.title}`);
+      titlebar.append(minimize, maximize, close);
+      const body = element("div", "window-body");
+      const status = element(
+        "div",
+        "statusbar",
+        id === "workshop" ? "Desktop 97 · Your personal app workshop" : "Ready",
+      );
+      node.append(titlebar, body, status);
+      const task = button(
+        `${app.icon || "▣"} ${app.title}`,
+        () => focusWindow(id),
+        "task",
+      );
+      document.getElementById("tasks").append(task);
+      const win = { node, body, task, status, cleanup: null, frame: null };
+      windows.set(id, win);
+      desktop.append(node);
+      node.addEventListener("pointerdown", () => focusWindow(id));
+      let drag = null;
+      titlebar.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button") || node.classList.contains("maximized"))
+          return;
+        drag = {
+          x: e.clientX - node.offsetLeft,
+          y: e.clientY - node.offsetTop,
+        };
+        titlebar.setPointerCapture(e.pointerId);
+      });
+      titlebar.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        node.style.left = `${Math.max(0, Math.min(desktop.clientWidth - node.offsetWidth, e.clientX - drag.x))}px`;
+        node.style.top = `${Math.max(0, Math.min(desktop.clientHeight - 26, e.clientY - drag.y))}px`;
+      });
+      titlebar.addEventListener("pointerup", () => {
+        drag = null;
+      });
+      titlebar.addEventListener("pointercancel", () => {
+        drag = null;
+      });
+      titlebar.addEventListener("dblclick", (e) => {
+        if (!e.target.closest("button")) node.classList.toggle("maximized");
+      });
+      if (id === "workshop") workshop(win);
+      else if (id === "calculator") calculator(win);
+      else if (id === "worm") worm(win);
+      else if (id === "trash") renderTrash();
+      else if (app.jobId) renderJob(jobs.get(app.jobId));
+      else generated(win, app);
+      focusWindow(id);
+    }
+    /** Opens the workshop focused on a particular existing app. */
+    function improve(appId) {
+      improveId = appId;
+      openApp("workshop");
+      const win = windows.get("workshop");
+      win.body.replaceChildren();
+      workshop(win);
+      document.getElementById("app-request")?.focus();
+    }
+    /** Offers instant starter apps and a short natural-language request box. */
+    function workshop(win) {
+      win.node.style.height = "490px";
+      const app = apps.get(improveId),
+        intro = element("div", "intro"),
+        copy = element("div");
+      copy.append(
+        element(
+          "h1",
+          "",
+          app ? `Make ${app.title} yours` : "What would you like to do?",
+        ),
+        element(
+          "p",
+          "",
+          app
+            ? "Tell me what you'd like to change."
+            : "Use your apps, change them, or make something new.",
+        ),
+      );
+      intro.append(element("div", "intro-icon", "▧"), copy);
+      const content = element("div", "workshop-content");
+      if (app) {
+        const settings = element("div", "app-settings"),
+          name = element("input"),
+          accent = element("input");
+        name.value = app.title;
+        name.setAttribute("aria-label", "App name");
+        accent.type = "color";
+        accent.value = /^#[a-f0-9]{6}$/i.test(app.accent || "")
+          ? app.accent
+          : "#000080";
+        accent.setAttribute("aria-label", "App accent color");
+        settings.append(
+          name,
+          accent,
+          button("Save look", () =>
+            act("desktop.configure", {
+              id: app.id,
+              title: name.value.trim(),
+              accent: accent.value,
+            }),
+          ),
+        );
+        content.append(
+          settings,
+          button("← Back to your desktop assistant", () => {
+            improveId = null;
+            win.body.replaceChildren();
+            workshop(win);
+          }),
+        );
+      } else {
+        const starters = element("div", "template-picker");
+        starters.append(element("p", "", "Start with something useful:"));
+        const row = element("div", "app-actions");
+        for (const [template, label] of [
+          ["timer", "◷ Timer"],
+          ["list", "☷ List"],
+          ["tracker", "✓ Habit tracker"],
+        ])
+          row.append(
+            button(label, () => act("desktop.template", { template })),
+          );
+        starters.append(row);
+        content.append(starters);
+      }
+      const label = element(
+        "label",
+        "",
+        app ? "What would make it better?" : "Tell me what you need",
+      );
+      label.htmlFor = "app-request";
+      const input = element("textarea");
+      input.id = "app-request";
+      input.maxLength = 4000;
+      input.placeholder = app
+        ? "Add a weekly view…"
+        : "Add to my to-do list: tell Nicole a joke…";
+      const row = element("div", "build-row"),
+        build = button(
+          app ? "Improve app →" : "Go →",
+          () => {
+            if (!input.value.trim()) return;
+            submitBuild(input.value.trim(), app?.id);
+            input.value = "";
+          },
+          "build-button",
+        );
+      build.id = "build";
+      row.append(
+        element(
+          "span",
+          "hint",
+          "You can keep using your desktop while I work.",
+        ),
+        build,
+      );
+      const progressBox = element("div", "progress");
+      progressBox.id = "progress";
+      progressBox.setAttribute("role", "status");
+      progressBox.setAttribute("aria-live", "polite");
+      content.append(label, input, row, progressBox);
+      win.body.append(intro, content);
+      refreshProgress();
+    }
+    /** Updates a brief status without hiding the draft or disabling local interaction. */
+    function refreshProgress() {
+      const box = document.getElementById("progress");
+      if (box) {
+        box.replaceChildren(element("p", "", progress));
+      }
+      const build = document.getElementById("build");
+      if (build) build.disabled = !live;
+    }
+    /** Provides four-function arithmetic without evaluating arbitrary source. */
+    function calculator(win) {
+      win.node.style.width = "295px";
+      win.node.style.height = "365px";
+      win.body.append(element("div", "menubar", "Calculator"));
+      const root = element("div", "calc"),
+        display = element("div", "calc-display", "0"),
+        keys = element("div", "calc-keys");
+      display.setAttribute("aria-live", "polite");
+      let current = "0",
+        stored = null,
+        operation = null,
+        fresh = true; /** Applies the selected binary operation. */
+      function calculate() {
+        const n = Number(current);
+        if (stored === null || !operation) return n;
+        if (operation === "+") return stored + n;
+        if (operation === "−") return stored - n;
+        if (operation === "×") return stored * n;
+        return n === 0 ? NaN : stored / n;
+      } /** Handles one calculator key. */
+      function press(key) {
+        if (/^\d$/.test(key) || key === ".") {
+          if (fresh) {
+            current = key === "." ? "0." : key;
+            fresh = false;
+          } else if (key !== "." || !current.includes("."))
+            current = current === "0" && key !== "." ? key : current + key;
+        } else if (key === "C") {
+          current = "0";
+          stored = null;
+          operation = null;
+          fresh = true;
+        } else if (key === "⌫") {
+          current = current.length > 1 ? current.slice(0, -1) : "0";
+        } else if (key === "±") {
+          current = String(-Number(current));
+        } else {
+          if (operation && !fresh) current = String(calculate());
+          stored = Number(current);
+          operation = key === "=" ? null : key;
+          fresh = true;
+        }
+        if (!Number.isFinite(Number(current))) {
+          current = "Error";
+          stored = null;
+          operation = null;
+          fresh = true;
+        }
+        display.textContent = current.slice(0, 20);
+      }
+      for (const key of [
+        "C",
+        "⌫",
+        "±",
+        "÷",
+        "7",
+        "8",
+        "9",
+        "×",
+        "4",
+        "5",
+        "6",
+        "−",
+        "1",
+        "2",
+        "3",
+        "+",
+        "0",
+        ".",
+        "=",
+      ])
+        keys.append(
+          button(key, () => press(key), /^[\d.]$/.test(key) ? "" : "operation"),
+        );
+      root.append(display, keys);
+      win.body.append(root);
+    }
+    /** Runs Worm locally, pausing whenever its window is hidden or inactive. */
+    function worm(win) {
+      win.node.style.width = "380px";
+      win.node.style.height = "485px";
+      const root = element("div", "worm"),
+        header = element("div", "worm-header"),
+        score = element("b", "", "Score: 0"),
+        canvas = element("canvas"),
+        help = element(
+          "p",
+          "",
+          "Arrow keys or WASD · Eat apples. Avoid the walls.",
+        );
+      canvas.width = 320;
+      canvas.height = 320;
+      canvas.tabIndex = 0;
+      canvas.setAttribute(
+        "aria-label",
+        "Worm game board; use arrow keys to move",
+      );
+      const ctx = canvas.getContext("2d");
+      let snake,
+        dir,
+        next,
+        food,
+        running = false,
+        points = 0; /** Places food in a cell not occupied by the worm. */
+      function spawnFood() {
+        const empty = [];
+        for (let x = 0; x < 20; x++)
+          for (let y = 0; y < 20; y++)
+            if (!snake.some((p) => p.x === x && p.y === y))
+              empty.push({ x, y });
+        food = empty[Math.floor(Math.random() * empty.length)];
+        if (!food) {
+          running = false;
+          help.textContent = "You filled the garden! You win.";
+        }
+      } /** Paints the board using crisp, square pixels. */
+      function draw() {
+        ctx.fillStyle = "#101b14";
+        ctx.fillRect(0, 0, 320, 320);
+        ctx.strokeStyle = "#1b2a1f";
+        for (let i = 0; i < 20; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * 16, 0);
+          ctx.lineTo(i * 16, 320);
+          ctx.stroke();
+        }
+        snake.forEach((p, i) => {
+          ctx.fillStyle = i === 0 ? "#d4ff72" : "#76b847";
+          ctx.fillRect(p.x * 16 + 1, p.y * 16 + 1, 14, 14);
+        });
+        if (food) {
+          ctx.fillStyle = "#ff6860";
+          ctx.fillRect(food.x * 16 + 3, food.y * 16 + 3, 10, 10);
+        }
+        if (!running) {
+          ctx.fillStyle = "#000b";
+          ctx.fillRect(0, 127, 320, 65);
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 18px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(points ? "GAME OVER" : "WORM", 160, 154);
+          ctx.font = "12px monospace";
+          ctx.fillText("Press New game to play", 160, 176);
+        }
+      } /** Starts a fresh game without requiring a model turn. */
+      function reset(start) {
+        snake = [
+          { x: 9, y: 10 },
+          { x: 8, y: 10 },
+          { x: 7, y: 10 },
+        ];
+        dir = { x: 1, y: 0 };
+        next = dir;
+        points = 0;
+        running = start;
+        score.textContent = "Score: 0";
+        help.textContent = "Arrow keys or WASD · Eat apples. Avoid the walls.";
+        spawnFood();
+        draw();
+        if (start) canvas.focus();
+      } /** Queues one legal direction change per game tick. */
+      function steer(key) {
+        const directions = {
+          ArrowUp: { x: 0, y: -1 },
+          w: { x: 0, y: -1 },
+          ArrowDown: { x: 0, y: 1 },
+          s: { x: 0, y: 1 },
+          ArrowLeft: { x: -1, y: 0 },
+          a: { x: -1, y: 0 },
+          ArrowRight: { x: 1, y: 0 },
+          d: { x: 1, y: 0 },
+        };
+        const move = directions[key];
+        if (move && (move.x !== -dir.x || move.y !== -dir.y)) next = move;
+      }
+      canvas.addEventListener("keydown", (e) => {
+        if (
+          [
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            "w",
+            "a",
+            "s",
+            "d",
+          ].includes(e.key)
+        ) {
+          e.preventDefault();
+          steer(e.key);
+        }
+      });
+      header.append(
+        score,
+        button("New game", () => reset(true)),
+      );
+      const controls = element("div", "worm-controls");
+      for (const [label, key] of [
+        ["←", "ArrowLeft"],
+        ["↑", "ArrowUp"],
+        ["↓", "ArrowDown"],
+        ["→", "ArrowRight"],
+      ])
+        controls.append(button(label, () => steer(key)));
+      root.append(header, canvas, controls, help);
+      win.body.append(root);
+      reset(false);
+      const timer = setInterval(() => {
+        if (
+          !running ||
+          !live ||
+          !visible ||
+          activeId !== "worm" ||
+          win.node.style.display === "none"
+        )
+          return;
+        dir = next;
+        const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+        const eating = head.x === food.x && head.y === food.y;
+        const body = eating ? snake : snake.slice(0, -1);
+        if (
+          head.x < 0 ||
+          head.x >= 20 ||
+          head.y < 0 ||
+          head.y >= 20 ||
+          body.some((p) => p.x === head.x && p.y === head.y)
+        ) {
+          running = false;
+          draw();
+          return;
+        }
+        snake.unshift(head);
+        if (eating) {
+          points += 10;
+          score.textContent = `Score: ${points}`;
+          spawnFood();
+        } else snake.pop();
+        draw();
+      }, 130);
+      win.cleanup = () => clearInterval(timer);
+    }
+    /** Runs bounded browser actions inside the candidate's opaque-origin sandbox. */
+    function automationBootstrap() {
+      const errors = [];
+      let nextId = 0;
+      const canvasText = new WeakMap();
+      const originalClear = CanvasRenderingContext2D.prototype.clearRect;
+      const originalText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+        canvasText.set(this.canvas, []);
+        return originalClear.apply(this, args);
+      };
+      CanvasRenderingContext2D.prototype.fillText = function (...args) {
+        const labels = canvasText.get(this.canvas) || [];
+        labels.push(String(args[0]).slice(0, 200));
+        canvasText.set(this.canvas, labels.slice(-30));
+        return originalText.apply(this, args);
+      };
+      /** Records runtime faults without letting app output grow without bounds. */
+      function fault(value) {
+        if (errors.length < 8)
+          errors.push(String(value || "App error").slice(0, 400));
+      }
+      addEventListener("error", (event) => fault(event.message));
+      addEventListener("unhandledrejection", (event) =>
+        fault(event.reason?.message || event.reason),
+      );
+      /** Gives controls stable selectors for the worker's following action. */
+      function selector(node) {
+        if (!node.dataset.desktopTest)
+          node.dataset.desktopTest = String(++nextId);
+        return `[data-desktop-test="${node.dataset.desktopTest}"]`;
+      }
+      /** Captures bounded accessible controls and canvas fingerprints, never page code. */
+      function inspect() {
+        const controls = [
+          ...document.querySelectorAll(
+            "button,input,textarea,select,a,[role],canvas,[tabindex]",
+          ),
+        ]
+          .slice(0, 60)
+          .map((node) => {
+            const rect = node.getBoundingClientRect();
+            return {
+              selector: selector(node),
+              role: node.getAttribute("role") || node.tagName.toLowerCase(),
+              name: (
+                node.getAttribute("aria-label") ||
+                node.labels?.[0]?.textContent ||
+                node.innerText ||
+                node.getAttribute("placeholder") ||
+                ""
+              ).slice(0, 160),
+              value: String(node.value ?? "").slice(0, 500),
+              disabled: !!node.disabled,
+              rect: {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+              },
+            };
+          });
+        const canvases = [...document.querySelectorAll("canvas")]
+          .slice(0, 5)
+          .map((canvas) => {
+            let pixelHash = "unavailable";
+            try {
+              const pixels = canvas
+                .getContext("2d")
+                ?.getImageData(0, 0, canvas.width, canvas.height).data;
+              if (pixels) {
+                let hash = 2166136261;
+                const step = Math.max(
+                  4,
+                  Math.floor(pixels.length / 4096 / 4) * 4,
+                );
+                for (let i = 0; i < pixels.length; i += step)
+                  hash = Math.imul(
+                    hash ^
+                      pixels[i] ^
+                      (pixels[i + 1] << 8) ^
+                      (pixels[i + 2] << 16),
+                    16777619,
+                  );
+                pixelHash = (hash >>> 0).toString(16);
+              }
+            } catch {}
+            return {
+              selector: selector(canvas),
+              width: canvas.width,
+              height: canvas.height,
+              pixelHash,
+              texts: canvasText.get(canvas) || [],
+            };
+          });
+        return {
+          text: (document.body?.innerText || "").slice(0, 6000),
+          controls,
+          canvases,
+          errors: errors.slice(),
+          state: globalThis.app?.state ?? null,
+          closed: false,
+        };
+      }
+      /** Locates one element using an observed selector or viewport coordinates. */
+      function target(action) {
+        const node =
+          typeof action.selector === "string"
+            ? document.querySelector(action.selector)
+            : Number.isFinite(action.x) && Number.isFinite(action.y)
+              ? document.elementFromPoint(action.x, action.y)
+              : document.activeElement || document.body;
+        if (!node) throw new Error("No element matched this action.");
+        return node;
+      }
+      /** Sends mouse and pointer events through the app's normal handlers. */
+      function pointer(node, name, point, buttons) {
+        const init = {
+          bubbles: true,
+          cancelable: true,
+          clientX: point.x,
+          clientY: point.y,
+          button: 0,
+          buttons,
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+        };
+        node.dispatchEvent(new PointerEvent(`pointer${name}`, init));
+        node.dispatchEvent(new MouseEvent(`mouse${name}`, init));
+      }
+      addEventListener("message", async (event) => {
+        if (
+          event.source !== parent ||
+          event.data?.type !== "desktop.automation.action"
+        )
+          return;
+        const { token, action } = event.data;
+        let failure;
+        try {
+          if (action.type === "click") {
+            const node = target(action),
+              rect = node.getBoundingClientRect();
+            const point = {
+              x: action.x ?? rect.x + rect.width / 2,
+              y: action.y ?? rect.y + rect.height / 2,
+            };
+            pointer(node, "down", point, 1);
+            pointer(node, "up", point, 0);
+            node.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                clientX: point.x,
+                clientY: point.y,
+                button: 0,
+              }),
+            );
+          } else if (action.type === "type") {
+            const node = target(action),
+              value = String(action.text ?? "").slice(0, 4000);
+            const setter = Object.getOwnPropertyDescriptor(
+              node instanceof HTMLTextAreaElement
+                ? HTMLTextAreaElement.prototype
+                : HTMLInputElement.prototype,
+              "value",
+            )?.set;
+            if (node.isContentEditable) node.textContent = value;
+            else if (
+              setter &&
+              (node instanceof HTMLInputElement ||
+                node instanceof HTMLTextAreaElement)
+            )
+              setter.call(node, value);
+            else throw new Error("The selected element is not editable.");
+            node.dispatchEvent(
+              new InputEvent("input", {
+                bubbles: true,
+                inputType: "insertText",
+                data: value,
+              }),
+            );
+            node.dispatchEvent(new Event("change", { bubbles: true }));
+          } else if (action.type === "key") {
+            const key = String(action.key || ""),
+              node = target(action);
+            const code =
+              key === " " || key === "Space"
+                ? "Space"
+                : key.length === 1
+                  ? `Key${key.toUpperCase()}`
+                  : key;
+            for (const type of ["keydown", "keyup"])
+              node.dispatchEvent(
+                new KeyboardEvent(type, {
+                  bubbles: true,
+                  cancelable: true,
+                  key: key === "Space" ? " " : key,
+                  code,
+                }),
+              );
+          } else if (action.type === "scroll") {
+            const node = action.selector
+              ? target(action)
+              : document.scrollingElement;
+            node?.scrollBy(Number(action.dx) || 0, Number(action.dy) || 0);
+          } else if (action.type === "drag") {
+            const from = action.from,
+              to = action.to;
+            if (![from?.x, from?.y, to?.x, to?.y].every(Number.isFinite))
+              throw new Error("Drag requires from/to coordinates.");
+            const node = target({ ...action, x: from.x, y: from.y });
+            pointer(node, "down", from, 1);
+            for (let i = 1; i <= 8; i++)
+              pointer(
+                node,
+                "move",
+                {
+                  x: from.x + ((to.x - from.x) * i) / 8,
+                  y: from.y + ((to.y - from.y) * i) / 8,
+                },
+                1,
+              );
+            pointer(node, "up", to, 0);
+          } else if (!["inspect", "wait", "screenshot"].includes(action.type))
+            throw new Error("Unknown browser action.");
+          await new Promise((resolve) =>
+            setTimeout(
+              resolve,
+              action.type === "wait"
+                ? Math.max(0, Math.min(2000, Number(action.ms) || 0))
+                : 80,
+            ),
+          );
+        } catch (error) {
+          failure = String(error.message || error).slice(0, 400);
+        }
+        const result = inspect();
+        if (failure) result.error = failure;
+        if (action.type === "screenshot")
+          result.note =
+            "Canvas pixel fingerprints only; this scene cannot capture a full raster screenshot.";
+        parent.postMessage(
+          { type: "desktop.automation.observation", token, result },
+          "*",
+        );
+      });
+    }
+    /** Waits for local app lifecycle or durable save acknowledgement without issuing another action. */
+    async function waitForLiveControl(condition, message) {
+      const deadline = Date.now() + 8000;
+      while (!condition()) {
+        if (!live || !visible)
+          throw new Error("Reopen the live desktop to continue this action.");
+        if (Date.now() > deadline) throw new Error(message);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+    /** Collects an observation from exactly the selected installed app's frame. */
+    function observeLiveApp(request, frame, action) {
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          liveControlPending.delete(request.token);
+          reject(
+            new Error(
+              "The app did not answer. Inspect it before trying another action.",
+            ),
+          );
+        }, 8000);
+        liveControlPending.set(request.token, {
+          appId: request.appId,
+          frame,
+          resolve(result) {
+            clearTimeout(timeout);
+            liveControlPending.delete(request.token);
+            resolve(result);
+          },
+        });
+        frame.contentWindow?.postMessage(
+          { type: "desktop.automation.action", token: request.token, action },
+          "*",
+        );
+      });
+    }
+    /** Operates an installed app through its UI and waits for its normal save
+     * channel: the agent's `operate` request, one at a time. A failure is
+     * part of the result, so the agent can inspect before retrying. */
+    async function runLiveControl(request) {
+      const appId = request?.appId;
+      const action = request?.action;
+      const token = crypto.randomUUID();
+      let result;
+      try {
+        if (typeof appId !== "string" || !action)
+          throw new Error("Invalid desktop action.");
+        const app = apps.get(appId);
+        if (!app?.html)
+          throw new Error("Choose an installed app with desktop controls.");
+        if (
+          ![
+            "open",
+            "reopen",
+            "inspect",
+            "click",
+            "type",
+            "key",
+            "scroll",
+            "drag",
+            "wait",
+            "close",
+          ].includes(action.type)
+        )
+          throw new Error("This action cannot change app code or create apps.");
+        const version = app.version || 1;
+        await waitForLiveControl(
+          () => !pendingSaves.has(appId) && !inFlightSaves.has(appId),
+          "The app still has unsaved changes.",
+        );
+        if (action.type === "close") {
+          closeWindow(appId);
+          result = { closed: true, state: saved.get(appId) ?? null, errors: [] };
+        } else {
+          if (action.type === "reopen") closeWindow(appId);
+          if (["open", "reopen"].includes(action.type)) openApp(appId);
+          const win = windows.get(appId);
+          if (!win?.frame)
+            throw new Error("Open the existing app before using its controls.");
+          await waitForLiveControl(
+            () => win.loaded,
+            "The app did not finish opening.",
+          );
+          result = await observeLiveApp(
+            { token, appId },
+            win.frame,
+            ["open", "reopen"].includes(action.type) ? { type: "inspect" } : action,
+          );
+          await waitForLiveControl(
+            () => !pendingSaves.has(appId) && !inFlightSaves.has(appId),
+            "The action ran, but its save has not been acknowledged. Inspect before retrying.",
+          );
+          if (!result || typeof result !== "object")
+            throw new Error("The app returned an invalid observation.");
+          if (
+            !result.error &&
+            JSON.stringify(result.state ?? null) !==
+              JSON.stringify(saved.get(appId) ?? null)
+          )
+            result.error =
+              "The app's current state does not match its saved state. Inspect before retrying.";
+        }
+        if ((apps.get(appId)?.version || 1) !== version)
+          result.error =
+            "The app changed while this action ran. Inspect its current version.";
+        result.savedRevision = revisions.get(appId) || 0;
+        result.appVersion = apps.get(appId)?.version || 1;
+        result.persistedState = saved.get(appId) ?? null;
+      } catch (error) {
+        result = { error: String(error.message || error), errors: [] };
+      }
+      return result;
+    }
+    /** Displays the isolated worker viewport without joining the user's app catalog. */
+    function watchAutomation(jobId) {
+      const session = automationSessions.get(jobId);
+      if (!session) return;
+      session.watching = !session.watching;
+      session.panel.style.left = session.watching ? "20px" : "-10000px";
+      session.panel.style.opacity = session.watching ? "1" : "0";
+      session.panel.style.pointerEvents = session.watching ? "auto" : "none";
+    }
+    /** Allocates a disposable app viewport with a separate in-memory save channel. */
+    function automationSession(jobId) {
+      let session = automationSessions.get(jobId);
+      if (session) return session;
+      const panel = element("section", "window");
+      panel.style.cssText =
+        "position:absolute;left:-10000px;top:20px;width:660px;height:560px;opacity:0;pointer-events:none;z-index:9999";
+      const title = element("div", "titlebar");
+      title.append(
+        element("span", "title", "Test desktop · isolated data"),
+        button("×", () => watchAutomation(jobId)),
+      );
+      const body = element("div", "window-body");
+      body.style.cssText = "height:calc(100% - 58px);padding:0";
+      const status = element(
+        "div",
+        "statusbar",
+        "The agent's actions stay inside this test app.",
+      );
+      panel.append(title, body, status);
+      desktop.append(panel);
+      session = {
+        jobId,
+        panel,
+        body,
+        status,
+        html: "",
+        state: null,
+        frame: null,
+        watching: false,
+        pending: null,
+      };
+      const icon = button("▧ Open test app", () => {
+        if (session.html && !session.frame)
+          mountAutomation(session, session.pending?.token);
+        else if (session.pending)
+          finishAutomation(
+            session,
+            session.pending.token,
+            inspectTestDesktop(session),
+          );
+      });
+      icon.dataset.testAction = "open-app";
+      const appWindow = element("section", "sunken");
+      appWindow.style.cssText = "height:calc(100% - 40px);background:#c0c0c0";
+      appWindow.hidden = true;
+      const appTitle = element("div", "titlebar");
+      const close = button("×", () => closeAutomationApp(session));
+      close.dataset.testAction = "close-app";
+      close.setAttribute("aria-label", "Close test app");
+      appTitle.append(element("span", "title", "Test app"), close);
+      const appBody = element("div");
+      appBody.style.cssText = "height:calc(100% - 28px)";
+      appWindow.append(appTitle, appBody);
+      body.style.background = "#008080";
+      body.append(icon, appWindow);
+      session.appWindow = appWindow;
+      session.appBody = appBody;
+      automationSessions.set(jobId, session);
+      const job = jobs.get(jobId);
+      if (job) renderJob(job);
+      return session;
+    }
+    /** Describes the small test desktop shell separately from the app's controls. */
+    function inspectTestDesktop(session) {
+      return {
+        scope: "desktop",
+        closed: !session.frame,
+        state: session.state,
+        errors: [],
+        text: session.frame
+          ? "Test desktop · Test app is open"
+          : "Test desktop · Test app is closed",
+        controls: [...session.body.querySelectorAll("[data-test-action]")]
+          .filter((node) => !node.closest("[hidden]"))
+          .map((node) => ({
+            selector: `[data-test-action="${node.dataset.testAction}"]`,
+            role: "button",
+            name: node.getAttribute("aria-label") || node.textContent,
+          })),
+      };
+    }
+    /** Closes only the test window and retains its in-memory saved state. */
+    function closeAutomationApp(session) {
+      session.frame?.contentWindow?.postMessage(
+        {
+          type: "desktop.lifecycle",
+          visible: false,
+          active: false,
+          readOnly: true,
+        },
+        "*",
+      );
+      session.frame?.remove();
+      session.frame = null;
+      session.appWindow.hidden = true;
+      if (session.pending)
+        finishAutomation(
+          session,
+          session.pending.token,
+          inspectTestDesktop(session),
+        );
+    }
+    /** Destroys terminal test sessions so game loops cannot run after testing finishes. */
+    function disposeAutomation(jobId) {
+      const session = automationSessions.get(jobId);
+      if (!session) return;
+      clearTimeout(session.pending?.timeout);
+      session.pending = null;
+      closeAutomationApp(session);
+      session.panel.remove();
+      automationSessions.delete(jobId);
+      for (let i = automationQueue.length - 1; i >= 0; i--)
+        if (automationQueue[i].jobId === jobId) automationQueue.splice(i, 1);
+      const job = jobs.get(jobId);
+      if (job) renderJob(job);
+    }
+    /** Opens candidate HTML with isolated persistence and the same app SDK as installed apps. */
+    function mountAutomation(session, token) {
+      session.frame?.remove();
+      const frame = element("iframe", "automation-frame");
+      frame.title = "Isolated app testing";
+      frame.tabIndex = -1;
+      frame.style.cssText = "width:100%;height:100%;border:0";
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.setAttribute("referrerpolicy", "no-referrer");
+      session.frame = frame;
+      frame.addEventListener("load", () => {
+        frame.contentWindow?.postMessage(
+          {
+            type: "desktop.init",
+            value: session.state,
+            version: 1,
+            revision: 0,
+          },
+          "*",
+        );
+        frame.contentWindow?.postMessage(
+          {
+            type: "desktop.lifecycle",
+            visible: true,
+            active: true,
+            readOnly: false,
+          },
+          "*",
+        );
+        setTimeout(
+          () =>
+            frame.contentWindow?.postMessage(
+              {
+                type: "desktop.automation.action",
+                token,
+                action: { type: "inspect" },
+              },
+              "*",
+            ),
+          150,
+        );
+      });
+      const bootstrap =
+        `<${"script"}>(${automationBootstrap.toString()})()<` + "/script>";
+      frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${appPolicy(session)}">${bootstrap}${session.html}`;
+      session.appBody.replaceChildren(frame);
+      session.appWindow.hidden = false;
+    }
+    /** Answers the agent's test action once. */
+    function finishAutomation(session, token, result) {
+      if (session.pending?.token !== token) return;
+      clearTimeout(session.pending.timeout);
+      if (session.pending.scope === "desktop" && !result.error)
+        result = inspectTestDesktop(session);
+      const answer = session.pending.resolve;
+      session.pending = null;
+      answer(result);
+      runAutomation();
+    }
+    /** The agent's `automate` request: one test action, answered with what
+     * the test app shows. The kit never replays a request. */
+    async function automationRequest(data) {
+      if (!data || typeof data.jobId !== "string" || !data.action)
+        throw new Error("Invalid test action.");
+      if (data.action.type === "dispose") {
+        disposeAutomation(data.jobId);
+        return { disposed: true };
+      }
+      // The local preview puts the source in the request itself.
+      if (data.htmlFile && typeof data.html !== "string") {
+        const source = { htmlFile: data.htmlFile };
+        await loadAppSource(source);
+        data.html = source.html;
+      }
+      return new Promise((resolve) => {
+        automationQueue.push({ ...data, token: crypto.randomUUID(), resolve });
+        runAutomation();
+      });
+    }
+    /** Runs one action per test app while leaving the user's desktop untouched. */
+    function runAutomation() {
+      if (!live || !visible || demo) return;
+      for (let i = 0; i < automationQueue.length; i++) {
+        const request = automationQueue[i],
+          session = automationSession(request.jobId);
+        if (session.pending) continue;
+        automationQueue.splice(i--, 1);
+        const { token, action } = request;
+        session.pending = {
+          token,
+          resolve: request.resolve,
+          scope: action.scope,
+          timeout: setTimeout(
+            () =>
+              finishAutomation(session, token, {
+                error: "The test app did not answer within 8 seconds.",
+                errors: [],
+              }),
+            8000,
+          ),
+        };
+        session.status.textContent = `Testing: ${action.type}`;
+        if (action.scope === "desktop") {
+          if (action.type === "inspect")
+            finishAutomation(session, token, inspectTestDesktop(session));
+          else if (action.type === "click") {
+            try {
+              const selector =
+                action.selector === "open-app" ||
+                action.selector === "close-app"
+                  ? `[data-test-action="${action.selector}"]`
+                  : action.selector;
+              const node = session.body.querySelector(selector);
+              if (
+                !node ||
+                !node.matches("[data-test-action]") ||
+                node.closest("[hidden]")
+              )
+                throw new Error("No test desktop control matched this action.");
+              node.click();
+            } catch (error) {
+              finishAutomation(session, token, {
+                error: String(error.message || error),
+              });
+            }
+          } else
+            finishAutomation(session, token, {
+              error:
+                "Test desktop supports inspect and click. Use the app scope for typing and keyboard input.",
+            });
+        } else if (action.type === "reset") {
+          if (typeof request.html !== "string" || request.html.length > 60000) {
+            finishAutomation(session, token, {
+              error: "Missing or oversized candidate HTML.",
+            });
+            continue;
+          }
+          session.html = request.html;
+          session.connectDomains = request.connectDomains ?? [];
+          session.state = null;
+          mountAutomation(session, token);
+        } else if (action.type === "close") {
+          closeAutomationApp(session);
+        } else if (action.type === "reload" || action.type === "open") {
+          if (!session.html)
+            finishAutomation(session, token, {
+              error: "Reset the test app before opening it.",
+            });
+          else mountAutomation(session, token);
+        } else if (!session.frame)
+          finishAutomation(session, token, {
+            error: "The test app is closed. Open or reset it first.",
+          });
+        else
+          session.frame.contentWindow?.postMessage(
+            { type: "desktop.automation.action", token, action },
+            "*",
+          );
+      }
+    }
+
+    /** Runs inside a disposable candidate frame and reports basic browser checks. */
+    function validationBootstrap() {
+      const errors = [];
+      let started = false;
+      const record = (value) => {
+        if (errors.length < 5)
+          errors.push(String(value || "App error").slice(0, 500));
+      };
+      addEventListener("error", (event) => record(event.message));
+      addEventListener("unhandledrejection", (event) =>
+        record(event.reason?.message || event.reason),
+      );
+      addEventListener("message", (event) => {
+        if (
+          event.source !== parent ||
+          event.data?.type !== "desktop.init" ||
+          started
+        )
+          return;
+        started = true;
+        setTimeout(() => {
+          try {
+            const content = [...(document.body?.children || [])].some(
+              (el) => !["SCRIPT", "STYLE", "META", "LINK"].includes(el.tagName),
+            );
+            if (!content) record("The app did not render any content.");
+            if (!globalThis.app) record("The app runtime did not load.");
+            else {
+              const expected = event.data.value ?? null;
+              if (
+                event.data.validationPhase === "restore" ||
+                expected !== null
+              ) {
+                if (
+                  JSON.stringify(globalThis.app.state) !==
+                  JSON.stringify(expected)
+                )
+                  record("Saved app data was not restored correctly.");
+              }
+              if (event.data.validationPhase === "restore") {
+                if (
+                  globalThis.app.lifecycle.readOnly !== true ||
+                  !document.body.inert
+                )
+                  record("Read-only app lifecycle was not applied.");
+              } else {
+                const action = document.querySelector("button:not([disabled])");
+                action?.click();
+              }
+            }
+          } catch (error) {
+            record(error.message);
+          }
+          setTimeout(
+            () =>
+              parent.postMessage(
+                { type: "desktop.validation", ok: errors.length === 0, errors },
+                "*",
+              ),
+            300,
+          );
+        }, 100);
+      });
+    }
+    /** The agent's `check` request: tries a finished app in a hidden frame
+     * before it installs, and answers `{ ok, errors }`. */
+    async function checkCandidate(data) {
+      if (!data?.app) throw new Error("Invalid app to check.");
+      const app = { ...data.app };
+      await loadAppSource(app);
+      return new Promise((resolve) => {
+        const id = crypto.randomUUID();
+        candidates.set(id, {
+          jobId: id,
+          app,
+          state: data.state ?? null,
+          frame: null,
+          resolve,
+        });
+        runCandidates();
+      });
+    }
+    /** Runs candidates only in a live visible desktop. */
+    function runCandidates() {
+      if (!live || !visible || demo) return;
+      for (const candidate of candidates.values()) {
+        if (candidate.result) {
+          finishCandidate(
+            candidate,
+            candidate.result.ok,
+            candidate.result.errors,
+          );
+          continue;
+        }
+        if (candidate.frame) continue;
+        const frame = element("iframe", "candidate-frame");
+        frame.title = "Trying an app before installation";
+        frame.setAttribute("sandbox", "allow-scripts");
+        frame.setAttribute("aria-hidden", "true");
+        frame.tabIndex = -1;
+        frame.style.cssText =
+          "position:absolute;left:-10000px;top:0;width:400px;height:400px;visibility:hidden";
+        candidate.frame = frame;
+        frame.addEventListener("load", () => {
+          frame.contentWindow?.postMessage(
+            {
+              type: "desktop.init",
+              value:
+                candidate.checkedRestore && candidate.hasSave
+                  ? candidate.lastSaved
+                  : (candidate.state ?? null),
+              version: candidate.app.version || 1,
+              revision: 0,
+              validationPhase: candidate.checkedRestore
+                ? "restore"
+                : "interaction",
+            },
+            "*",
+          );
+          frame.contentWindow?.postMessage(
+            {
+              type: "desktop.lifecycle",
+              visible: true,
+              active: false,
+              readOnly: !!candidate.checkedRestore,
+            },
+            "*",
+          );
+        });
+        const bootstrap =
+          `<${"script"}>(${validationBootstrap.toString()})()<` + "/script>";
+        frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${appPolicy(candidate.app)}">${bootstrap}${candidate.app.html}`;
+        desktop.append(frame);
+        candidate.timeout = setTimeout(
+          () =>
+            finishCandidate(candidate, false, [
+              "The app did not finish its browser check.",
+            ]),
+          10000,
+        );
+      }
+    }
+    /** Sends a bounded validation result and destroys the disposable app instance. */
+    function finishCandidate(candidate, ok, errors) {
+      if (!candidates.has(candidate.jobId)) return;
+      clearTimeout(candidate.timeout);
+      if (!live || !visible) {
+        candidate.result = { ok, errors };
+        return;
+      }
+      candidate.frame?.remove();
+      if (ok && !candidate.checkedRestore) {
+        candidate.checkedRestore = true;
+        candidate.frame = null;
+        candidate.result = null;
+        runCandidates();
+        return;
+      }
+      candidates.delete(candidate.jobId);
+      candidate.resolve({
+        ok,
+        errors: errors.slice(0, 5).map((error) => String(error).slice(0, 500)),
+      });
+    }
+    /** Supplies saved state and lifecycle information to one isolated app frame. */
+    function initializeApp(frame, app) {
+      frame.contentWindow?.postMessage(
+        {
+          type: "desktop.init",
+          value: saved.get(app.id) ?? null,
+          revision: revisions.get(app.id) || 0,
+          version: app.version || 1,
+          appId: app.id,
+          desktopId,
+          title: app.title,
+          accent: app.accent || "#000080",
+        },
+        "*",
+      );
+      frame.contentWindow?.postMessage(
+        { type: "desktop.theme", accent: app.accent || "#000080" },
+        "*",
+      );
+      frame.contentWindow?.postMessage(
+        {
+          type: "desktop.lifecycle",
+          visible,
+          active: activeId === app.id,
+          readOnly: !live,
+        },
+        "*",
+      );
+    }
+    /** Runs generated HTML in an opaque-origin frame with only its declared API access. */
+    function generated(win, app) {
+      const actions = element("div", "app-actions app-toolbar");
+      actions.append(
+        button("Improve…", () => improve(app.id)),
+        button("Undo update", () => act("desktop.undo", { id: app.id })),
+        button("Duplicate", () => act("desktop.duplicate", { id: app.id })),
+        button("Move to Trash", () =>
+          act("desktop.delete", { id: app.id }),
+        ),
+      );
+      const frame = element("iframe", "app-frame");
+      frame.title = app.title;
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.setAttribute("referrerpolicy", "no-referrer");
+      frame.inert = !live;
+      frame.style.pointerEvents = live ? "" : "none";
+      win.loaded = false;
+      frame.addEventListener("load", () => {
+        initializeApp(frame, app);
+        win.loaded = true;
+      });
+      const observer =
+        `<${"script"}>(${automationBootstrap.toString()})()<` + "/script>";
+      frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${appPolicy(app)}"><meta name="viewport" content="width=device-width,initial-scale=1">${observer}${app.html}`;
+      win.frame = frame;
+      win.body.classList.add("generated-body");
+      win.body.append(actions, frame);
+      win.status.textContent = "Your changes save automatically";
+    }
+    window.addEventListener("message", (event) => {
+      if (!event.data) return;
+      for (const session of automationSessions.values()) {
+        if (!session.frame || event.source !== session.frame.contentWindow)
+          continue;
+        if (event.data.type === "desktop.save") {
+          try {
+            const encoded = JSON.stringify(event.data.value);
+            if (encoded && new TextEncoder().encode(encoded).length <= 12000)
+              session.state = JSON.parse(encoded);
+          } catch {}
+        }
+        if (event.data.type === "desktop.automation.observation")
+          finishAutomation(session, event.data.token, event.data.result);
+        return;
+      }
+      for (const candidate of candidates.values())
+        if (candidate.frame && event.source === candidate.frame.contentWindow) {
+          if (event.data.type === "desktop.save" && !candidate.checkedRestore) {
+            let encoded;
+            try {
+              encoded = JSON.stringify(event.data.value);
+            } catch {
+              encoded = null;
+            }
+            if (encoded && new TextEncoder().encode(encoded).length <= 12000) {
+              candidate.hasSave = true;
+              candidate.lastSaved = event.data.value;
+            } else {
+              candidate.errors ??= [];
+              candidate.errors.push(
+                "The app tried to save invalid or oversized data.",
+              );
+            }
+          }
+          if (
+            event.data.type === "app.error" ||
+            event.data.type === "desktop.error"
+          ) {
+            candidate.errors ??= [];
+            if (candidate.errors.length < 5)
+              candidate.errors.push(
+                String(event.data.message || "App error").slice(0, 500),
+              );
+          }
+          if (event.data.type === "desktop.validation")
+            finishCandidate(
+              candidate,
+              event.data.ok === true && !candidate.errors?.length,
+              [
+                ...(Array.isArray(event.data.errors) ? event.data.errors : []),
+                ...(candidate.errors || []),
+              ],
+            );
+          return;
+        }
+      for (const [id, win] of windows) {
+        if (!win.frame || event.source !== win.frame.contentWindow) continue;
+        if (event.data.type === "desktop.automation.observation") {
+          const pending = liveControlPending.get(event.data.token);
+          if (pending?.appId === id && pending.frame === win.frame)
+            pending.resolve(event.data.result);
+          return;
+        }
+        if (event.data.type === "desktop.ready") {
+          initializeApp(win.frame, apps.get(id));
+          return;
+        }
+        if (
+          event.data.type === "desktop.error" ||
+          event.data.type === "app.error"
+        ) {
+          win.status.textContent =
+            "This app hit a problem. Choose Improve to ask for a fix.";
+          return;
+        }
+        if (event.data.type !== "desktop.save" || !live) return;
+        let encoded;
+        try {
+          encoded = JSON.stringify(event.data.value);
+        } catch {
+          return;
+        }
+        if (!encoded || new TextEncoder().encode(encoded).length > 12000) {
+          win.status.textContent =
+            "Could not save: this app has too much data.";
+          return;
+        }
+        win.status.textContent = "Saving changes…";
+        queueSave(id, event.data.value);
+        return;
+      }
+    });
+    /** Opens or closes the Start menu and updates accessibility state. */
+    function toggleStart(open) {
+      document.getElementById("start-menu").classList.toggle("open", open);
+      document
+        .getElementById("start")
+        .setAttribute("aria-expanded", String(open));
+    }
+    document
+      .getElementById("start")
+      .addEventListener("click", () =>
+        toggleStart(
+          !document.getElementById("start-menu").classList.contains("open"),
+        ),
+      );
+    document
+      .getElementById("chat")
+      .addEventListener("click", () => bridge?.minimize());
+    desktop.addEventListener("pointerdown", () => toggleStart(false));
+    /** Updates the taskbar clock without involving the model. */
+    function tick() {
+      document.getElementById("clock").textContent =
+        new Date().toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+    }
+    tick();
+    setInterval(tick, 30000);
+    register({ id: "workshop", title: "App Workshop", icon: "▧" });
+    register({ id: "calculator", title: "Calculator", icon: "▦" });
+    register({ id: "worm", title: "Worm", icon: "▰" });
+    register({ id: "trash", title: "Trash", icon: "▤" });
+    openApp("workshop");
+    </script>
+  </body>
+</html>

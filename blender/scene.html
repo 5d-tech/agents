@@ -1,0 +1,618 @@
+<!-- Frame Foundry with a device viewport, Cycles poses and versioned exports. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  *{box-sizing:border-box}
+  main [hidden],#empty[hidden]{display:none}
+  body{margin:0;background:#141518;color:#eeeef1;font:14px system-ui,sans-serif;color-scheme:dark}
+  main{height:100dvh;display:flex;flex-direction:column;gap:12px;
+    padding:calc(16px + var(--scene-safe-area-inset-top,0px)) calc(16px + var(--scene-safe-area-inset-right,0px)) calc(16px + var(--scene-safe-area-inset-bottom,0px)) calc(16px + var(--scene-safe-area-inset-left,0px))}
+  header,footer,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  header,footer{justify-content:space-between}
+  h1{font-size:16px;letter-spacing:-.3px;margin:0}
+  h1::before{content:"";display:inline-block;width:11px;height:11px;margin-right:10px;transform:rotate(30deg);border:2px solid #ff945f;border-radius:3px}
+  #frames{width:132px;min-width:0}
+  button,select,input{border:1px solid #40434a;color:#eeeef1;background:#22242a;font:inherit;font-size:13px;border-radius:8px;padding:8px 11px;cursor:pointer;max-width:100%}
+  button:disabled,select:disabled{opacity:.5;cursor:default}
+  button:not(:disabled):hover,select:hover{border-color:#ffad7f}
+  :focus-visible{outline:2px solid #ffc9a9;outline-offset:2px}
+  #film,#save{background:#ff9b65;border-color:#ff9b65;color:#25150c;font-weight:650}
+  #status{font:12px ui-monospace,monospace;color:#ffbc96;overflow-wrap:anywhere}
+  #stop,:where(#exports) button{color:#ffc7bc}
+  #exports{display:grid;gap:5px;max-height:145px;overflow:auto}
+  #exports:empty{display:none}
+  #exports .row{background:#22242a;border-radius:8px;padding:6px 10px;font-size:12px}
+  :where(#exports) span{flex:1;color:#ffbc96;font:12px ui-monospace,monospace}
+  #exports button{padding:5px 12px;border-color:#74514a}
+  figure{position:relative;margin:0;flex:1;min-height:135px;overflow:hidden;border-radius:12px;border:1px solid #33363b;background:radial-gradient(#2c2f35 1px,transparent 1px) center / 20px 20px #0e1013}
+  figure img,video{width:100%;height:100%;object-fit:contain;background:#0d0e10}
+  #empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;padding:14px;color:#acb0b9;line-height:1.5}
+  #empty strong{font-size:18px;color:white}
+  nav{display:flex;gap:10px;overflow-x:auto;flex:none;padding:3px}
+  nav button{display:grid;gap:5px;background:none;border:0;padding:0;text-align:left;color:#c4c6ce;font-size:12px;flex:none}
+  nav img,nav span{width:clamp(82px,21vw,128px);aspect-ratio:16/9;object-fit:cover;border-radius:7px;border:2px solid transparent;background:#25272e}
+  nav span{display:grid;place-items:center;color:#ffc29f;font-size:20px}
+  nav [aria-pressed=true]{color:#ffb68c}
+  nav [aria-pressed=true] :first-child{border-color:#ff945f}
+  #viewport,#viewport canvas{width:100%;height:100%;touch-action:none}
+  #viewport canvas{display:block;object-fit:contain;cursor:grab}
+  #viewport canvas:active{cursor:grabbing}
+  #device{position:absolute;top:10px;left:10px;background:#141518df;color:#ffc9a9;border-radius:6px;font:12px ui-monospace,monospace;padding:6px 9px;pointer-events:none}
+  #timeline{padding:0 3px}
+  #frame{flex:1;min-width:72px;accent-color:#ff9b65;padding:0}
+  #play{min-width:62px}
+  #readout{font:12px ui-monospace,monospace;color:#c4c6ce}
+  #tools,#result{justify-content:space-between;gap:10px}
+  #tools label,#result strong{font-size:13px}
+  #samples{font-variant-numeric:tabular-nums}
+  #filter:not([hidden]){display:flex;align-items:center;gap:6px;cursor:pointer}
+  #denoise{accent-color:#ff9b65;width:15px;height:15px;margin:0}
+  #timing,#result-note,#preview-note{font:12px ui-monospace,monospace;color:#bec2cb}
+  #local-job{font-size:13px;color:#ffc9a9;background:#22242a;padding:10px 12px;border-radius:10px}
+  #local-job progress{flex:1;min-width:70px;accent-color:#ff9b65}
+  #local-detail{font-variant-numeric:tabular-nums}
+  #peek{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d0e10}
+  #device{z-index:1}
+  #advanced summary{cursor:pointer;color:#bdc1ca;font-size:13px}
+  #advanced[open] .row{padding-top:10px}
+  #advanced[open]{flex:1 1 100%}
+  #timeline #play{min-width:98px}
+  #film:disabled,#save:disabled{opacity:.45}
+  #render:enabled{color:#ffc9a9}
+  #notice{font-size:12px;color:#ffbc96}
+  nav [data-local] span{background:#34353e center/cover;font-size:18px;color:white;text-shadow:0 1px 6px black}
+  #result-note[data-warning]{color:#ffbc96}
+  @media(max-width:700px){#tools .row{width:100%}#tools button{flex:1}#samples{flex:1}#timeline #play{min-width:0}#local-detail{flex-basis:100%}}
+  nav .view{background:linear-gradient(140deg,#513429,#251f21);font-weight:700;letter-spacing:1px;color:#ffc29f}
+  #paths{position:absolute;inset:0;margin:auto;width:min(410px,92%);height:fit-content;max-height:90%;overflow:auto;padding:16px;background:#22242a;color:#eeeef1;border:1px solid #52545c;border-radius:12px;font-size:13px;line-height:1.5}
+  #paths::backdrop{background:#0009}
+  #paths code{display:block;color:#ffbc96;overflow-wrap:anywhere;margin-top:8px;white-space:pre-line}
+  #paths button{float:right}
+  @media(max-width:570px){main{gap:9px;padding-inline:10px}button,select{padding:8px;font-size:12px}footer .row{flex-grow:1}#quality{flex:1}h1{font-size:14px}}
+  @media(max-height:460px){main{gap:5px;padding-block:6px}nav img,nav span{width:72px}button,select{padding:5px}}
+</style>
+<main>
+  <header>
+    <h1>Frame Foundry</h1>
+    <div class="row" id="history" hidden>
+      <select id="version" aria-label="Saved versions"></select>
+      <button type="button" id="restore" title="Use this version as the base of future edits">Restore</button>
+      <button type="button" id="files">File locations</button>
+    </div>
+  </header>
+  <div class="row"><div id="status" role="status">Starting…</div><button type="button" id="stop" hidden>Stop edit</button></div>
+  <section id="exports" aria-label="Background renders" aria-live="polite"></section>
+  <dialog id="paths"><button type="button" id="close-paths">Close</button><strong>Session files</strong><p>Open Files to download the saved project, Python and renders. These paths identify the selected version.</p><code></code></dialog>
+  <figure>
+    <div id="viewport" aria-label="3D preview. Drag to orbit, scroll to zoom, right-drag to pan." hidden></div>
+    <canvas id="peek" width="384" height="216" hidden></canvas>
+    <span id="device" hidden></span>
+    <div id="empty"><strong>Waiting for the first pose</strong>Describe your scene in chat, attach a reference,<br>or try /concept followed by a description.</div>
+    <img id="still" alt="Blender pose" hidden>
+    <video muted playsinline controls loop hidden></video>
+  </figure>
+  <div id="timeline" class="row" hidden>
+    <button type="button" id="play" title="Play the interactive view at 24 fps">Play preview</button>
+    <input type="range" id="frame" min="1" step="1" value="1" aria-label="Animation frame">
+    <output id="readout" for="frame"></output>
+    <button type="button" id="reset" title="Return to the Blender camera">Reset view</button>
+  </div>
+  <div id="tools" class="row" hidden>
+    <div class="row">
+      <label for="samples" id="method">Path trace</label>
+      <select id="samples" title="More samples per pixel reduce grain and take longer">
+        <option value="0">Real-time</option>
+        <optgroup label="Path trace">
+        <option value="4">Draft · 4 samples</option>
+        <option value="8">Quick · 8 samples</option>
+        <option value="16" selected>Balanced · 16 samples</option>
+        <option value="32">Fine · 32 samples</option>
+        <option value="64">64 samples</option>
+        <option value="128">128 samples</option>
+        <option value="256">256 samples</option>
+        <option value="512">512 samples</option>
+        <option value="1024">Maximum · 1,024 samples</option>
+        </optgroup>
+      </select>
+      <label id="filter" title="Reduce grain on this device using the scene’s surface colors and normals"><input type="checkbox" id="denoise" checked>Denoise</label>
+      <span id="timing"></span>
+    </div>
+    <div class="row">
+      <button type="button" id="trace">Preview frame</button>
+      <button type="button" id="film">Render animation</button>
+    </div>
+  </div>
+  <div class="row" id="local-job" hidden>
+    <span id="local-detail" role="status"></span>
+    <progress max="1" value="0" aria-label="Local render progress"></progress>
+    <button type="button" id="partial" hidden>Play completed frames</button>
+    <button type="button" id="cancel">Cancel</button>
+  </div>
+  <div id="result" class="row" hidden>
+    <div class="row"><strong id="result-label"></strong><span id="result-note"></span></div>
+    <button type="button" id="save">Save PNG</button>
+  </div>
+  <nav aria-label="Interactive view, rendered media and Cycles poses"></nav>
+  <footer hidden>
+    <details id="advanced">
+    <summary>Advanced · Blender Cycles</summary>
+    <div class="row">
+      <label for="quality">Cycles</label>
+      <select id="quality" aria-label="Movie quality">
+        <option value="draft">Draft · 480×270 · 8 fps</option>
+        <option value="standard">Standard · 640×360 · 24 fps</option>
+        <option value="final">Final · 1280×720 · 24 fps</option>
+      </select>
+      <button type="button" id="render">Render draft</button>
+    </div>
+    <div class="row">
+      <input id="frames" aria-label="Frame numbers, separated by commas" placeholder="10, 19, 28" maxlength="80" autocomplete="off">
+      <button type="button" id="add-frames">Add frames</button>
+    </div>
+    </details>
+    <span id="notice" role="status"></span>
+  </footer>
+</main>
+<script src="viewer.js"></script>
+<script>
+  const scene = window.scene;
+  const $ = selector => document.querySelector(selector);
+  const strip = $("nav"), version = $("#version"), quality = $("#quality");
+  const video = $("video"), still = $("#still"), empty = $("#empty"), statusLabel = $("#status");
+  const takes = new Map();
+  let active, selected, media, live = false, busy = false, saving = false, pending = false;
+  let tasks=[];
+  let view, viewportJob, encoding;
+  const denoise=$("#denoise"), samples=$("#samples"), film=$("#film"), trace=$("#trace");
+  const peek=$("#peek"), partial=$("#partial"), timing=$("#timing");
+  const {duration,estimateSeconds}=window.studioTiming ?? {};
+  const timeline=$("#timeline"), viewport=$("#viewport"), device=$("#device");
+  const stopping=new Set();
+  const rows=new Map();
+
+  /** Stop an exact job, not whichever version happens to be selected now. */
+  async function stopRender(id) {
+    if(!live || stopping.has(id)) return;
+    stopping.add(id);
+    renderJobs();
+    // The web host can briefly refuse commands during another scene action.
+    for (let attempt=0; attempt<5 && stopping.has(id) && live; attempt++) {
+      try {
+        await scene.send("stopRender",{id});
+        return;
+      } catch(error) {
+        if(!String(error?.message ?? error).includes("busy")) break;
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+    }
+    if(stopping.delete(id)) {
+      statusLabel.textContent="Stop not sent. Retry or type /stop in chat.";
+      renderJobs();
+    }
+  }
+
+  /** Keep button elements stable while progress arrives, including during a click. */
+  function renderJobs(){
+    const unfinished=tasks.filter(job=>job.status==="running" || job.status==="waiting");
+    const last=tasks.at(-1)?.status==="failed" ? tasks.at(-1) : undefined;
+    const visible=last ? [...unfinished,last] : unfinished;
+    for(const [id,row] of rows) if(!visible.some(job=>job.id===id)){
+      row.remove(); rows.delete(id); stopping.delete(id);
+    }
+    for(const job of visible){
+      let row=rows.get(job.id);
+      if(!row){
+        row=document.createElement("div"); row.className="row";
+        const button=document.createElement("button"); button.type="button";
+        button.onclick=()=>stopRender(job.id);
+        row.append(document.createElement("strong"),document.createElement("span"),button);
+        rows.set(job.id,row); $("#exports").append(row);
+      }
+      const [label,detail,button]=row.children;
+      label.textContent=job.label;
+      const activeJob=unfinished.includes(job);
+      if(!activeJob) stopping.delete(job.id);
+      const cancelling=stopping.has(job.id);
+      detail.textContent=activeJob ? (cancelling ? "Stopping…" : job.progress || "Queued") :
+        job.error || "Failed";
+      button.hidden=job.progress==="Publishing";
+      button.disabled=!live || cancelling;
+      button.textContent=!activeJob ? "Dismiss" : job.progress==="Queued" ? "Cancel" : "Stop";
+      if(!activeJob) button.onclick=()=>{tasks=tasks.filter(item=>item.id!==job.id);renderJobs();};
+      button.setAttribute("aria-label",`${button.textContent} ${job.label}`);
+    }
+  }
+
+  function methodKey(count,filtered){
+    return !count ? "fast" : filtered ? "denoised" : "traced";
+  }
+
+  /** Project timing only from measurements made on this device for this version. */
+  function estimates(){
+    const count=Number(samples.value);
+    const measurement=selected?.timings?.get(methodKey(count,denoise.checked));
+    if(!view || !measurement){timing.textContent=view?.gpu ? "Preview to measure time" : "";return;}
+    const estimate=frames=>duration(estimateSeconds(measurement,count,frames));
+    timing.textContent=`Frame ~${estimate(1)}`+(view.canFilm ? ` · Animation ~${estimate(selected.frames)}` : "");
+  }
+
+  /** Keep render, playback and download actions distinct. */
+  function controls() {
+    const ready = live && !busy && !pending && !!selected && !encoding;
+    $("#history").hidden = $("footer").hidden = !selected;
+    $("#restore").hidden = selected === active;
+    $("#restore").disabled = $("#render").disabled = !ready;
+    $("#add-frames").disabled = !ready || !$("#frames").value.trim();
+    $("#stop").hidden = !live || !busy || pending;
+    renderJobs();
+    $("#render").textContent = `Render ${quality.value}`;
+    version.disabled=!!encoding;
+    strip.inert=!!encoding;
+    $("#local-job").hidden = !encoding;
+    timeline.hidden=!!encoding || !media?.view || !view;
+    const samePose=media?.preview && view && media.camera===view.cameraKey() && media.frame===Number($("#frame").value);
+    $("#tools").hidden=!!encoding || !view || !(media?.view || samePose);
+    samples.disabled=!view?.gpu;
+    $("#filter").hidden=!Number(samples.value);
+    trace.disabled=film.disabled=!live || saving;
+    film.hidden=!view?.canFilm;
+    $("#method").textContent=Number(samples.value) ? "Path trace" : "Quality";
+    trace.textContent=Number(samples.value) ? "Preview frame" : "Capture frame";
+    $("#samples").title=view?.gpu ? "More path tracing samples reduce grain and take longer" : "Path tracing requires WebGPU";
+    estimates();
+    const result=media && !media.view;
+    $("#result").hidden=!!encoding || !result;
+    $("#save").disabled = !live || saving;
+    $("#save").textContent = saving ? "Saving…" : media?.movie ? "Save MP4" : "Save PNG";
+    if(result){
+      $("#result-label").textContent=media.description ?? (media.movie ? `Cycles · ${media.profile}` : `Cycles · Frame ${media.frame}`);
+      const note=$("#result-note");
+      const changed=media.local && view && media.camera!==view.cameraKey();
+      note.textContent=media.local ? [changed?"Earlier camera view":"",media.saved ? "Saved to device" : "This tab only · Save before reloading"].filter(Boolean).join(" · ") : "Available in Files";
+      note.toggleAttribute("data-warning",!!changed || !!media.local && !media.saved);
+    }
+  }
+
+  /** A file may be announced before the host finishes copying it. */
+  function load(target, url, play = false) {
+    const large = target === still || target === video;
+    let retries = 0;
+    function attempt() {
+      target.src = retries ? `${url}?retry=${retries}` : url;
+      if (play) target.play().catch(()=>{});
+    }
+    function retry() {
+      if (large) {
+        target.hidden = true;
+        empty.hidden = false;
+        empty.textContent = retries < 7 ? "Waiting for the file…" : "Select the thumbnail to try again.";
+      }
+      if (retries < 7) setTimeout(()=>{ if(target.onerror === retry) attempt(); },Math.min(250*2**retries++,5000));
+    }
+    function ready() {
+      target.onerror = null;
+      if (large) { empty.hidden = true; target.hidden = false; }
+    }
+    target.onerror = retry;
+    if (target === video) target.onloadeddata = ready;
+    else target.onload = ready;
+    attempt();
+  }
+
+  /** Keep the camera and playhead mounted while reviewing output for this version. */
+  function interactive(){
+    empty.hidden=true;
+    viewport.hidden=device.hidden=false;
+    device.textContent=`Interactive · ${view.backend}`;
+    view.redraw();
+  }
+
+  function closeViewport(){
+    viewportJob?.abort();
+    viewportJob=view=undefined;
+  }
+
+  /** Dispose stale GPU work even if its file or adapter is still loading. */
+  function show(entry,play=false) {
+    if(encoding) return;
+    view?.pause();
+    if(!view) closeViewport();
+    media=entry;
+    if($("#notice").textContent.startsWith("Saved ")) $("#notice").textContent="";
+    video.pause();
+    video.onerror = video.onloadeddata = still.onerror = still.onload = null;
+    if(video.hasAttribute("src")) {video.removeAttribute("src");video.load();}
+    empty.hidden=viewport.hidden=device.hidden=video.hidden=still.hidden=true;
+    if(!entry.view){
+      const target=entry.movie ? video : still;
+      target.hidden=false;
+      load(target,entry.url,play);
+    }
+    else if(view) interactive();
+    else {
+      const job = new AbortController();
+      viewportJob = job;
+      empty.hidden=false;
+      empty.textContent="Opening 3D preview…";
+      const fallback=()=>{
+        if(job.signal.aborted) return;
+        closeViewport();
+        if(media.view && !encoding) {
+          const pose=selected.media.find(item=>!item.view && !item.movie);
+          if(pose) show(pose);
+          else {empty.hidden=false;empty.textContent="3D preview unavailable.";}
+        }
+        statusLabel.textContent="3D unavailable · Select Interactive to retry.";
+        controls();
+      };
+      // Replay may traverse every checkpoint in a single batch.
+      setTimeout(async()=>{
+        if(job.signal.aborted) return;
+        try {
+          const opened=await window.openViewport(entry,job.signal,fallback);
+          if(job.signal.aborted) return;
+          view=opened;
+          if(!view.gpu) samples.value="0";
+          interactive();
+          controls();
+        } catch { fallback(); }
+      },0);
+    }
+    for (const item of strip.children) item.setAttribute("aria-pressed",String(item === entry.button));
+    entry.button.scrollIntoView({block:"nearest",inline:"nearest"});
+    controls();
+  }
+
+  /** Browsing an old take never changes the edit target without Restore. */
+  function browse(id) {
+    if(encoding) return;
+    if(selected?.id!==id) closeViewport();
+    selected = takes.get(id);
+    version.value = id;
+    strip.replaceChildren(...selected.media.map(entry=>entry.button));
+    const first = selected.media[0];
+    if (first) show(first);
+    controls();
+  }
+
+  scene.onFileAdded(({path})=>{
+    const match = /^renders\/([a-f0-9-]{36})\/(?:pose-(\d+)\.png|(draft|standard|final)-[a-f0-9-]{36}\.mp4)$/.exec(path);
+    if (!match) return;
+    const [,id,frame,profile] = match;
+    if (!takes.has(id)) takes.set(id,{id,media:[]});
+    const take = takes.get(id);
+    const url = `files/${path}`;
+    if (take.media.some(item=>item.url===url)) return;
+    const button = document.createElement("button");
+    const thumb = document.createElement(profile ? "span" : "img");
+    const entry = {url,button,movie:!!profile,profile,frame:Number(frame)};
+    if(profile) thumb.textContent = "▶";
+    else { thumb.alt = ""; load(thumb,url); }
+    button.append(thumb,profile ? `${profile} · ${1+take.media.filter(item=>item.movie && !item.local).length}` : `Frame ${frame}`);
+    button.onclick = ()=>show(entry,entry.movie);
+    // Late previews belong in frame order, before movies. Never interrupt playback.
+    const next=profile ? undefined : take.media.find(item=>!item.local && (item.movie || item.frame>entry.frame));
+    if(next) take.media.splice(take.media.indexOf(next),0,entry);
+    else take.media.push(entry);
+    if(take === selected){
+      strip.insertBefore(button,next?.button ?? null);
+      button.setAttribute("aria-pressed","false");
+    }
+  });
+  scene.onEvent(({payload})=>{
+    if(payload.type!=="custom") return;
+    if(payload.name==="loop.tasks" && Array.isArray(payload.data)){
+      tasks=payload.data;
+      renderJobs();
+      return;
+    }
+    if(payload.name==="progress") statusLabel.textContent = payload.data.startsWith("Stopped") && active ? "Ready" : payload.data;
+    if(payload.name!=="checkpoint" && payload.name!=="active") return;
+    const {id,index,label}=payload.data;
+    const take=takes.get(id);
+    if(!take) return;
+    if(payload.name==="checkpoint"){
+      if(payload.data.frames && !take.media.some(item=>item.view)){
+        const button=document.createElement("button");
+        button.type="button";
+        const thumb=document.createElement("span");
+        thumb.className="view";
+        thumb.textContent="3D";
+        button.append(thumb,"Interactive");
+        take.timings=new Map();
+        take.frames=payload.data.frames;
+        const entry={view:true,url:`files/renders/${id}/view.glb`,button,frames:payload.data.frames,camera:payload.data.camera};
+        button.onclick=()=>show(entry);
+        take.media.unshift(entry);
+      }
+      take.index=index;
+      take.title=`V${index} · ${label}`;
+      take.option=new Option(take.title,id);
+      version.add(take.option);
+    }
+    if(!take.option) return;
+    if(active) active.option.textContent=active.title;
+    active=take;
+    if(statusLabel.textContent==="Starting…")statusLabel.textContent="Ready";
+    active.option.textContent=`${take.title} · Active`;
+    browse(id);
+  });
+  scene.onStatus(state=>{
+    live=state.mode==="live" && state.visible!==false;
+    busy=state.busy;
+    if(!live){view?.pause();video.pause();}
+    if(state.mode!=="live") encoding?.abort();
+    controls();
+  });
+
+  /** Camera changes leave previously rendered pixels intact. */
+  function markCamera(){
+    for(const item of selected.media) if(item.local){
+      const changed=item.camera!==view?.cameraKey();
+      item.button.title=item.description+(changed ? " · Earlier camera view" : "");
+      item.button.lastChild.textContent=item.label+(changed ? " *" : "");
+    }
+  }
+  viewport.addEventListener("viewchange",markCamera);
+
+  /** Retain the exact encoded result for replay and repeated saves without rerendering. */
+  function keepResult(movie,{bytes,...info},poster){
+    const {samples,frame,frames,seconds}=info;
+    selected.timings.set(methodKey(samples,info.denoise),info);
+    const local=new Blob([bytes],{type:movie?"video/mp4":"image/png"});
+    const url=URL.createObjectURL(local);
+    const button=document.createElement("button");
+    button.type="button";
+    button.dataset.local="";
+    const thumb=document.createElement(movie?"span":"img");
+    if(movie){
+      thumb.textContent="▶";
+      if(poster) thumb.style.backgroundImage=`linear-gradient(#0004,#0004),url("${poster}")`;
+    }
+    else {thumb.alt="";thumb.src=url;}
+    const method=samples ? `Path traced · ${samples} samples${info.denoise?" · Denoised":""}` : "Real-time";
+    const label=movie ? `Rendered · ${samples || "Fast"}` : `Preview · ${frame}`;
+    const description=(movie ? `Rendered · ${frames} frames · 24 fps` : `Frame ${frame}`)+` · ${method} · ${duration(seconds)}`;
+    button.append(thumb,label);
+    const profile=(samples ? `trace-${samples}${info.denoise?"-denoised":""}` : "device")+(movie ? "" : `-frame-${frame}`);
+    const entry={...info,local,button,url,movie,preview:!movie,label,description,profile};
+    button.onclick=()=>show(entry,movie);
+    selected.media.splice(1,0,entry);
+    strip.insertBefore(button,strip.children[1] ?? null);
+    markCamera();
+    return entry;
+  }
+
+  /** Loop reduced copies of finished frames without interrupting the GPU or encoder. */
+  function reviewFrames(){
+    const frames=[];
+    let request;
+    const ctx=peek.getContext("2d");
+    const close=()=>{
+      cancelAnimationFrame(request);
+      peek.hidden=true;
+      partial.textContent="Play completed frames";
+      device.textContent="Rendering animation";
+    };
+    partial.onclick=()=>{
+      if(!peek.hidden) return close();
+      peek.hidden=false;
+      partial.textContent="Back to render";
+      const start=performance.now();
+      const play=now=>{
+        const index=Math.floor(Math.max(0,now-start)*24/1000)%frames.length;
+        ctx.drawImage(frames[index],0,0);
+        device.textContent=`Rendered frames · ${index+1} / ${frames.length}`;
+        request=requestAnimationFrame(play);
+      };
+      play(start);
+    };
+    return {
+      poster(){return frames[0]?.toDataURL("image/jpeg",0.85);},
+      completed(canvas){
+        if(!ctx) return;
+        const copy=document.createElement("canvas");
+        copy.width=peek.width;
+        copy.height=peek.height;
+        const context=copy.getContext("2d");
+        if(!context) return;
+        context.drawImage(canvas,0,0,copy.width,copy.height);
+        frames.push(copy);
+        partial.hidden=frames.length<2;
+      },
+      dispose(){
+        close();
+        partial.hidden=true;
+        partial.onclick=null;
+        for(const frame of frames)frame.width=0;
+      }
+    };
+  }
+
+  /** A preview is one pose. Animation renders the entire timeline and opens its MP4. */
+  async function renderLocal(movie){
+    if(!live || encoding || !view || saving) return;
+    const previous=media;
+    const review=reviewFrames();
+    const notice=$("#notice");
+    notice.textContent="";
+    const progress=(label,fraction)=>{
+      $("#local-detail").textContent=label;
+      $("#local-job progress").value=fraction;
+    };
+    progress("Preparing…",0);
+    still.hidden=true;
+    viewport.hidden=device.hidden=false;
+    device.textContent=movie ? "Rendering animation" : "Rendering frame";
+    encoding=new AbortController();
+    controls();
+    let result;
+    try {
+      const output=await view.render({movie,samples:Number(samples.value),denoise:denoise.checked,signal:encoding.signal,progress,completed:review.completed});
+      encoding.signal.throwIfAborted();
+      result=keepResult(movie,output,review.poster());
+    } catch(error){
+      notice.textContent=encoding.signal.aborted ? "Render cancelled" :
+        error.message==="Denoising failed" ? "Denoising unavailable. Turn off Denoise and retry." :
+        "Device render failed. Try lower quality or Blender Cycles.";
+    } finally {
+      review.dispose();
+      encoding=undefined;
+      show(result ?? previous,!!result && movie);
+    }
+  }
+
+  /** Only an explicit save passes bytes to the download prompt. */
+  async function save() {
+    if(!live || saving || !media || media.view) return;
+    const item=media;
+    const name=`blender-v${selected.index}-${item.profile ?? `frame-${item.frame}`}`;
+    saving=true;
+    controls();
+    try {
+      const response=item.local ?? await fetch(item.url);
+      if(!item.local && !response.ok) throw new Error("Missing file");
+      const bytes=await response.arrayBuffer();
+      if(item!==media) return;
+      const saved=await scene.saveFile(name,bytes);
+      item.saved=true;
+      $("#notice").textContent=`Saved ${saved.name}`;
+    } catch(error) {
+      $("#notice").textContent=error.message==="declined" ? "Save cancelled" :
+        item.local ? "Save failed. Try saving again." : "Open Files to download this render.";
+    } finally {saving=false; controls();}
+  }
+
+  /** Stop is handled out of band, even during Python and broker calls. */
+  async function send(name) {
+    if(!live || (name!=="stop" && (busy || pending || !selected))) return;
+    pending=true;
+    controls();
+    try {
+      const data={id:selected?.id ?? ""};
+      if(name==="frames") data.frames=$("#frames").value.trim();
+      await scene.send(name,data);
+      if(name==="frames" && $("#frames").value.trim()===data.frames) $("#frames").value="";
+    } catch { statusLabel.textContent="Action unavailable. Try the chat controls."; }
+    finally { pending=false; controls(); }
+  }
+  version.onchange=()=>browse(version.value);
+  quality.onchange=controls;
+  $("#render").onclick=()=>send(quality.value);
+  $("#frames").oninput=controls;
+  $("#frames").onkeydown=event=>{if(event.key==="Enter") $("#add-frames").click();};
+  $("#add-frames").onclick=()=>send("frames");
+  $("#restore").onclick=()=>send("restore");
+  $("#files").onclick=()=>{
+    const id=selected.id;
+    $("#paths code").textContent=[`V${selected.index}`,`project/${id}.blend`,`project/${id}.py`,`renders/${id}/`].join("\n");
+    $("#paths").showModal();
+  };
+  $("#close-paths").onclick=()=>$("#paths").close();
+  $("#stop").onclick=()=>send("stop");
+  $("#save").onclick=save;
+  film.onclick=()=>renderLocal(true);
+  trace.onclick=()=>renderLocal(false);
+  denoise.onchange=samples.onchange=controls;
+  $("#cancel").onclick=()=>encoding?.abort();
+</script>

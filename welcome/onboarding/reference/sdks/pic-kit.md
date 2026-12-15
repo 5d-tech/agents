@@ -1,0 +1,265 @@
+# pic-kit
+
+Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions.
+
+Use `pic-kit` in a Node host to provide Personal Intelligence and Context (PIC) to axe agents. It serves the model broker and runtime MCP over HTTP. The host selects the providers and grants for each run. Inside the agent, axe-kit calls those interfaces.
+
+For example, a planner could use your model gateway, a memory store on disk and a calendar connected over MCP. A second agent could use the same gateway with a different memory grant and no calendar. Both can keep their own entrypoints and serve Portal to any compatible client.
+
+If you just want to connect your accounts to `aex`, set up a local profile. The CLI already assembles a PIC server for you.
+
+## Start a server locally
+
+Use Node 22 or later. Install the `pic-kit` library in your host project. If you're working from the protocols repository, run `bun install --frozen-lockfile` and `bun run pack:npm` at the root. Copy the matching `axe-protocol` and `pic-kit` tarballs from `dist/npm/` into an empty directory and run these commands there.
+
+```sh
+npm init -y
+npm install ./axe-protocol-*.tgz ./pic-kit-*.tgz
+```
+
+The example checks both interfaces without an API key. The demo provider advertises one language model and rejects inference. It never contacts an external service.
+
+### Configure the runtime and authorize one run
+
+Save this first block in `demo.mjs`. The provider name `primary` identifies an account on the host. The agent uses the alias `default`. The host binds the two when it creates the run.
+
+```js
+import { createRuntime, ephemeralRuntimeStore, serveRuntime } from "pic-kit";
+import { fileMemory } from "pic-kit/files";
+
+const model = { id: "demo/text", type: "llm", capabilities: [] };
+const provider = {
+  async catalog() { return [model]; },
+  async request() { throw new Error("This example only tests discovery"); },
+};
+
+const runtime = createRuntime({
+  runtimeVersion: "2026-12-11",
+  store: ephemeralRuntimeStore(),
+  models: new Map([["primary", provider]]),
+  memory: fileMemory({ directory: "./memory" }),
+});
+
+const ownerId = "person-1";
+const run = await runtime.control.launch({
+  ownerId,
+  agentId: "planner",
+  conversationId: "monday",
+  aliases: { default: { provider: "primary", type: "llm", model } },
+  grants: ["memory:owned"],
+});
+```
+
+`createRuntime` assembles the services. `control.launch` creates a run identity and credential. Your host still starts the agent process. Here the run can read and capture the planner's own memories. The runtime store lives in memory, while the memory backend writes any captured facts to disk.
+
+### Call the broker and read PIC information
+
+Append this block to the same file. It opens a loopback listener on an available port and uses the run token to list model aliases, discover resources and read session information. The provider key stays with the host.
+
+```js
+const listener = await serveRuntime(runtime, { host: "127.0.0.1", port: 0 });
+try {
+  const base = `http://127.0.0.1:${listener.port}`;
+  const authorization = `Bearer ${run.token}`;
+  const models = await fetch(`${base}/tokens/models`, {
+    headers: { authorization },
+  });
+  if (!models.ok) throw new Error(`Broker returned ${models.status}`);
+  const { data } = await models.json();
+  console.log(data[0].id, data[0].pinned);
+
+  async function mcp(method, uri) {
+    const version = "2026-07-28";
+    const response = await fetch(`${base}/rt/mcp`, {
+      method: "POST",
+      headers: {
+        authorization,
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": version,
+        "Mcp-Method": method,
+        ...(uri && { "Mcp-Name": uri }),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0", id: 1, method,
+        params: {
+          uri,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
+    });
+    if (!response.ok) throw new Error(`MCP returned ${response.status}`);
+    const { result, error } = await response.json();
+    if (error) throw new Error(error.message);
+    return result;
+  }
+
+  const { resources, nextCursor } = await mcp("resources/list");
+  const listed = new Set(resources.map((entry) => entry.uri));
+  const v3 = listed.has("pic://info/v3");
+  if (!v3 && (nextCursor || !listed.has("rt://info"))) {
+    throw new Error("No supported session format in a complete listing");
+  }
+  const uri = v3 ? "pic://info/v3" : "rt://info";
+  const { contents } = await mcp("resources/read", uri);
+  const entry = contents.find((item) => item.uri === uri);
+  if (!entry) throw new Error("Missing session information");
+  const info = JSON.parse(entry.text);
+  if (v3 ? info.schemaVersion !== 3 : info.version !== 2) {
+    throw new Error("Unexpected session format");
+  }
+  console.log(info.runtimeVersion, info.grants.memory.tier);
+} finally {
+  await runtime.control.revoke(ownerId, run.runId);
+  await listener.close();
+}
+```
+
+Run `node demo.mjs`. You should see the alias and its pinned model, then the PIC compatibility date and memory tier.
+
+```text
+default demo/text
+2026-12-11 owned
+```
+
+The model broker lists only the models selected for this run. The run information describes the available services, limits and permissions. The MCP transport version, PIC compatibility date and session document format are independent.
+
+### Choose a session format
+
+Use `pic://info` for the latest model context. For code that reads fields, pin a version. The example reads `pic://info/v3` when listed and checks `schemaVersion`. Only a complete listing without v3 permits the v2 fallback. If a read fails, needs approval or returns an unexpected format, stop there.
+
+On a v3 provider, `pic://info/v3/schema` describes the pinned fields, `pic://info/versions` lists versions and sunset dates, and `pic://info?include=schema` returns the latest document with its schema. Read model aliases from `models` in v3. The `requestable` object maps each capability to the action that requests it. For a TypeScript agent, use the axe-kit reader to handle the wire format.
+
+## Write a custom PIC module
+
+The AEX architecture overview shows how a host opens, uses and closes the session your module returns.
+
+AEX calls the named export `launch(input)` once per run. A minimal module can use the signed-in Agency session directly.
+
+```js
+// my-pic.mjs
+export async function launch(input) {
+  return input.openProfile("agency")
+}
+```
+
+The `PicLaunch` input includes the manifest, agent and conversation IDs, runtime version, internet and interactive settings, and requested model and permission choices. Treat the manifest as untrusted data. Only load code and credentials that the person selected.
+
+Return a `PicSession` with a `fetch` endpoint, a run token, pinned model aliases, grants and an async `dispose()` function. A session can also expose approval controls. AEX owns the listener and calls `dispose()` on shutdown or a failed boot. Your module owns any resources it opens before returning the session.
+
+- `launchPic(runtime, options)` uses the same options as `runtime.control.launch`. It renews the run, scopes approvals to it and revokes it on disposal.
+- `connectPic({ modelsUrl, runtimeUrl, token })` attaches to an existing session with a separate local credential. The upstream owner manages its lifetime.
+- `withModelAliases(primary, extra)` adds distinct model aliases from a second session and combines discovery and PIC information. The primary supplies context, approvals and the default model. Disposing the combined session closes both.
+
+### Delegate an image model
+
+For a local agent with an image alias called `art`, use `await input.openProfile("agency", { exceptModels: ["art"] })` for the primary session. Launch a second session that pins `art` to an image provider and return `withModelAliases(primary, images)`. The agent still addresses `art`. The OpenRouter key stays with the image provider.
+
+AEX currently exposes only the built-in `agency` profile through `openProfile`, once per launch. AEX releases that session even if module startup fails. The default model stays with Agency. For a published reference, Agency checks the whole released manifest. Run the local bundle to delegate individual aliases.
+
+See the [complete OpenRouter example](https://github.com/5d-tech/protocols/blob/main/cli/examples/agency-images.mjs) and register the module in AEX.
+
+## Combine two PIC providers
+
+A host can use `composePic` to route one run through a local runtime and an upstream PIC session. For example, to keep the local model pins and use upstream memory and tools, replace the listener setup above with the following code. The host obtains `session` from its upstream provider.
+
+```ts
+import { composePic, serveRuntime } from "pic-kit";
+
+const combined = composePic(runtime, run.token, {
+  provides: "context",
+  modelsUrl: session.tokensUrl,
+  runtimeUrl: session.runtimeUrl,
+  token: session.runtimeToken,
+});
+const listener = await serveRuntime(combined, { host: "127.0.0.1", port: 8787 });
+```
+
+Pass the listener URLs and `run.token` to the agent. Keep the upstream token on the host. Use the base URLs for the model broker and runtime, without `/models` or `/mcp`. The upstream must support HTTPS or run on loopback.
+
+Set `provides` to `"models"` to reverse the split. The context provider handles all runtime tools and approvals. PIC information keeps its identity and grants and reports the model provider's aliases. The host manages approval prompts, session renewal and shutdown for both providers. Revoking the local run blocks access through the combined listener.
+
+For an example in a host, see hybrid profiles in aex.
+
+## Connect a model provider
+
+Replace the demo `model` and `provider` declarations with this block. Set `OPENROUTER_API_KEY` and `MODEL_ID` in the host environment. This version reads your account's catalog. The two checks above still perform no inference.
+
+```js
+import { environmentCredential } from "pic-kit/credentials";
+import { openAICompatibleModels } from "pic-kit/providers";
+
+const provider = openAICompatibleModels({
+  gateway: "openrouter",
+  baseUrl: "https://openrouter.ai/api/v1",
+  credential: environmentCredential("OPENROUTER_API_KEY"),
+});
+const catalog = await provider.catalog({
+  signal: AbortSignal.timeout(30_000),
+  requestId: "planner-launch",
+}, new Set(["llm"]));
+const model = catalog.find(
+  (entry) => entry.type === "llm" && entry.id === process.env.MODEL_ID,
+);
+if (!model) throw new Error("Choose an available language model");
+```
+
+In a host, read the manifest before selecting models. Match each alias to a catalog entry of the right type and capabilities. For a planner that calls tools, check for `tool_use` and pass `requiredCapabilities: ["tool_use"]` on the pin. Stop launch if a required alias cannot be satisfied. For an unavailable optional alias, supply the provider and type and omit `model`.
+
+The provider implements `ModelProvider` from `pic-kit/contracts`. Its `catalog` describes available models and its `request` sends a pinned request upstream. You can implement both methods for another gateway.
+
+## Give the agent access
+
+In a real host, replace the two example requests inside `try` with the code that starts and waits for your agent. Add these settings to the agent process environment.
+
+| Setting | Value for this listener |
+| --- | --- |
+| `PIC_TOKENS_URL` | `base + "/tokens"` for inference and the model list |
+| `PIC_URL` | `base + "/rt"` for the runtime root. MCP requests go to `/rt/mcp`. |
+| `PIC_VERSION` | The same date passed to `createRuntime` |
+| `PIC_AUTH_TOKEN` | `run.token` or the host's credential placeholder |
+
+Follow the process compatibility rules when setting the environment. A separate VM needs a reachable host address because its loopback points to itself. Keep provider keys out of the guest and run tokens out of logs. Use `runtime.fetch(request)` to mount the same routes on an existing HTTP server.
+
+## Add capabilities
+
+Register components on `createRuntime`, then decide which grants to give each run. For example, to let the planner ask for web search, create this component before the runtime.
+
+```js
+import { exaSearch } from "pic-kit/exa";
+import { webSearchComponent } from "pic-kit/search";
+
+const search = webSearchComponent(exaSearch({
+  credential: environmentCredential("EXA_API_KEY"),
+}));
+```
+
+Pass `tools: search.tools` to `createRuntime`. Add `interactive: true` and `requestable: ["web:search"]` to `control.launch` and connect the approval flow below. Set `EXA_API_KEY` in the host environment. Search and page retrieval have separate permissions.
+
+| To provide | Use |
+| --- | --- |
+| Durable run state and approvals | `fileRuntimeStore(directory)` in place of `ephemeralRuntimeStore()`. Use private storage on the host. |
+| Personal memory and context | `fileMemory` from `pic-kit/files` or a `MemoryBackend` of your own. Add `userSummaryComponent` from `pic-kit/user-summary` through `resources` for a separately authorized personal summary. |
+| Memory synthesis and context compaction | `pic-kit/maintenance` with a model selected for maintenance. These calls may incur charges. |
+| Web access | `pic-kit/search` for search and `webFetchComponent` from `pic-kit/web-fetch` for retrieval. |
+| Remote MCP accounts | `pic-kit/connectors` for the connector source and `pic-kit/connector-oauth` for OAuth. Match the configured endpoint and account to the manifest requirement. |
+| Images, speech and typed decisions | Use a provider that advertises the model type and request schemas. For images, pass a durable `generations` store from `pic-kit/generations` to handle repeated requests. |
+| Paid services | `paymentComponent` from `pic-kit/payments` with host-managed wallets and spending limits. Every purchase requires approval. |
+
+Implement custom tools and resources with `RuntimeTool` and `RuntimeResource` from `pic-kit/contracts`. Test a new memory backend with `assertMemoryContract` from `pic-kit/testing`. The host owns any persistent scheduler and the lifecycle of the agent process.
+
+## Manage approvals and shutdown
+
+Keep `runtime.control` in trusted host code. Authenticate the person before performing owner operations and derive `ownerId` from that identity. The HTTP listener exposes only the agent-facing interfaces.
+
+Runs with the same owner, agent and conversation can inherit saved grants. Keep independent profiles in separate stores or use distinct conversation scopes. Pass `inheritGrants: false` at launch to skip restoring grants for that run.
+
+1. Pass already authorized capabilities in `grants` and ones the agent may ask for in `requestable`. For a headless run, set `interactive: false`.
+2. Read pending requests with `runtime.control.approvals(ownerId)`. Show the person the requesting agent, action and arguments. Record their decision with `runtime.control.resolve(ownerId, approval.id, approved)`.
+3. The agent follows the approval protocol to redeem the decision with the original request state. Approval alone does not execute the action.
+4. Use `runtime.control.touch` to extend a live run, `runtime.control.revokeGrant` to withdraw access and `runtime.control.switchModel` to change a language model within the alias requirements.
+5. Revoke the run when the agent exits. If one listener serves several runs, close it only after the last run ends. Close any connections opened by your components.
+
+See the runtime MCP specification for discovery, grants, resources and approvals.

@@ -1,0 +1,979 @@
+/* The kitchen fills everything above the chat box: the picture covers it
+   (cropping its edges) and a camera follows Big Mama around. */
+.ff {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ff__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* While she cooks: a warm glow breathing at the edges of the kitchen. */
+.ff__busy {
+  position: absolute;
+  inset: 0;
+  z-index: 20500;
+  pointer-events: none;
+  box-shadow: inset 0 0 120px 24px rgba(255, 110, 20, 0.55);
+  animation: ff-busy 1.6s ease-in-out infinite alternate;
+}
+
+/* Heat rising off the stove along the bottom of the kitchen. */
+.ff__busy::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22%;
+  background: linear-gradient(
+    to top,
+    rgba(255, 120, 20, 0.45),
+    rgba(255, 160, 60, 0)
+  );
+  animation: ff-busy 0.9s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ff-busy {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ff__tools {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 21000;
+  display: flex;
+  gap: 6px;
+}
+
+.ff__pill {
+  border: 2px solid #5a3a10;
+  border-radius: 99px;
+  padding: 5px 12px;
+  background: rgba(29, 26, 21, 0.85);
+  color: #ffd478;
+  font:
+    700 12.5px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.ff__pill--gossip {
+  background: #fffaf0;
+  color: #5a3a10;
+}
+
+.ff__pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- ticket */
+
+.ticket {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 21000;
+  width: min(230px, 30%);
+  padding: 14px 12px 10px;
+  background: #fffdf7;
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(40, 20, 0, 0.35);
+  transform: rotate(1.5deg);
+  font:
+    13px / 1.35 ui-monospace,
+    Menlo,
+    monospace;
+  color: #2b1d0c;
+  /* a torn bottom edge */
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 96%,
+    92% 100%,
+    84% 96%,
+    76% 100%,
+    68% 96%,
+    60% 100%,
+    52% 96%,
+    44% 100%,
+    36% 96%,
+    28% 100%,
+    20% 96%,
+    12% 100%,
+    4% 96%,
+    0 100%
+  );
+  animation: ticket-in 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ticket__pin {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff9a7a, #c0392b);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.ticket__head {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px dashed #b9a27a;
+  padding-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ticket__stamp {
+  padding: 0 5px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  font-size: 10px;
+  transform: rotate(-4deg);
+}
+
+.ticket__stamp--gathering {
+  color: #2f6f9a;
+}
+
+.ticket__stamp--cooking {
+  color: #c0392b;
+}
+
+.ticket__stamp--served {
+  color: #2e7d32;
+  animation: stamp-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes stamp-in {
+  from {
+    transform: rotate(-4deg) scale(2.2);
+    opacity: 0;
+  }
+}
+
+.ticket__headline {
+  margin: 6px 0 2px;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.ticket__items {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+
+.ticket__time,
+.ticket__notes {
+  margin: 6px 0 0;
+}
+
+.ticket__notes {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+@keyframes ticket-in {
+  from {
+    transform: translateY(-30px) rotate(-6deg);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Folded to its header so it doesn't cover her; tap to open. */
+  .ticket {
+    width: auto;
+    max-width: 62%;
+    padding: 10px 10px 6px;
+    font-size: 11px;
+  }
+  .ticket__head {
+    cursor: pointer;
+  }
+  .ticket:not(.ticket--open) .ticket__body {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- status */
+
+.kstatus {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 21000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border: 2px solid #5a3a10;
+  border-radius: 99px;
+  background: rgba(29, 26, 21, 0.86);
+  color: #ffd478;
+  font:
+    700 13px / 1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  animation: kstatus-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.kstatus--done {
+  background: #fffaf0;
+  color: #5a3a10;
+}
+
+.kstatus__icon {
+  font-size: 16px;
+}
+
+.kstatus--cooking .kstatus__icon {
+  display: inline-block;
+  animation: kstatus-sizzle 0.9s ease-in-out infinite;
+}
+
+/* Animated "…" for work in progress: this is where her thinking shows. */
+.kstatus__dots::after {
+  content: "";
+  display: inline-block;
+  width: 1.2em;
+  text-align: left;
+  animation: kstatus-dots 1.2s steps(4) infinite;
+}
+
+.kstatus__steps {
+  display: flex;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.kstatus__steps i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 212, 120, 0.3);
+}
+
+.kstatus__steps i.is-past {
+  background: #ffd478;
+}
+
+.kstatus__steps i.is-now {
+  background: #ff8a3d;
+  box-shadow: 0 0 0 2px rgba(255, 138, 61, 0.35);
+}
+
+.kstatus--done .kstatus__steps i {
+  background: #e9b84a;
+}
+
+@keyframes kstatus-in {
+  from {
+    translate: 0 -12px;
+    opacity: 0;
+  }
+}
+
+@keyframes kstatus-sizzle {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg) translateY(-1px);
+  }
+}
+
+@keyframes kstatus-dots {
+  0% {
+    content: "";
+  }
+  25% {
+    content: ".";
+  }
+  50% {
+    content: "..";
+  }
+  75% {
+    content: "...";
+  }
+}
+
+@media (max-width: 560px) {
+  /* Bottom centre on phones: the top is busy with the tools and ticket. */
+  .kstatus {
+    top: auto;
+    bottom: 13px;
+    left: 52px;
+    transform: none;
+    max-width: calc(100% - 52px - 152px);
+    padding: 5px 9px;
+    font-size: 11px;
+    white-space: normal;
+  }
+  .kstatus__steps {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kstatus,
+  .kstatus__icon,
+  .kstatus__dots::after {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- help */
+
+.ff__help {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 21000;
+  width: 32px;
+  height: 32px;
+  border: 2.5px solid #5a3a10;
+  border-radius: 50%;
+  background: #fffaf0;
+  color: #5a3a10;
+  font:
+    800 16px / 1 ui-rounded,
+    system-ui,
+    sans-serif;
+  box-shadow: 0 3px 0 rgba(90, 58, 16, 0.25);
+  cursor: pointer;
+}
+
+.howto {
+  /* The whole screen, so the card has room even when the kitchen is short. */
+  position: fixed;
+  inset: 0;
+  z-index: 25000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(40, 22, 6, 0.45);
+  animation: cb-fade 200ms ease-out;
+}
+
+.howto__card {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px 20px 16px;
+  border: 2.5px solid #5a3a10;
+  border-radius: 18px;
+  background: #fffaf0;
+  color: #2b1d0c;
+  box-shadow:
+    0 6px 0 rgba(90, 58, 16, 0.25),
+    0 18px 40px rgba(0, 0, 0, 0.35);
+  font:
+    14.5px / 1.45 ui-rounded,
+    "SF Pro Rounded",
+    system-ui,
+    sans-serif;
+  animation: howto-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.howto__card h2 {
+  margin: 0 0 4px;
+  font:
+    700 21px / 1.2 Georgia,
+    serif;
+  color: #7a2f12;
+}
+
+.howto__lead {
+  margin: 0 0 10px;
+}
+
+.howto__steps {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.howto__steps li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.howto__steps li > span:first-child {
+  font-size: 18px;
+}
+
+.howto__try {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.howto__try button {
+  padding: 4px 10px;
+  border: 1.5px solid #d9b56a;
+  border-radius: 99px;
+  background: #fff3d6;
+  color: #5a3a10;
+  font: inherit;
+  cursor: pointer;
+}
+
+.howto__try button:hover {
+  background: #ffe3a3;
+}
+
+.howto__go {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 2.5px solid #5a3a10;
+  border-radius: 12px;
+  background: #ffd478;
+  color: #5a3a10;
+  font:
+    800 15px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+@keyframes howto-pop {
+  from {
+    transform: scale(0.9) translateY(10px);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- you */
+
+.you {
+  position: absolute;
+  left: 54px;
+  bottom: 12px;
+  z-index: 21000;
+  max-width: min(320px, 40%);
+  padding: 8px 12px;
+  border: 2.5px solid #2f5d7a;
+  border-radius: 16px 16px 16px 4px;
+  background: #eaf5ff;
+  color: #17324a;
+  font:
+    14px / 1.4 ui-rounded,
+    "SF Pro Rounded",
+    system-ui,
+    sans-serif;
+  box-shadow: 0 3px 0 rgba(47, 93, 122, 0.25);
+  animation: howto-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.you__name {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #2f5d7a;
+}
+
+/* ---------------------------------------------------------------- chat */
+
+.chatbar {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  width: min(100%, 760px);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.chatbar__input {
+  flex: 1;
+  min-height: 42px;
+  max-height: 120px;
+  padding: 10px 14px;
+  border: 2.5px solid #5a3a10;
+  border-radius: 22px;
+  background: #fffaf0;
+  color: #2b1d0c;
+  font:
+    15px / 1.35 ui-rounded,
+    "SF Pro Rounded",
+    system-ui,
+    sans-serif;
+  resize: none;
+  field-sizing: content;
+  outline: none;
+}
+
+.chatbar__input:focus {
+  box-shadow: 0 0 0 3px rgba(255, 212, 120, 0.6);
+}
+
+.chatbar__send {
+  height: 42px;
+  min-width: 70px;
+  padding: 0 16px;
+  border: 2.5px solid #5a3a10;
+  border-radius: 22px;
+  background: #ffd478;
+  color: #5a3a10;
+  font:
+    800 14px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.chatbar__send:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.chatbar__note {
+  position: absolute;
+  left: 28px;
+  bottom: 100%;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #fff3d6;
+  color: #7a2f12;
+  font:
+    600 12.5px system-ui,
+    sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff__busy,
+  .howto,
+  .howto__card,
+  .you {
+    animation: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .you {
+    left: 12px;
+    bottom: 56px;
+    max-width: 70%;
+  }
+}
+
+/* ---------------------------------------------------------------- cooking
+   While a recipe is on the go the whole kitchen says so: sparks drift up,
+   the status becomes a big ticking banner, and the buttons sizzle. */
+
+.ff__busy i {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 2px rgba(255, 150, 40, 0.6);
+  background: radial-gradient(
+    circle,
+    #fff3b0 0%,
+    #ffb347 45%,
+    rgba(255, 110, 20, 0) 70%
+  );
+  animation: ff-ember linear infinite;
+}
+
+@keyframes ff-ember {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(24px, -70vh) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.kstatus--working {
+  overflow: hidden;
+  gap: 10px;
+  padding: 10px 18px 13px 14px;
+  border: 3px solid #ffd478;
+  background: linear-gradient(180deg, #c2410c, #8a2a07);
+  color: #fff7e0;
+  font-size: 17px;
+  box-shadow:
+    0 0 0 4px rgba(255, 138, 61, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+  animation: kstatus-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.kstatus--working .kstatus__icon {
+  font-size: 24px;
+}
+
+.kstatus__timer {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffd478;
+  font:
+    800 15px / 1 ui-monospace,
+    Menlo,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barber-pole stripes along the bottom: always moving, so it reads as busy.
+   The stripes slide with a transform (one stripe's width, then repeat), so
+   they are never painted again. */
+.kstatus__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  overflow: hidden;
+}
+
+.kstatus__bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -22.6px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffd478 0 8px,
+    #ff8a3d 8px 16px
+  );
+  background-size: 22.6px 100%;
+  animation: kstatus-bar 0.6s linear infinite;
+}
+
+@keyframes kstatus-bar {
+  to {
+    transform: translateX(22.6px);
+  }
+}
+
+/* The cookbook waits for the recipe: a warm glow and a little hop. */
+.ff--cooking .cbb {
+  animation: ff-hop 1.2s ease-in-out infinite;
+  box-shadow:
+    0 0 0 4px rgba(255, 138, 61, 0.55),
+    0 0 22px rgba(255, 138, 61, 0.7);
+}
+
+@keyframes ff-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -5px;
+  }
+}
+
+/* The chat box: a hot border and a sizzling pan on the button. */
+.ff--cooking .chatbar__input {
+  border-color: #c2410c;
+  background: #fff1e0;
+  box-shadow: 0 0 0 4px rgba(255, 138, 61, 0.3);
+}
+
+.ff--cooking .chatbar__send:disabled {
+  opacity: 1;
+  background: #c2410c;
+  border-color: #8a2a07;
+  font-size: 20px;
+}
+
+.ff--cooking .chatbar__send:disabled > span {
+  display: inline-block;
+  animation: kstatus-sizzle 0.7s ease-in-out infinite;
+}
+
+.kstatus__short {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .kstatus--working {
+    padding: 7px 11px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .kstatus__long,
+  .kstatus--working .kstatus__dots {
+    display: none;
+  }
+  .kstatus__short {
+    display: inline;
+  }
+  .kstatus--working .kstatus__icon {
+    font-size: 18px;
+  }
+  .kstatus__timer {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff__busy i,
+  .kstatus--working,
+  .kstatus__bar::before,
+  .ff--cooking .cbb,
+  .ff--cooking .chatbar__send:disabled > span {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- done
+   The dish is out: a warm flash, then the recipe peeks out beside the
+   cookbook (to the side, never over her or the chat). */
+
+.ff__ding {
+  position: absolute;
+  inset: 0;
+  z-index: 20600;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 92% 92%,
+    rgba(255, 230, 150, 0.75),
+    rgba(255, 200, 90, 0.25) 35%,
+    rgba(255, 200, 90, 0) 70%
+  );
+  animation: ff-ding 1.4s ease-out forwards;
+}
+
+@keyframes ff-ding {
+  from {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.peek {
+  position: absolute;
+  right: 12px;
+  bottom: 66px;
+  z-index: 21200;
+  width: min(300px, calc(100% - 24px));
+  box-sizing: border-box;
+  border: 2.5px solid #5a3a10;
+  border-radius: 16px;
+  background: #fffaf0;
+  color: #2b1d0c;
+  box-shadow:
+    0 5px 0 rgba(90, 58, 16, 0.25),
+    0 0 0 5px rgba(255, 212, 120, 0.55),
+    0 14px 30px rgba(0, 0, 0, 0.3);
+  font:
+    13px / 1.3 ui-rounded,
+    "SF Pro Rounded",
+    system-ui,
+    sans-serif;
+  transform-origin: 85% 120%;
+  animation: peek-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Tucks down into the cookbook button. */
+.peek--leaving {
+  animation: peek-out 450ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+
+@keyframes peek-in {
+  from {
+    transform: translate(40px, 50px) scale(0.3) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+@keyframes peek-out {
+  to {
+    transform: translate(20px, 60px) scale(0.15) rotate(6deg);
+    opacity: 0;
+  }
+}
+
+.peek__body {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.peek__photo {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border: 2px solid #5a3a10;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* A dish with no photo found: a bowl instead. */
+.peek__photo--none {
+  display: grid;
+  place-items: center;
+  background: #f3ead6;
+  font-size: 40px;
+}
+
+.peek__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.peek__kicker {
+  color: #c2410c;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.peek__name {
+  font:
+    700 16px / 1.2 Georgia,
+    serif;
+  color: #7a2f12;
+}
+
+.peek__meta {
+  opacity: 0.75;
+}
+
+.peek__open {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 5px 12px;
+  border: 2px solid #5a3a10;
+  border-radius: 99px;
+  background: #ffd478;
+  color: #5a3a10;
+  font:
+    800 12.5px system-ui,
+    sans-serif;
+}
+
+.peek__body:hover .peek__open {
+  background: #ffc94a;
+}
+
+.peek__close {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #5a3a10;
+  border-radius: 50%;
+  background: #fffaf0;
+  color: #5a3a10;
+  font:
+    800 11px / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  /* A slim strip between ? and the cookbook, clear of her. Tap to read. */
+  .peek {
+    left: 52px;
+    right: 150px;
+    bottom: 10px;
+    width: auto;
+    border-radius: 12px;
+  }
+  .peek__body {
+    gap: 7px;
+    padding: 4px 6px;
+    align-items: center;
+  }
+  .peek__photo {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+  }
+  .peek__kicker,
+  .peek__meta,
+  .peek__open {
+    display: none;
+  }
+  .peek__name {
+    font-size: 12.5px;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .peek__close {
+    width: 20px;
+    height: 20px;
+    top: -9px;
+    right: -9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff__ding,
+  .peek,
+  .peek--leaving {
+    animation: none;
+  }
+}

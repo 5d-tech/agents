@@ -1,0 +1,70 @@
+{
+  "name": "studio-session",
+  "displayName": "Studio Session",
+  "version": "0.1.16",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "Make a beat with any artist in history, one instrument at a time.",
+    "description": "Pick an artist, living or legendary, and make a beat together. Studio Session takes on their voice, taste and process, asks about the vibe, then builds the track with you one instrument at a time: it suggests the sound, writes a part you can play with, and explains every effect in plain words. Your beat saves as you go."
+  },
+  "visuals": {
+    "icon": "icon.png",
+    "creatorColor": "#0a41e6"
+  },
+  "runtime": {
+    "model": {
+      "default": {
+        "type": "llm",
+        "capabilities": ["tool_use", "long_context"],
+        "description": "Plays the artist, knows music theory and production, writes parts and builds the beat with tools."
+      },
+      "research": {
+        "type": "llm",
+        "capabilities": ["tool_use", "long_context"],
+        "recommended": ["anthropic/claude-sonnet-5.5"],
+        "description": "Researches an artist on the web in the background and writes their profile."
+      },
+      "fast": {
+        "type": "llm",
+        "capabilities": ["tool_use"],
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "description": "Quick in-character answers when the person taps Why? on a caption."
+      },
+      "design": {
+        "type": "llm",
+        "capabilities": ["tool_use"],
+        "recommended": ["anthropic/claude-sonnet-5.5"],
+        "description": "Designs each artist's studio colour palette over its era theme."
+      },
+      "summary": {
+        "type": "llm",
+        "capabilities": [],
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "description": "Summarises the older part of a long chat so it stays fast."
+      }
+    },
+    "memory": ["owned"],
+    "mcp": {},
+    "web": ["search"],
+    "userSummary": []
+  },
+  "entrypoint": "bun dist/agent.js",
+  "protocol": "portal.v1",
+  "env": {
+    "requires": ["bun"]
+  },
+  "meta": {
+    "harness": "pi",
+    "tags": ["music", "beats", "creative"]
+  },
+  "files": [
+    "SOUL.md",
+    "SYSTEM.md",
+    "icon.png",
+    ".agents/**",
+    "kit/**",
+    "dist/agent.js",
+    "dist/stage.html",
+    "samples/LICENSES.md"
+  ]
+}

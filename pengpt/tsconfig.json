@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["bun", "node"],
+    // src/pen is numeric code that indexes typed arrays in its inner loops,
+    // where an undefined check on every read would bury the arithmetic.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["./src/**/*.ts", "./tests/**/*.ts", "./scripts/**/*.ts"]
+}

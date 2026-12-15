@@ -1,0 +1,69 @@
+/* The break (break/): the crack in the chat's glass, the fallen bubbles, the
+   wormhole's canvas, and the stars of the other side. */
+
+/* The crack: in the chat's ground, over it and under the bubbles. */
+#crackfx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+/* Asking to be tapped. */
+body.cracking #chat {
+  cursor: crosshair;
+}
+/* From the crack on, the ground holds still: its drift under everything
+   that moves would cost a full repaint every frame. */
+body.cracked .chat .ground .g {
+  animation-play-state: paused;
+}
+/* The chat, once the break's copy of it has taken over: gone at once. */
+.chat.broken {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+/* The break, the wormhole and the way through (rift.js), over everything,
+   only while it plays. */
+#gl {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  visibility: hidden;
+}
+#gl.on {
+  visibility: visible;
+}
+#gl.fading {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+/* The other side, straight in under the break's canvas: no fade from the
+   chat's light. */
+.room.breakin,
+.room.breakin #world {
+  transition: none;
+}
+
+/* The other side's stars (arrive.js): over the waves, under everything else. */
+#stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* They recede with the look (look.css). */
+.room[data-look="2"] #stars {
+  opacity: 0.45;
+}
+.room[data-look="3"] #stars {
+  opacity: 0;
+}

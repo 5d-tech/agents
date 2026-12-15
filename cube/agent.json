@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "name": "cube",
+  "version": "0.1.0",
+  "about": {
+    "summary": "A cube on a plane that you and the agent drive."
+  },
+  "files": ["dist/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["deepseek/deepseek-v4-flash"],
+        "capabilities": ["tool_use"],
+        "description": "Drives the cube when the person asks."
+      }
+    },
+    "mcp": {}
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

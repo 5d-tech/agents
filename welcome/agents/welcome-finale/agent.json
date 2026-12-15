@@ -1,0 +1,42 @@
+{
+  "name": "welcome-finale",
+  "displayName": "Welcome: finale",
+  "version": "0.1.0",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A first look at Agency: an agent that shows you what agents here can do, by making, playing and building with you.",
+    "description": "The title drop, for playtesting."
+  },
+  "visuals": {
+    "icon": "dist/icon.png",
+    "creatorColor": "#f0c4a8"
+  },
+  "runtime": {
+    "model": {
+      "default": {
+        "type": "llm",
+        "capabilities": ["tool_use"],
+        "description": "Answers what the person types during the onboarding."
+      }
+    },
+    "memory": [],
+    "mcp": {},
+    "web": ["search"],
+    "userSummary": []
+  },
+  "entrypoint": "bun dist/agent.js",
+  "protocol": "agentrpc.v1",
+  "env": {
+    "requires": ["bun"]
+  },
+  "network": [
+    "en.wikipedia.org",
+    "upload.wikimedia.org",
+    "thumb.wikimedia.org"
+  ],
+  "meta": {
+    "harness": "pi",
+    "tags": ["onboarding"]
+  },
+  "files": ["dist/**"]
+}

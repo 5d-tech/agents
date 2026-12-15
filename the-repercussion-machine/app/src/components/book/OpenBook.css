@@ -1,0 +1,372 @@
+/* Fills its positioned parent; the parent decides how much of the page it covers. */
+.book {
+  --book-ink: #3b2414;
+  --book-ink-soft: rgba(59, 36, 20, 0.42);
+  --book-font: "Crimson Pro", "Iowan Old Style", Georgia, serif;
+
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(8, 5, 6, 0.72);
+  animation: book-dim 0.2s steps(4, end);
+}
+
+.book-closing {
+  animation: book-dim 0.5s steps(6, end) 0.3s reverse both;
+}
+
+@keyframes book-dim {
+  from {
+    background: rgba(8, 5, 6, 0);
+  }
+}
+
+.book-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.book-closed {
+  position: absolute;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+.book-spread {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  container-type: size;
+  filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.5));
+}
+
+.book-page {
+  position: absolute;
+}
+
+.book-title,
+.book-body {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--book-ink);
+  font-family: var(--book-font);
+  caret-color: #8a2a12;
+}
+
+.book-title {
+  text-align: center;
+  font-size: 6cqh;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.book-body {
+  resize: none;
+  font-size: 2.35cqh;
+  line-height: 1.5;
+  text-align: justify;
+  hyphens: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--book-ink-soft) transparent;
+}
+
+.book-title::placeholder,
+.book-body::placeholder {
+  color: var(--book-ink-soft);
+  font-style: italic;
+}
+
+.book-title:focus,
+.book-body:focus {
+  outline: none;
+}
+
+/* A faint highlight shows which field you're writing in. */
+.book-title:focus-visible,
+.book-body:focus-visible {
+  background: rgba(255, 236, 190, 0.35);
+}
+
+.book-rule {
+  position: absolute;
+  left: 22%;
+  width: 56%;
+  height: 1.6cqh;
+  overflow: visible;
+  fill: var(--book-ink);
+  stroke: var(--book-ink);
+  stroke-width: 0.8;
+}
+
+.book-number {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--book-font);
+  font-size: 2cqh;
+  color: var(--book-ink);
+}
+
+/* The turning leaf: a frame of the turn strip over the whole spread. */
+.book-leaf {
+  position: absolute;
+  z-index: 1;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The right side of the last spread when the page count is odd. */
+.book-page-empty {
+  display: grid;
+  place-items: center;
+}
+
+.book-page-empty button {
+  font-family: var(--book-font);
+  font-size: 3cqh;
+  font-style: italic;
+  color: var(--book-ink-soft);
+  background: none;
+  border: 2px dashed rgba(59, 36, 20, 0.25);
+  padding: 1.6cqh 3.2cqh;
+  cursor: pointer;
+}
+
+.book-page-empty button:hover {
+  color: var(--book-ink);
+  border-color: rgba(59, 36, 20, 0.5);
+}
+
+/* Page controls under the book. */
+.book-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  font-family: "Pixelify Sans", ui-monospace, monospace;
+  color: #f3e6c8;
+  font-size: 15px;
+}
+
+.book-bar span {
+  min-width: 9.5em;
+  text-align: center;
+}
+
+.book-bar button {
+  font: inherit;
+  color: #f3e6c8;
+  background: #2a1a1b;
+  border: 2px solid #000;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  min-width: 36px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.book-bar button:hover:not(:disabled) {
+  background: #3a2423;
+}
+
+.book-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.book-bar button:focus-visible {
+  outline: 2px solid #d9a441;
+  outline-offset: 1px;
+}
+
+.book-bar .book-add {
+  margin-left: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book-closing {
+    animation: none;
+  }
+}
+
+/* A typeset page: Markdown and math, at the page's own size. */
+.book-prose {
+  overflow-wrap: break-word;
+  text-align: left;
+}
+
+.book-prose-writable {
+  cursor: text;
+}
+
+.book-prose > :first-child {
+  margin-top: 0;
+}
+
+.book-prose p,
+.book-prose ul,
+.book-prose ol,
+.book-prose pre,
+.book-prose blockquote,
+.book-prose table {
+  margin: 0 0 0.6em;
+}
+
+.book-prose h1,
+.book-prose h2,
+.book-prose h3,
+.book-prose h4 {
+  margin: 0.7em 0 0.3em;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.book-prose h1 {
+  font-size: 1.45em;
+}
+
+.book-prose h2 {
+  font-size: 1.25em;
+}
+
+.book-prose h3,
+.book-prose h4 {
+  font-size: 1.08em;
+}
+
+.book-prose ul,
+.book-prose ol {
+  padding-left: 1.3em;
+}
+
+.book-prose blockquote {
+  padding-left: 0.7em;
+  border-left: 2px solid var(--book-ink-soft);
+  font-style: italic;
+}
+
+.book-prose code {
+  font-size: 0.9em;
+}
+
+.book-prose pre {
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.book-prose table {
+  border-collapse: collapse;
+}
+
+.book-prose th,
+.book-prose td {
+  padding: 0.15em 0.4em;
+  border: 1px solid var(--book-ink-soft);
+}
+
+.book-prose hr {
+  border: 0;
+  border-top: 1px solid var(--book-ink-soft);
+}
+
+.book-prose .katex {
+  font-size: 1.05em;
+}
+
+.book-prose .katex-display {
+  margin: 0.5em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* One page at a time (`single`), for a phone. Nothing here applies without it. */
+.book-single {
+  gap: 4px;
+}
+
+/* The stage is a window onto one page; the spread slides behind it. The
+   turning leaf may still rise above it. */
+.book-single .book-stage {
+  clip-path: inset(-30% 0 -6% 0);
+  touch-action: pan-y;
+}
+
+.book-single .book-spread {
+  transition: left 0.24s steps(6, end);
+}
+
+.book-single .book-body {
+  font-size: max(2.35cqh, 16px);
+}
+
+.book-single .book-bar {
+  height: auto;
+  gap: 6px;
+}
+
+.book-single .book-bar span {
+  min-width: 6.5em;
+}
+
+.book-single .book-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.book-single .book-bar .book-add {
+  margin-left: 6px;
+}
+
+/* Close sits in the top corner, clear of the notch. */
+.book-single .book-close {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+}
+
+/* A phone on its side: the controls stand beside the book. */
+@media (orientation: landscape) {
+  .book-single {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .book-single .book-bar {
+    flex-direction: column;
+    align-items: stretch;
+    width: 130px;
+  }
+
+  .book-single .book-bar span {
+    min-width: 0;
+  }
+
+  .book-single .book-bar .book-add {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-single .book-spread {
+    transition: none;
+  }
+}

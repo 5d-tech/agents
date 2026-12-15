@@ -1,0 +1,644 @@
+/* The globe's panel: opaque, very dark purple, elegant, with the
+   globe's dot face for its headings and a hairline of dots for its edge. */
+.globe-panel {
+  position: absolute;
+  top: 4%;
+  bottom: 4%;
+  right: 2.5%;
+  width: min(40%, 560px);
+  z-index: 25;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle, rgba(170, 150, 255, 0.09) 1px, transparent 1.4px) 0
+    0 / 14px 14px,
+    radial-gradient(
+      120% 60% at 100% 0%,
+      rgba(110, 80, 230, 0.16),
+      transparent 60%
+    ),
+    linear-gradient(180deg, #170c2b 0%, #120a22 55%, #0f081d 100%);
+  border: 1.5px dotted rgba(160, 140, 255, 0.38);
+  box-shadow:
+    0 30px 80px rgba(4, 0, 14, 0.65),
+    0 0 40px rgba(120, 90, 255, 0.12),
+    inset 0 1px 0 rgba(200, 180, 255, 0.06);
+  color: #ddd6f3;
+  opacity: 0;
+  transform: translateX(48px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.8s var(--ease-out);
+  overflow: hidden;
+}
+.globe-panel.on {
+  opacity: 1;
+  transform: none;
+}
+.globe-panel.out {
+  opacity: 0;
+  transform: translateX(48px);
+}
+/* HUD corners, glowing. */
+.globe-panel .corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(190, 170, 255, 0.85);
+  filter: drop-shadow(0 0 6px rgba(150, 120, 255, 0.8));
+  z-index: 2;
+  pointer-events: none;
+}
+.globe-panel .corner.tl {
+  top: 8px;
+  left: 8px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 8px;
+}
+.globe-panel .corner.tr {
+  top: 8px;
+  right: 8px;
+  border-left: 0;
+  border-bottom: 0;
+  border-top-right-radius: 8px;
+}
+.globe-panel .corner.bl {
+  bottom: 8px;
+  left: 8px;
+  border-right: 0;
+  border-top: 0;
+  border-bottom-left-radius: 8px;
+}
+.globe-panel .corner.br {
+  bottom: 8px;
+  right: 8px;
+  border-left: 0;
+  border-top: 0;
+  border-bottom-right-radius: 8px;
+}
+/* A light sweeping along the top edge, now and then. */
+.globe-panel .sweep {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 40%;
+  height: 2px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(200, 180, 255, 0.95),
+    transparent
+  );
+  filter: drop-shadow(0 0 6px rgba(160, 130, 255, 0.9));
+  animation: panel-sweep 5.5s ease-in-out 0.8s infinite;
+  opacity: 0;
+}
+@keyframes panel-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+}
+.globe-panel .scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(150, 130, 255, 0.35) transparent;
+}
+.globe-panel .body {
+  padding: 22px 26px 26px;
+  transition: opacity 0.3s ease;
+}
+.globe-panel .body.leaving {
+  opacity: 0;
+}
+/* Its parts arrive one after another. */
+.globe-panel .body > * {
+  animation: panel-rise 0.7s var(--ease-out) both;
+}
+.globe-panel .body > .hero {
+  animation-delay: 0.05s;
+}
+.globe-panel .body > header {
+  animation-delay: 0.18s;
+}
+.globe-panel .body > .text {
+  animation-delay: 0.32s;
+}
+.globe-panel .body > .glance {
+  animation-delay: 0.46s;
+}
+.globe-panel .body > .written {
+  animation-delay: 0.32s;
+}
+.globe-panel .body > .written + .written {
+  animation-delay: 0.42s;
+}
+.globe-panel .body > .nearby {
+  animation-delay: 0.52s;
+}
+.globe-panel .body > .finds,
+.globe-panel .body > .dyk {
+  animation-delay: 0.46s;
+}
+.globe-panel .body > .gallery {
+  animation-delay: 0.6s;
+}
+.globe-panel .body > .credit {
+  animation-delay: 0.7s;
+}
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Images: only ever ones that loaded. */
+.globe-panel figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #1c1236;
+  animation: panel-in 0.6s ease both;
+}
+.globe-panel figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.globe-panel .hero {
+  display: none;
+}
+.globe-panel .hero.on {
+  display: block;
+  margin-bottom: 20px;
+}
+.globe-panel .hero figure {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  box-shadow:
+    0 0 0 1px rgba(160, 140, 255, 0.22),
+    0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.globe-panel .hero figure img {
+  animation: panel-drift 22s ease-in-out infinite alternate;
+  transform-origin: 60% 40%;
+}
+@keyframes panel-drift {
+  to {
+    transform: scale(1.1) translate(-1.5%, 1%);
+  }
+}
+/* A fine dot screen over it, and its foot fading into the panel. */
+.globe-panel .hero figure::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, rgba(20, 8, 40, 0.16) 0.8px, transparent 1.2px) 0 0
+    / 4px 4px,
+    linear-gradient(
+      180deg,
+      rgba(23, 12, 43, 0) 55%,
+      rgba(23, 12, 43, 0.85) 100%
+    ),
+    linear-gradient(135deg, rgba(110, 80, 255, 0.16), rgba(60, 120, 255, 0.06));
+}
+.globe-panel .gallery {
+  display: none;
+}
+.globe-panel .gallery.on {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 22px;
+}
+.globe-panel .gallery figure {
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 1px rgba(160, 140, 255, 0.2);
+}
+
+/* The words. */
+.globe-panel .label {
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: #9e8ff0;
+}
+.globe-panel .kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.globe-panel .kicker .label {
+  font-size: 11px;
+}
+.globe-panel .ping {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9ccff;
+  box-shadow: 0 0 10px #a98bff;
+  animation: panel-ping 1.6s ease-out infinite;
+}
+@keyframes panel-ping {
+  0% {
+    box-shadow:
+      0 0 10px #a98bff,
+      0 0 0 0 rgba(170, 140, 255, 0.6);
+  }
+  100% {
+    box-shadow:
+      0 0 10px #a98bff,
+      0 0 0 10px rgba(170, 140, 255, 0);
+  }
+}
+.globe-panel .name {
+  margin: 0;
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: clamp(32px, 3.6vw, 52px);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  background: linear-gradient(100deg, #bcd2ff 0%, #c9bdff 50%, #e6c2ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(130, 110, 255, 0.45));
+}
+.globe-panel .description {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: #b3a9d6;
+}
+.globe-panel .where {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 10px 0;
+  border-top: 1.5px dotted rgba(160, 140, 255, 0.3);
+  border-bottom: 1.5px dotted rgba(160, 140, 255, 0.3);
+}
+.globe-panel .coords {
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 16px;
+  color: #cfc4ff;
+  letter-spacing: 0.04em;
+}
+.globe-panel .text {
+  margin-top: 18px;
+}
+.globe-panel .text p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.62;
+  color: #d8d1ee;
+}
+.globe-panel .glance {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(40, 26, 80, 0.45);
+  border: 1px solid rgba(160, 140, 255, 0.14);
+}
+.globe-panel .glance h3 {
+  margin: 0 0 10px;
+}
+.globe-panel .glance ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+.globe-panel .glance li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  font-size: 15px;
+  color: #e3dcf8;
+  border-top: 1.5px dotted rgba(160, 140, 255, 0.22);
+}
+.globe-panel .glance li:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.globe-panel .glance .n {
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 18px;
+  color: #a993ff;
+  text-shadow: 0 0 10px rgba(150, 120, 255, 0.7);
+}
+/* Happening now: what's on, and good news, from the web. */
+.globe-panel .live {
+  margin-top: 20px;
+  padding: 16px 18px 10px;
+  border-radius: 14px;
+  background: linear-gradient(
+    160deg,
+    rgba(70, 45, 150, 0.4),
+    rgba(30, 18, 66, 0.55)
+  );
+  border: 1px solid rgba(170, 140, 255, 0.28);
+  box-shadow: inset 0 0 30px rgba(120, 90, 255, 0.12);
+  animation: panel-rise 0.8s var(--ease-out) both;
+}
+.globe-panel .live h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 4px;
+  color: #c4b4ff;
+}
+.globe-panel .live .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff8fd8;
+  box-shadow: 0 0 8px #ff7ad0;
+  animation: panel-ping 1.6s ease-out infinite;
+}
+.globe-panel .live .sub {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8f84b8;
+}
+.globe-panel .live ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.globe-panel .live .item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.globe-panel .live .item:hover,
+.globe-panel .live .item:focus-visible {
+  background: rgba(150, 120, 255, 0.14);
+}
+.globe-panel .live .when {
+  flex: none;
+  min-width: 74px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  text-align: center;
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 13px;
+  color: #e6dcff;
+  background: rgba(130, 100, 255, 0.22);
+  border: 1px dotted rgba(180, 160, 255, 0.5);
+}
+.globe-panel .live .what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.globe-panel .live .title {
+  font-size: 14.5px;
+  color: #ece6ff;
+}
+.globe-panel .live .src {
+  font-size: 12px;
+  color: #8f84b8;
+}
+.globe-panel .live .go {
+  margin-left: auto;
+  font-style: normal;
+  color: #a993ff;
+  opacity: 0.6;
+}
+.globe-panel .credit {
+  margin-top: 22px;
+  font-size: 11.5px;
+  color: #7f75a6;
+  line-height: 1.5;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* With it open, the captions and the box keep to the left of it, smaller,
+   under the place. */
+/* Centred under the globe (--globe-cx, set by globe.js where it lands),
+   but never off the room's left edge. */
+.room[data-panel="open"] .caption {
+  left: max(var(--globe-cx, 29%), calc(min(54%, 620px) / 2 + 16px));
+  width: min(54%, 620px);
+}
+.room[data-panel="open"] .caption[data-voice="globe"] {
+  top: 56%;
+  font-size: clamp(17px, 1.8vw, 24px);
+}
+.room[data-panel="open"] .globe-ask {
+  left: max(var(--globe-cx, 29%), calc(min(50%, 500px) / 2 + 16px));
+  top: 72%;
+  width: min(50%, 500px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-panel .body > *,
+  .globe-panel .hero figure img,
+  .globe-panel .sweep,
+  .globe-panel .ping {
+    animation: none;
+  }
+  .globe-panel {
+    transition: opacity 0.3s;
+    transform: none;
+  }
+}
+
+/* A spot they picked: the land and its history, written; what's
+   near it, with how far and which way. */
+.globe-panel .written {
+  margin-top: 20px;
+}
+.globe-panel .written h3 {
+  margin: 0 0 8px;
+}
+.globe-panel .written p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.62;
+  color: #d8d1ee;
+}
+.globe-panel .nearby {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(40, 26, 80, 0.45);
+  border: 1px solid rgba(160, 140, 255, 0.14);
+}
+.globe-panel .nearby h3 {
+  margin: 0 0 10px;
+}
+.globe-panel .nearby ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.globe-panel .nearby li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  font-size: 15px;
+  color: #e3dcf8;
+  border-top: 1.5px dotted rgba(160, 140, 255, 0.22);
+}
+.globe-panel .nearby li:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.globe-panel .nearby small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: #a99ed0;
+}
+.globe-panel .nearby .nb-far {
+  flex: none;
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 15px;
+  color: #a993ff;
+  text-shadow: 0 0 10px rgba(150, 120, 255, 0.7);
+}
+
+/* Worth knowing: surprising things from the web, numbered cards
+   that open their page; Did you know: the globe's own facts. */
+.globe-panel .finds {
+  margin-top: 22px;
+}
+.globe-panel .finds h3,
+.globe-panel .dyk h3 {
+  margin: 0 0 10px;
+}
+.globe-panel .finds ol,
+.globe-panel .dyk ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.globe-panel .find {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  background: rgba(40, 26, 80, 0.45);
+  border: 1px solid rgba(160, 140, 255, 0.14);
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.globe-panel .find:hover,
+.globe-panel .find:focus-visible {
+  background: rgba(70, 48, 140, 0.5);
+  border-color: rgba(180, 160, 255, 0.4);
+}
+.globe-panel .find .n {
+  flex: none;
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.2;
+  color: #a993ff;
+  text-shadow: 0 0 10px rgba(150, 120, 255, 0.7);
+}
+.globe-panel .find .what {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.globe-panel .find .title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f0eaff;
+}
+.globe-panel .find .blurb {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #d0c8ea;
+}
+.globe-panel .find .src {
+  font-size: 12px;
+  color: #8f84b8;
+}
+.globe-panel .dyk {
+  margin-top: 22px;
+}
+.globe-panel .dyk li {
+  display: flex;
+  gap: 12px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #d8d1ee;
+}
+.globe-panel .dyk li i {
+  flex: none;
+  font-style: normal;
+  color: #a993ff;
+  text-shadow: 0 0 8px rgba(150, 120, 255, 0.7);
+}
+.globe-panel .finds {
+  animation: panel-rise 0.8s var(--ease-out) both;
+}
+
+/* Wider on big screens, so its words grow with it, not only its lines. */
+@media (min-width: 1700px) {
+  .globe-panel .scroll {
+    zoom: 1.15;
+  }
+}
+@media (min-width: 2200px) {
+  .globe-panel .scroll {
+    zoom: 1.32;
+  }
+}
+@media (min-width: 3000px) {
+  .globe-panel .scroll {
+    zoom: 1.45;
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 1,
+  "name": "buf",
+  "displayName": "Buf",
+  "version": "0.2.0",
+  "about": {
+    "summary": "An experimental coding agent that uses vim buffers not chat",
+    "description": "Work on a mounted project with Buf. Ask for code changes, inspect replies in the output buffer, and reference named tabs in a request. Select a passage in Visual mode to leave a review comment."
+  },
+  "files": ["dist/**", "vendor/codemirror.iife.min.js", "vendor/LICENSE.txt"],
+  "runtime": {
+    "model": {
+      "default": {
+        "recommended": ["anthropic/claude-sonnet-5.5"],
+        "capabilities": ["tool_use"],
+        "description": "Inspects the project, edits code and runs checks."
+      },
+      "fast": {
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "capabilities": ["tool_use"],
+        "description": "Small requests: a quick answer, a lookup, a few lines changed. Also any request tagged @fast."
+      },
+      "max": {
+        "recommended": ["anthropic/claude-opus-5.5"],
+        "capabilities": ["tool_use"],
+        "optional": true,
+        "description": "Requests tagged @max: the strongest model, for a hard mode or a long piece of work."
+      },
+      "router": {
+        "type": "systemone",
+        "recommended": ["typesafe/jev-latest"],
+        "optional": true,
+        "description": "Routes each request: small ones to fast, the rest to default."
+      }
+    },
+    "web": ["search", "fetch"],
+    "memory": ["owned"],
+    "mcp": {}
+  },
+  "network": "*",
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

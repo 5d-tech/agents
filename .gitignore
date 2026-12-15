@@ -1,0 +1,20 @@
+node_modules/
+dist/
+# Built by `bun run build` in chess.
+chess/agent.bundle.js
+coverage/
+*.tsbuildinfo
+.DS_Store
+*.axe
+.env
+.env.*
+
+# Python
+__pycache__/
+
+# Private planning notes (proposals, decisions, design, feedback) kept beside
+# an agent while it's developed here; not part of the public repository.
+welcome/docs/
+
+# Built by `bun run build` in angie (dist/ is ignored above).
+angie/bundle/skills/

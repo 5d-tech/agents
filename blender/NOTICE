@@ -1,0 +1,39 @@
+Frame Foundry
+
+Frame Foundry is an independent project built on Blender. Blender is a
+registered trademark of the Blender Foundation. The Foundation does not
+sponsor or endorse this agent.
+
+Blender 4.5.17 LTS
+
+The agent runs the official Linux x64 executable. The build repacks the
+archive for headless operation, omitting unused files. It keeps Blender's
+copyright.txt and license/ directory, including the GNU GPL and the
+third-party notices. setup.py extracts them in dist/blender-4.5.17-linux-x64/.
+The Python worker ships in source form as render.py.
+
+Matching Blender source, including build instructions and dependency recipes
+https://download.blender.org/source/blender-4.5.17.tar.xz
+
+Original binary distribution
+https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz
+
+Packaging scripts, dependency pins and agent source
+https://github.com/5d-tech/agents/tree/main/blender
+
+Other components
+
+dist/licenses/ includes the licenses of the Debian runtime packages,
+Three.js, three-mesh-bvh, three-gpu-pathtracer, Mediabunny, oidn-webgpu,
+float16 and the Open Image Denoise model weights.
+
+Mediabunny 1.66.7 source (Mozilla Public License 2.0)
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz
+
+Open Image Denoise weights (Apache License 2.0)
+https://github.com/RenderKit/oidn-weights/tree/28883d1769d5930e13cf7f1676dd852bd81ed9e7
+
+Debian package sources are available in the corresponding pool directories
+at https://deb.debian.org/debian/ and through https://snapshot.debian.org/.
+The files libraries.sha256 and zstd.sha256 in the packaging source list the
+exact packages, versions, pool directories and binary checksums.

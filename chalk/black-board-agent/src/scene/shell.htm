@@ -1,0 +1,52 @@
+<!-- The blackboard scene: a black board, colored ink, and a cursor that is
+     always on screen. Built by scripts/build.ts into dist/board.html (this
+     shell with the bundled script inlined at the SCENE_SCRIPT comment). The host
+     wraps it in a document with its bridge bootstrap; see src/scene/main.ts.
+
+     Handwriting uses glyph strokes from "EMS Readability" by Sheldon B.
+     Michaels (SVG conversion by Windell H. Oskay), a derivative of Source Sans
+     Pro by Paul D. Hunt / Adobe. SIL Open Font License 1.1:
+     https://openfontlicense.org -->
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0b0b0c;overflow:hidden}
+body{color:#e8e8e8;font:13px/1.4 system-ui,-apple-system,sans-serif}
+#stage{position:fixed;inset:0;background:#0b0b0c}
+#ink{position:absolute;inset:0;display:block}
+#hint{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#ffffff2e;font-size:clamp(16px,2.4vw,26px);letter-spacing:.02em;pointer-events:none;transition:opacity .4s}
+#hint.gone{opacity:0}
+#cursor{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform;--pen:#f2f2f2;z-index:2}
+#cursor .ring{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;border:2px solid #ffffffd0;box-shadow:0 0 6px #0008;transition:transform .12s ease,border-color .2s}
+#cursor .tip{position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;background:var(--pen);box-shadow:0 0 0 1px #0009}
+#cursor.down .ring{transform:scale(.62);border-color:#ffffffa0}
+#cursor.thinking .ring{animation:think 1.1s ease-in-out infinite}
+@keyframes think{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.35);opacity:.55}}
+#timing{position:fixed;left:10px;bottom:8px;font:11px/1.3 ui-monospace,Menlo,monospace;color:#8b8b8b;z-index:3;pointer-events:none}
+#cursor.paused .ring{border-style:dashed;border-color:#ffffff80}
+#info{position:fixed;right:12px;top:10px;width:26px;height:26px;border-radius:50%;border:1px solid #ffffff38;background:#ffffff0a;color:#ffffffb0;font:600 14px/24px Georgia,serif;font-style:italic;text-align:center;cursor:pointer;z-index:3;padding:0}
+#info:hover{background:#ffffff1a;color:#fff}
+#info-panel{position:fixed;right:12px;top:44px;width:min(320px,calc(100vw - 24px));padding:12px 14px;background:#18181bf2;border:1px solid #333;border-radius:10px;z-index:3;font-size:12.5px;color:#d6d6d6}
+#info-panel[hidden]{display:none}
+#info-panel p{margin:4px 0 8px;color:#9a9a9a}
+#info-panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 10px}
+#info-panel dt{color:#ffd23f;white-space:nowrap}
+#info-panel dd{margin:0}
+#info-panel .note{margin:10px 0 0;font-size:11.5px}
+#dev{position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));display:grid;gap:8px;padding:10px;background:#18181bee;border:1px solid #333;border-radius:10px;z-index:4}
+#dev[hidden]{display:none}
+#dev input{width:100%;background:#0e0e10;color:#ddd;border:1px solid #333;border-radius:6px;padding:6px 8px;font:12px ui-monospace,Menlo,monospace}
+#dev textarea{width:100%;height:170px;resize:vertical;background:#0e0e10;color:#ddd;border:1px solid #333;border-radius:6px;padding:8px;font:12px/1.4 ui-monospace,Menlo,monospace}
+.dev-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+#dev-samples{justify-content:flex-start}
+#dev button{font:inherit;color:#e8e8e8;background:#26262b;border:1px solid #3a3a40;border-radius:6px;padding:5px 9px;cursor:pointer}
+#dev button:hover{background:#303036}
+.dev-hint{color:#8b8b8b;font-size:11px}
+</style>
+<div id="stage">
+  <div id="hint">Ask me to draw something</div>
+  <div id="cursor" aria-hidden="true"><div class="ring"></div><div class="tip"></div></div>
+</div>
+<div id="timing" hidden></div>
+<button id="info" type="button" title="Instant commands" aria-label="Instant commands">i</button>
+<div id="info-panel" hidden></div>
+<!--SCENE_SCRIPT-->

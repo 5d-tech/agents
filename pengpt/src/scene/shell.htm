@@ -1,0 +1,28 @@
+<!-- The page: paper, and the ink PenGPT puts on it. Built by scripts/build.ts
+     into dist/page.html (this shell with the bundled script inlined at the
+     SCENE_SCRIPT comment). The host wraps it in a document with its bridge
+     bootstrap; see src/scene/main.ts. It holds no model and no weights: the
+     agent sends finished strokes. -->
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#fbfaf6}
+body{--u:clamp(52px,8.4vw,100px);overflow:hidden}
+#sheet{position:fixed;inset:0;overflow-y:auto;padding:calc(.5*var(--u)) calc(.42*var(--u)) calc(1.4*var(--u));scroll-behavior:smooth}
+#page{max-width:calc(9.4*var(--u));margin:0 auto}
+svg{display:block;flex:none;overflow:visible}
+svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.para,.row{display:flex;flex-wrap:wrap}
+.para{margin:0 0 calc(.2*var(--u))}
+.word{height:calc(.55*var(--u));width:calc(var(--w)*var(--u)/1000);margin-right:calc(.16*var(--u))}
+.word path{stroke-width:13.5}
+.row{margin:calc(.1*var(--u)) 0 calc(.25*var(--u))}
+.drawing{width:calc(2.9*var(--u));height:calc(2.9*var(--u));margin-right:calc(.2*var(--u))}
+.drawing path{stroke:#111;stroke-width:11}
+#nib{position:fixed;right:18px;bottom:16px;width:10px;height:10px;border-radius:50%;background:#1a237e;opacity:0;transition:opacity .3s}
+#nib.on{opacity:.75;animation:nib 1.1s ease-in-out infinite}
+@keyframes nib{0%,100%{transform:scale(1)}50%{transform:scale(1.7)}}
+@media (prefers-reduced-motion:reduce){#nib.on{animation:none}#sheet{scroll-behavior:auto}}
+</style>
+<div id="sheet"><div id="page" role="img" aria-label="Handwriting and drawings by PenGPT"></div></div>
+<div id="nib" aria-hidden="true"></div>
+<!--SCENE_SCRIPT-->

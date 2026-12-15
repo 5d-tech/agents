@@ -1,0 +1,16 @@
+{
+  "chalk": {
+    "surface": "clear",
+    "svg": "<ellipse id=\"guide\" target=\"#report\" stroke=\"#ff2bd6\" stroke-width=\"4\" pad=\"10\"/>\n<text id=\"guide.note\" target=\"#report\" origin=\"bottom\" x=\"0\" y=\"34\" font-size=\"20\" stroke=\"#ff2bd6\" text-anchor=\"middle\">here</text>"
+  },
+  "study.cue": {
+    "id": "cue-guide-1",
+    "cues": [
+      { "gesture": "small" },
+      {
+        "pose": "auto",
+        "say": "That button, marked in chalk, asks for the report. Press it and I will read the whole library and write my verdict in a green book."
+      }
+    ]
+  }
+}

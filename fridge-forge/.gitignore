@@ -1,0 +1,7 @@
+# Built by `bun run build`: the kitchen scene and the harness bundle (dist/
+# is also ignored at the repository root).
+/scene/
+/dist/
+*.axe
+# Written by Agency when the agent is published.
+ai.lock.json

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A lesson with a board panel</title>
+<script src="stand-in.js"></script>
+<script src="../../../skills/chalk/assets/chalk.js"></script>
+<script>Chalk.attach(scene);</script>
+<style>
+  body { margin: 0; font: 16px system-ui; display: grid; grid-template-columns: 1fr 1.4fr; height: 100vh; }
+  article { padding: 24px; overflow: auto; }
+  #panel { position: relative; }
+</style>
+</head>
+<body>
+<article><h1>Photosynthesis</h1><p>Plants turn light, water and air into sugar.</p></article>
+<section id="panel"></section>
+<script>
+  // Like a framework: the app mounts its layout later, asynchronously.
+  window.__mountLater = (ms) =>
+    setTimeout(() => Chalk.mount(document.getElementById("panel")), ms);
+</script>
+</body>
+</html>

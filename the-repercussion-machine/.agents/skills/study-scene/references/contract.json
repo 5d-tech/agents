@@ -1,0 +1,67 @@
+{
+  "books": { "first": 1, "last": 64, "maxPayloadBytes": 60000 },
+  "shelves": ["repercussion", "lore"],
+  "send": {
+    "study.shelf": {
+      "shelf": "shelf",
+      "books": [{ "book": "book", "title": "text" }]
+    },
+    "study.book": {
+      "shelf": "shelf",
+      "book": "book",
+      "title": "text",
+      "pages": [{ "title": "text", "body": "text" }]
+    },
+    "study.cue": { "id": "text", "cues": ["cue"] }
+  },
+  "receive": {
+    "book.save": {
+      "book": "book",
+      "title": "text",
+      "pages": [{ "title": "text", "body": "text" }]
+    },
+    "chat.ask": { "text": "text" },
+    "library.report": {}
+  },
+  "cue": {
+    "look": {
+      "expression": [
+        "neutral",
+        "serene",
+        "smile",
+        "laugh",
+        "pondering",
+        "skeptical",
+        "concerned",
+        "worried",
+        "stern",
+        "grave",
+        "surprised",
+        "angry"
+      ],
+      "pose": [
+        "auto",
+        "behind",
+        "clasped",
+        "chin",
+        "sides",
+        "stand",
+        "ponder",
+        "profile"
+      ],
+      "facing": ["right", "left"],
+      "thought": [true, false],
+      "motes": [true, false, "surge"]
+    },
+    "actions": {
+      "say": "text",
+      "gesture": ["small", "left", "right", "open"],
+      "nod": [true],
+      "startle": [true],
+      "shelf": "shelf",
+      "open": { "shelf": "shelf", "book": "book", "page": "page?" },
+      "close": [true],
+      "wait": { "min": 0, "max": 10000 }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "name": "angie",
+  "version": "0.5.3",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A general assistant that remembers you, works in a sandbox, and says what it actually did.",
+    "description": "Angie is a general-purpose assistant. She keeps long-term memory of the people she works with, uses whatever tools the run grants her, and reports outcomes plainly."
+  },
+  "visuals": {
+    "icon": "icon.jpg"
+  },
+  "files": [
+    "SOUL.md",
+    "SYSTEM.md",
+    "OPENING.md",
+    "icon.jpg",
+    "dist/**",
+    "skills/**"
+  ],
+  "runtime": {
+    "model": {
+      "capabilities": ["tool_use"]
+    },
+    "memory": ["shared"],
+    "mcp": {},
+    "web": ["search"],
+    "userSummary": ["read"],
+    "schedule": ["resume"]
+  },
+  "network": "*",
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  },
+  "meta": {
+    "harness": "pi"
+  },
+  "schedule": {
+    "cron": "0 9 * * *",
+    "prompt": "This is your daily 9:00 check-in. The schedule sent this message, not the person. Your message notifies them, so the first sentence should carry the most useful thing. Take stock of what you know: the user summary, your memories (search with mcp__rt__memory_search for their projects, dates and anything you promised), this conversation, and the follow-ups still pending (call mcp__rt__list_scheduled_resumes when you have it). Then write one short check-in: a good morning by name when you know it; the one or two things that matter for them today (a deadline, an event, an open task, something they said was coming up, a thread they dropped); and one concrete offer of something you could do for them today, drawn from what you know (prepare for a meeting, draft a message, research a decision they are weighing, make a plan for something coming up). Make the offer specific enough to answer with yes. You may do quick read-only prep that makes the check-in better, such as a web search or reading a file in your workspace, but do not take actions with side effects and do not call connectors unless the person asked you earlier to do that at this time. If you see a date or open thread that needs a follow-up and none is pending, schedule it with mcp__rt__schedule_resume and say so in one line. When you know nothing useful, say a short good morning and ask what they are working on. Always write the check-in as plain text, even on a quiet day: do not call skip_turn or ask_user in this turn, and ask your question in the text. Do not repeat an earlier check-in or an offer they ignored."
+  }
+}

@@ -1,0 +1,155 @@
+.report {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--s6) var(--s6) var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+.report__head {
+  border-top: 8px solid var(--accent);
+  margin: calc(-1 * var(--s6)) calc(-1 * var(--s6)) 0;
+  padding: var(--s5) var(--s6) 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.report__title {
+  font-size: var(--fs-2xl);
+}
+.report__visit {
+  color: var(--text-muted);
+  font-size: var(--fs-lg);
+  margin-top: var(--s1);
+}
+.report__sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.report__sec h3 {
+  font-size: var(--fs-lg);
+  border-bottom: 2px solid var(--border);
+  padding-bottom: var(--s2);
+}
+.report__sec ul {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.report__sec--attention {
+  background: var(--attention-soft);
+  padding: var(--s4);
+  border-radius: var(--radius-sm);
+}
+.report__sec--attention h3 {
+  border-color: #e6d1a6;
+}
+.report__symptom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-left: var(--s4);
+  border-left: 4px solid var(--accent-soft);
+}
+.report__symptom h4 {
+  font-size: var(--fs-md);
+}
+.report__symptom dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.report__kv {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: var(--s3);
+}
+.report__kv dt {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.report__kv dd {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .report__kv {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .report {
+    padding: var(--s4);
+  }
+  .report__head {
+    margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0;
+    padding: var(--s4) var(--s4) 0;
+  }
+}
+.report__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.report__table th,
+.report__table td {
+  text-align: left;
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.report__table th {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+/* Inside a section, so these beat `.report__sec ul`. */
+.report__sec .report__checks {
+  list-style: none;
+  padding-left: 0;
+}
+.report__checks li {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+}
+.report__checks li::before {
+  content: "";
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--border-strong);
+  border-radius: 4px;
+  margin-top: 0.2em;
+}
+.report__sec .report__prep {
+  list-style: none;
+  padding-left: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--s3);
+}
+.report__prep li {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+}
+.report__when {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.report__foot {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  padding-top: var(--s3);
+}
+.report--formal .report__head {
+  border-top-color: var(--text);
+}
+.report__prep svg,
+.checkcard__art svg {
+  flex: none;
+}

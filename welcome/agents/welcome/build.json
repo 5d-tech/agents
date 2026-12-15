@@ -1,0 +1,8 @@
+{
+  "stage": "../../onboarding/stage/index.html",
+  "bundle": true,
+  "copy": {
+    "": ["onboarding/prompts", "onboarding/assets"],
+    "docs": ["onboarding/reference"]
+  }
+}

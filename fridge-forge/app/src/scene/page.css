@@ -1,0 +1,10 @@
+/* Page-level styles for the scene build only (not the playground). */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: #2a1a10;
+}

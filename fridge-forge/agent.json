@@ -1,0 +1,62 @@
+{
+  "manifestVersion": 1,
+  "name": "Fridge-Forge",
+  "version": "0.5.2",
+  "about": {
+    "summary": "Turns what is in your fridge and pantry into quick dinners, with visual previews and timed, step-by-step cooking guides.",
+    "description": "Staring into the fridge wondering what to make for dinner? This agent rescues your mealtime by turning whatever ingredients you currently have into satisfying, stress-free dishes within your exact time limit.\n\nSimply share what you have in your pantry and how many minutes you can spend cooking. The agent will propose realistic, appetizing meal ideas complete with visual previews, provide a synchronized timed cooking walkthrough, and instantly suggest smart substitutions if you find you’re missing an item mid-recipe. Perfect for busy weeknights, cutting down on food waste, and eliminating dinnertime decision fatigue."
+  },
+  "visuals": {
+    "creatorColor": "#ffd478",
+    "icon": "icon.png"
+  },
+  "runtime": {
+    "memory": ["owned"],
+    "mcp": {},
+    "web": ["search"],
+    "userSummary": [],
+    "pay": [],
+    "model": {
+      "default": {
+        "type": "llm",
+        "capabilities": ["tool_use"],
+        "description": "Big Mama's main brain: the order, the recipe and the cookbook page."
+      },
+      "fast": {
+        "type": "llm",
+        "recommended": ["deepseek/deepseek-v4-flash"],
+        "optional": true,
+        "description": "Quick kitchen gossip lines, while she cooks or when the kitchen goes quiet."
+      },
+      "eyes": {
+        "type": "llm",
+        "capabilities": ["vision"],
+        "recommended": [
+          "google/gemini-3.1-flash-lite",
+          "google/gemini-3.7-flash"
+        ],
+        "optional": true,
+        "description": "Looks at a few candidate photos and picks the one that really shows the dish, for its cookbook page."
+      }
+    }
+  },
+  "meta": {
+    "harness": "pi"
+  },
+  "files": [
+    "SOUL.md",
+    "SYSTEM.md",
+    "icon.png",
+    "scene/kitchen/**",
+    "scene/rive.wasm.gz",
+    ".agents/**",
+    "dist/agent.js",
+    "dist/photon_rs_bg.wasm"
+  ],
+  "network": ["api.openverse.org"],
+  "entrypoint": "bun dist/agent.js",
+  "protocol": "portal.v1",
+  "env": {
+    "requires": ["bun"]
+  }
+}

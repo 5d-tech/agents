@@ -1,0 +1,76 @@
+// The entrypoint: serves June (src/agent.ts) over Portal on HOST:PORT.
+// Built to dist/agent.js, the agent file's entrypoint (`bun run build`);
+// `bun src/server.ts` also runs it from source.
+
+import { mkdtempSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  agrtPublish,
+  FilesRootStore,
+  filesRootFrom,
+  followPublishSpool,
+} from "axe-kit";
+import { connectPiRuntime } from "axe-kit/pi";
+import { bearerTokenFromEnv, parseJsonText } from "portal-protocol/v1";
+import { DiskFileStore } from "portal-protocol/v1/node";
+import { createAppointmentPreper } from "./agent.ts";
+
+/** The agent folder: the parent of src/ or of dist/. */
+const bundleRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** The session files folder the host names; none for a local run. */
+const filesRoot = filesRootFrom(process.env);
+
+/** The session file options. With a files folder, each file the store
+ * writes is published to the host (`agrt files publish`) before the server
+ * announces it. Without one, files live in a temp folder. The scene is one
+ * 400 KiB document, over the inline limit, so it is always a session file. */
+function sessionFiles() {
+  if (filesRoot === undefined)
+    return {
+      files: {
+        store: new DiskFileStore(
+          mkdtempSync(join(tmpdir(), "appointment-preper-files-")),
+        ),
+      },
+    };
+  const store = new FilesRootStore(filesRoot, { publish: agrtPublish });
+  return {
+    files: { store },
+    filesRoot,
+    localFile: (path: string, sha256?: string) => store.localPath(path, sha256),
+  };
+}
+
+const manifest = parseJsonText(
+  await readFile(join(bundleRoot, "agent.json"), "utf8"),
+);
+
+const agent = await createAppointmentPreper({
+  runtime: await connectPiRuntime(process.env, manifest),
+  bearerToken: bearerTokenFromEnv(process.env),
+  bundleRoot,
+  agentDir: mkdtempSync(join(tmpdir(), "appointment-preper-pi-")),
+  env: process.env,
+  ...sessionFiles(),
+});
+
+// Each file the host publishes from $FILES_ROOT gets its fileAdded
+// (agency.md, "Session files"): the spool is beside $STATE_ROOT.
+const stateRoot = process.env.STATE_ROOT?.trim();
+if (filesRoot !== undefined && stateRoot)
+  followPublishSpool({
+    file: join(dirname(stateRoot), ".agency-files.published.jsonl"),
+    server: agent,
+  });
+
+Bun.serve({
+  hostname: process.env.HOST,
+  port: Number(process.env.PORT ?? 8080),
+  fetch: agent.fetch,
+  // Above the SDK's 5-second heartbeat, so event streams stay open.
+  idleTimeout: 255,
+});

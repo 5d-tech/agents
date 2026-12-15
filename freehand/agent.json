@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 1,
+  "name": "freehand",
+  "version": "0.2.0",
+  "files": ["dist/**", "icon.svg"],
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun", "bash"]
+  },
+  "network": "none",
+  "runtime": {
+    "model": {
+      "capabilities": ["tool_use"],
+      "recommended": ["anthropic/claude-opus-5.5"]
+    },
+    "web": ["search", "fetch"]
+  },
+  "visuals": {
+    "icon": "icon.svg"
+  },
+  "about": {
+    "summary": "A shell, editable working memory, and resource feedback over Portal."
+  }
+}

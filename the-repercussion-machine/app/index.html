@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Repercussion Machine</title>
+    <!-- The chalk skill's board, so the Scholar can mark up the study. It
+         must run before the app's module script to see the replay. The
+         build inlines chalk.js (vite.config.ts). It starts clear: marks over
+         the study, no board, until the Scholar asks for one. -->
+    <script src="./chalk.js"></script>
+    <script>Chalk.attach(window.scene, { surface: "clear" });</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

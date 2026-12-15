@@ -1,0 +1,87 @@
+/* Appointment Prep design tokens. Muted, calm, high-contrast text.
+   Every color pair used for text is ≥ 7:1 (AAA) except the large accent
+   button label (≥ 4.5:1). Red is reserved for urgent only. */
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  src: url("./fonts/atkinson-hyperlegible-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  src: url("./fonts/atkinson-hyperlegible-latin-700-normal.woff2")
+    format("woff2");
+}
+
+:root {
+  /* surfaces */
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --surface-muted: #eeebe4;
+  --border: #d6d1c6;
+  --border-strong: #8d877b;
+
+  /* text */
+  --text: #1f2933;
+  --text-muted: #46505a;
+
+  /* accent: muted sage, a quiet nod to the original green brand */
+  --accent: #3e6a53;
+  --accent-hover: #335a46;
+  --accent-soft: #dfe9e2;
+  --accent-ink: #ffffff;
+
+  /* attention (gaps, things to clarify) */
+  --attention: #7a4f0e;
+  --attention-soft: #f6ead3;
+
+  /* urgent (emergencies ONLY) */
+  --urgent: #9c3329;
+  --urgent-soft: #f8e3df;
+
+  /* info (neutral notes) */
+  --info: #2f5873;
+  --info-soft: #e1eaf0;
+
+  --focus: #1d5fa8;
+
+  /* type: root size is set by the text-size control (html[data-size]) */
+  --font:
+    "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-sm: 0.9rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.2rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 1.9rem;
+  --lh: 1.5;
+
+  /* space */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgb(31 41 51 / 0.06), 0 2px 8px rgb(31 41 51 / 0.05);
+  --tap: 3.5rem; /* ≥ 56px at the base size */
+  --content-max: 46rem;
+}
+
+html {
+  font-size: 20px;
+}
+html[data-size="large"] {
+  font-size: 23px;
+}
+html[data-size="xlarge"] {
+  font-size: 26px;
+}

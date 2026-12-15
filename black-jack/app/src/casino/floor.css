@@ -1,0 +1,156 @@
+/* The casino floor: dark leather room, three tables as cards, each in its
+   own felt (blackjack emerald, hold'em blue, baccarat burgundy). */
+
+.floor {
+  min-height: 100svh;
+  /* The last row of tables stays above the host's bar. */
+  padding: clamp(20px, 5vh, 56px) 16px
+    calc(32px + var(--scene-safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 4vh, 40px);
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 0%, #3a2a1a 0%, transparent 60%),
+    radial-gradient(ellipse at 50% 120%, #0d2a20 0%, transparent 70%), #0b0f0e;
+  color: #efe6cf;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.floor-head {
+  text-align: center;
+}
+.floor-kicker {
+  margin: 0 0 6px;
+  font:
+    600 12px / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #c9a866;
+}
+.floor-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 6vw, 48px);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: #f1dfae;
+}
+.floor-sub {
+  margin: 8px 0 0;
+  font:
+    400 14px / 1.4 system-ui,
+    sans-serif;
+  color: #d8cba8;
+  opacity: 0.85;
+}
+.floor-tables {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px;
+  width: min(980px, 100%);
+}
+.floor-table {
+  --felt: #12563e;
+  position: relative;
+  width: 100%;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 22px 18px 18px;
+  border-radius: 22px;
+  cursor: pointer;
+  text-align: center;
+  color: #efe6cf;
+  font-family: inherit;
+  background:
+    radial-gradient(ellipse at 50% 30%, #ffffff1a, transparent 65%), var(--felt);
+  border: 2px solid #c9a86677;
+  box-shadow:
+    inset 0 0 0 6px #1d1513,
+    inset 0 0 0 8px #c9a86655,
+    0 14px 30px #000a;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+.floor-table.holdem {
+  --felt: #17496a;
+}
+.floor-table.baccarat {
+  --felt: #5e1424;
+}
+.floor-table:hover:not(:disabled),
+.floor-table:focus-visible {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 0 0 6px #1d1513,
+    inset 0 0 0 8px #e7cf8f,
+    0 18px 36px #000c;
+  outline: none;
+}
+.floor-table:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.floor-cards {
+  display: flex;
+  gap: 6px;
+  margin-bottom: auto;
+}
+.floor-cards span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 76px;
+  border-radius: 7px;
+  background: #fbf7ec;
+  color: #20252b;
+  font:
+    700 20px / 1 Georgia,
+    serif;
+  box-shadow: 0 6px 12px #0007;
+}
+.floor-cards span:first-child {
+  transform: rotate(-8deg);
+}
+.floor-cards span:last-child {
+  transform: rotate(8deg);
+}
+.floor-cards .red {
+  color: #bc2539;
+}
+.floor-name {
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  color: #f1dfae;
+}
+.floor-line {
+  font:
+    400 14px / 1.4 system-ui,
+    sans-serif;
+  color: #efe6cf;
+}
+.floor-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font:
+    700 12px / 1.2 system-ui,
+    sans-serif;
+  color: #1a1408;
+  background: #e7cf8f;
+}
+.floor-status {
+  font:
+    600 12px / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9a866;
+}

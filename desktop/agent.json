@@ -1,0 +1,27 @@
+{
+  "name": "desktop-97",
+  "version": "0.2.2",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A retro desktop that designs and builds your personal apps."
+  },
+  "files": ["dist/**", "scene/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "capabilities": [],
+        "description": "Designs apps and writes implementation plans."
+      },
+      "fast": {
+        "capabilities": [],
+        "description": "Implements small HTML apps from the designer plan. Choose a low-latency coding model."
+      }
+    },
+    "memory": [],
+    "mcp": {}
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}
