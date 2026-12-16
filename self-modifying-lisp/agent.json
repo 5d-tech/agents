@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "name": "evo-lisp",
   "displayName": "An experimental self modifying agent",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "about": {
     "summary": "An agent written in lisp that can modify all aspects of its harness. Type !source to inspect the Lisp it runs."
   },

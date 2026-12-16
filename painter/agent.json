@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "name": "painter",
   "displayName": "Painter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "about": {
     "summary": "Makes pictures from a description, and changes the pictures you upload.",
     "description": "A small agent that shows the `image` model type: the host pins an image model to the `art` alias, and the agent calls it with @5d-tech/agent-core's `generate_image` tool. Ask for a picture in words, or upload one and ask for a change. Each picture is a session file in the chat."

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "freehand",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "files": ["dist/**", "icon.svg"],
   "entrypoint": "bun dist/agent.js",
   "env": {

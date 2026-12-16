@@ -1,7 +1,7 @@
 {
   "name": "morphy",
   "displayName": "Morphy",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "manifestVersion": 1,
   "about": {
     "summary": "Morphy's Law: Anything that can be morphed will be morphed",

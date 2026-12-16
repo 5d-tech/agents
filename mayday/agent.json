@@ -1,7 +1,7 @@
 {
   "name": "mayday",
   "displayName": "Mayday",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "manifestVersion": 1,
   "about": {
     "summary": "The pilot has passed out. Air traffic control talks you down.",

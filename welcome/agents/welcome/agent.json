@@ -1,7 +1,7 @@
 {
   "name": "welcome",
   "displayName": "Welcome",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "manifestVersion": 1,
   "about": {
     "summary": "A first look at Agency: an agent that shows you what agents here can do, by making, playing and building with you.",

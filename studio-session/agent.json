@@ -1,7 +1,7 @@
 {
   "name": "studio-session",
   "displayName": "Studio Session",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "manifestVersion": 1,
   "about": {
     "summary": "Make a beat with any artist in history, one instrument at a time.",

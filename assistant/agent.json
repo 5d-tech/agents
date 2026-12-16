@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "assistant",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "about": {
     "summary": "A personal assistant: to-dos, reminders, a morning briefing, and a chat that sees them."
   },

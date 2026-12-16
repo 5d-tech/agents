@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "name": "buf",
   "displayName": "Buf",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "about": {
     "summary": "An experimental coding agent that uses vim buffers not chat",
     "description": "Work on a mounted project with Buf. Ask for code changes, inspect replies in the output buffer, and reference named tabs in a request. Select a passage in Visual mode to leave a review comment."
