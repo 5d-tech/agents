@@ -10,7 +10,7 @@ import {
   contentText,
   createAgentServer,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { bootLisp, journal } from "./image.ts";
 
 const baseUrl = "http://probe/portal.v1";

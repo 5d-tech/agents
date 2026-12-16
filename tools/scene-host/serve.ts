@@ -3,7 +3,7 @@
 // library module. Never deploy it.
 
 /**
- * The SDK's public entry to bundle for the browser: the `portal-protocol`
+ * The SDK's public entry to bundle for the browser: the `@portal-protocol/core`
  * that the running agent has installed (resolved from its folder, the
  * process cwd), so the host works in the aex kit, whose SDK source is there
  * only to read. Inside the protocols repository without an install, the
@@ -11,9 +11,9 @@
  */
 function sdkEntry(): string {
   try {
-    return Bun.resolveSync("portal-protocol/v1", process.cwd());
+    return Bun.resolveSync("@portal-protocol/core/v1", process.cwd());
   } catch {
-    return Bun.resolveSync("portal-protocol/v1", import.meta.dir);
+    return Bun.resolveSync("@portal-protocol/core/v1", import.meta.dir);
   }
 }
 

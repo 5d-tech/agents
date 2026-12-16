@@ -4,8 +4,8 @@
 // reads the cockpit's `radio`, `alert`, `check`, `outcome` and `restart`
 // inputs. A reader returns undefined for anything that does not fit.
 
-import { isRecord, readNumber, readString } from "axe-kit";
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import {
   type Conditions,
   clamp,

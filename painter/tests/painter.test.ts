@@ -8,14 +8,14 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connectPiRuntime } from "axe-kit/pi";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
 import {
   AgentClient,
   type JsonObject,
   type JsonValue,
   MemoryFileStore,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { createPainter } from "../src/painter.ts";

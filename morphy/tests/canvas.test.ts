@@ -12,7 +12,7 @@ import type {
   JsonValue,
   SceneStatus,
   SceneWindowApi,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 /** What the fake host recorded, and how to drive the canvas. */
 type Host = {

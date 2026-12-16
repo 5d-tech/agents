@@ -82,7 +82,7 @@ To require sign-in before creating a session at all, restart the agent with `AUT
 
 ## How the remote agent is wired
 
-Three small pieces turn any `portal-protocol` server into an OAuth-protected remote agent.
+Three small pieces turn any `@portal-protocol/core` server into an OAuth-protected remote agent.
 
 ### 1. Advertise OAuth in `endpoint.auth`
 
@@ -93,7 +93,7 @@ import {
   createAgentServer,
   protectedResourceMetadataUrl,
   protocolRoot,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 const resourceMetadata = protectedResourceMetadataUrl(protocolRoot(opts.origin));
 if (resourceMetadata === undefined) {
@@ -119,7 +119,7 @@ const server = createAgentServer({
 
 - Serves the RFC 9728 document at the advertised metadata URL. Its `resource` is the full protocol root, including any path prefix such as `/agent`. It also lists `authorization_servers` and `scopes_supported`.
 - Verifies incoming `Authorization: Bearer` tokens against the authorization server's JWKS, checking the issuer, signature, expiry, and that `aud` matches that same protocol root.
-- Answers missing or invalid tokens with `401` and `WWW-Authenticate: Bearer … resource_metadata="…"`, formed with `bearerChallenge` from `portal-protocol/v1` (and CORS headers exposing `WWW-Authenticate` for browser clients).
+- Answers missing or invalid tokens with `401` and `WWW-Authenticate: Bearer … resource_metadata="…"`, formed with `bearerChallenge` from `@portal-protocol/core/v1` (and CORS headers exposing `WWW-Authenticate` for browser clients).
 - Binds each session to the first verified subject (`sub`) that uses it: another subject gets `404 session-not-found`, and an unauthenticated request to a bound session gets `401`.
 - Closes an open SSE stream when the access token that opened it expires, so the client refreshes and resubscribes from its `Last-Event-ID` cursor.
 
@@ -203,5 +203,5 @@ To turn this pattern into a production remote agent for your own product:
 
 - Portal authentication summarizes the discovery, registration, token, and session-binding rules.
 - Sign in during a turn shows the full message sequence between client, agent, and authorization server.
-- portal-protocol covers the TypeScript server and client SDK.
+- @portal-protocol/core covers the TypeScript server and client SDK.
 - Authentication in the Portal specification is the normative reference.

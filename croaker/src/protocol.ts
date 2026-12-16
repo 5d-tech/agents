@@ -6,8 +6,8 @@
 // emote, talk, change the character's look. The agent never writes three.js
 // code; the scene owns the character and the model only directs it.
 
-import { clip, isRecord, readNumber, readString } from "axe-kit";
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import { clip, isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 
 /** The moves the scene knows. */
 export const ANIMATIONS = [

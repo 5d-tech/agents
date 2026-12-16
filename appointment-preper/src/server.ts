@@ -12,10 +12,10 @@ import {
   FilesRootStore,
   filesRootFrom,
   followPublishSpool,
-} from "axe-kit";
-import { connectPiRuntime } from "axe-kit/pi";
-import { bearerTokenFromEnv, parseJsonText } from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@5d-tech/agent-core";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
+import { bearerTokenFromEnv, parseJsonText } from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import { createAppointmentPreper } from "./agent.ts";
 
 /** The agent folder: the parent of src/ or of dist/. */

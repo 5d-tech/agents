@@ -4,7 +4,7 @@ import {
   type JsonObject,
   parseJsonObjectText,
   parseSseStream,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { startBroker } from "./broker";
 
 test("the Codex provider streams broker text and translates tool calls and results", async () => {

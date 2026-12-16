@@ -5,8 +5,8 @@ import {
   type FakeDecisions,
   testApp,
 } from "@5d-tech/scene-loop/testing";
-import { isRecord } from "axe-kit";
-import type { JsonValue } from "portal-protocol/v1";
+import { isRecord } from "@5d-tech/agent-core";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { createTriage } from "../app.ts";
 
 /** A router that answers `kind` (and `urgent`), and picks the first open

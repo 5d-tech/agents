@@ -23,7 +23,7 @@ import {
   bearerChallenge,
   isValidSessionId,
   protocolRoot,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { z } from "zod";
 
 export interface Principal {
@@ -47,7 +47,7 @@ export interface GuardOptions {
 
 const PROTOCOL = "/portal.v1";
 
-// Permissive CORS for metadata and guard errors, matching portal-protocol/v1
+// Permissive CORS for metadata and guard errors, matching @portal-protocol/core/v1
 // and exposing WWW-Authenticate so browser clients can read 401 challenges.
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",

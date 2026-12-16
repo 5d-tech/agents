@@ -53,7 +53,7 @@ An agent can declare model **aliases** in its manifest. For example, it might ne
 
 RT uses the Model Context Protocol (MCP). Use `tools/list` and `resources/list` to discover what this run can use or request. `pic://info` gives the model current session context, including model assignments, grants, storage and network policy. The agent manages its own local tools and loop limits.
 
-The format at `pic://info` can change. Code that expects version 3 reads `pic://info/v3` when the provider lists it. The pic-kit example shows how to choose a format before reading it.
+The format at `pic://info` can change. Code that expects version 3 reads `pic://info/v3` when the provider lists it. The @pic-protocol/core example shows how to choose a format before reading it.
 
 | Capability | What the agent can do |
 | --- | --- |
@@ -70,7 +70,7 @@ A listed tool can still need permission. The provider can ask for a grant or app
 ## Using PIC with aex
 
 - **Agency** is the default when no profile is selected. Use `aex login` to sign in and `aex run . --pic agency` to select it for one run.
-- **Configured profiles** can split models and context with Agency. They use `pic-kit` on your computer. Run `aex setup` to connect your own providers. Local options include file memory, a maintenance model for memory synthesis and compaction, web search and fetch, remote MCP accounts and payment wallets. Local PIC has no persistent scheduler. A model or connector can still send data to an external service.
+- **Configured profiles** can split models and context with Agency. They use `@pic-protocol/core` on your computer. Run `aex setup` to connect your own providers. Local options include file memory, a maintenance model for memory synthesis and compaction, web search and fetch, remote MCP accounts and payment wallets. Local PIC has no persistent scheduler. A model or connector can still send data to an external service.
 - **Custom profiles** let a module or server implement PIC. For example, a module can supply one image model and use Agency for text and context.
 
 Outside these three profile choices, **direct endpoints** supply model access alone. With `aex run . --api-url …` the agent has no RT endpoint and can still use its own tools.
@@ -81,6 +81,6 @@ See AEX architecture, configure a profile or inspect profiles and choose a defau
 
 ## Implementing an agent or host
 
-To assemble a PIC server, follow the pic-kit guide. To use its services inside an agent, see axe-kit.
+To assemble a PIC server, follow the @pic-protocol/core guide. To use its services inside an agent, see @5d-tech/agent-core.
 
 The process contract defines `PIC_TOKENS_URL` for the broker, `PIC_URL` for RT and `PIC_AUTH_TOKEN` for authenticated access. `PIC_VERSION` identifies the contract revision. Check the version and discover capabilities separately. The runtime API guide shows how to do both in code.

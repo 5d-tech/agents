@@ -9,7 +9,7 @@ import type {
   JsonValue,
   SceneStatus,
   SceneWindowApi,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import baccaratLines from "../../../prompts/baccarat/dealer-lines.md?raw";
 import coachLines from "../../../prompts/blackjack/coach-lines.md?raw";
 import dealerLines from "../../../prompts/blackjack/dealer-lines.md?raw";

@@ -16,8 +16,8 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { brokerStreamRetry, type PiRuntime } from "axe-kit/pi";
-import type { PiSessionRequest } from "portal-protocol/pi";
+import { brokerStreamRetry, type PiRuntime } from "@5d-tech/agent-core/pi";
+import type { PiSessionRequest } from "@portal-protocol/core/pi";
 import { docsTools } from "./docs-tools.ts";
 
 export type ChatSessionOptions = {

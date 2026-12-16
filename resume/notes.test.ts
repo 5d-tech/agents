@@ -5,7 +5,7 @@ import {
   AgentClient,
   type AgentEvent,
   type AgentSession,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { createNotesAgent } from "./notes.ts";
 
 /** Serves a fresh note taker for the length of `run`. */

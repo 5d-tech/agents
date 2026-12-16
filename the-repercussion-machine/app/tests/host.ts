@@ -8,7 +8,7 @@ import {
   SCENE_DOCUMENT_CSP,
   SCENE_IFRAME_ALLOW,
   SCENE_IFRAME_SANDBOX,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 export const CHROME =
   process.env.CHROME ??

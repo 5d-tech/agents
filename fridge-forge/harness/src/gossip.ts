@@ -17,10 +17,10 @@ import {
   type RuntimeTools,
   readString,
   withModelAlias,
-} from "axe-kit";
-import type { SceneSlot } from "portal-protocol/pi";
-import type { CustomTurnContext, TurnOutputContext } from "portal-protocol/v1";
-import { parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import type { SceneSlot } from "@portal-protocol/core/pi";
+import type { CustomTurnContext, TurnOutputContext } from "@portal-protocol/core/v1";
+import { parseJsonText } from "@portal-protocol/core/v1";
 
 /** How long news stays fresh before we search again. */
 const NEWS_TTL_MS = 20 * 60_000;

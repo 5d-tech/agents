@@ -12,8 +12,8 @@
 // model's choice.
 
 import "./arrange.js";
-import { isRecord, readNumber, readString } from "axe-kit";
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import type { Handoff } from "../handoff.ts";
 import type { Op, Part, PartInput, PartIO } from "../part.ts";
 import type { Recipe, Rows } from "./arrange.d.ts";

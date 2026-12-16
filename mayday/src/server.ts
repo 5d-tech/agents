@@ -6,8 +6,8 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { modelAccessFrom, stopOnSignals, withModelAlias } from "axe-kit";
-import { createAgentServer } from "portal-protocol/v1";
+import { modelAccessFrom, stopOnSignals, withModelAlias } from "@5d-tech/agent-core";
+import { createAgentServer } from "@portal-protocol/core/v1";
 import { maydayAgent } from "./agent.ts";
 import { readSceneFolder, sessionFileStore } from "./scene-files.ts";
 

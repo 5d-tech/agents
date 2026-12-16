@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Browser, chromium, type Page, webkit } from "playwright-core";
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 
 /** What the stand-in bridge recorded: an input the scene sent. */
 export type Sent = { name: string; data: JsonObject };

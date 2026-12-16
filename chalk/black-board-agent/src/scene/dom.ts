@@ -2,7 +2,7 @@
 // `window`, and typed lookups of the page's own elements.
 
 import type { Animator } from "@agency/chalk/canvas/board";
-import type { SceneWindowApi } from "portal-protocol/v1";
+import type { SceneWindowApi } from "@portal-protocol/core/v1";
 import type { LogEvent } from "../board/state.ts";
 
 declare global {

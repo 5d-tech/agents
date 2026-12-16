@@ -2,7 +2,7 @@
 
 The worked example of the "Resuming sessions" section of the
 [portal README](https://github.com/5d-tech/packages/blob/main/packages/portal-protocol/README.md#resuming-sessions). It uses only the
-public SDK (`portal-protocol/v1`).
+public SDK (`@portal-protocol/core/v1`).
 
 | File | Purpose |
 | --- | --- |

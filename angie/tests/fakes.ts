@@ -4,7 +4,7 @@
 // with Agency's descriptions and the spec's input schemas, so the size of
 // the first request is close to what a run on Agency sends.
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 

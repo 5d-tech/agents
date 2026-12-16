@@ -14,7 +14,7 @@
 import {
   type AgentServerOptions,
   createFixtureAgent,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);

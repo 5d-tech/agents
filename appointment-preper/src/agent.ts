@@ -5,7 +5,7 @@
 //
 // The model gets Pi's tools (it writes the summary file with them), the
 // runtime's tools (memory), `ask_user`, `decline` and `attach_file`, and the
-// scene tools of `portal-protocol/pi` (`show_scene`, `update_scene`,
+// scene tools of `@portal-protocol/core/pi` (`show_scene`, `update_scene`,
 // `scene_view`, `show_html`). The chalk skill in .agents/skills lets June mark
 // the scene's own controls.
 
@@ -22,7 +22,7 @@ import {
   promptFiles,
   runtimeTools,
   streamRetry,
-} from "axe-kit/pi";
+} from "@5d-tech/agent-core/pi";
 
 type AgentServer = ReturnType<typeof createAxeAgent>;
 type FileOptions = Pick<

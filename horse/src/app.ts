@@ -44,7 +44,7 @@ import {
   sceneApp,
   type TurnRun,
 } from "@5d-tech/scene-loop";
-import type { ChatMessage } from "axe-kit";
+import type { ChatMessage } from "@5d-tech/agent-core";
 import { Type } from "typebox";
 import { creatureEvents, nearbyText, notice, placed } from "./creatures.ts";
 import {

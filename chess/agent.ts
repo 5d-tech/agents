@@ -6,7 +6,7 @@
 //   TOKENS_URL=http://localhost:3000/api/tokens/v1 \
 //   AGRT_AUTH_TOKEN=... bun chess/agent.ts [--port 4748]
 
-import { picAccessFrom } from "axe-kit";
+import { picAccessFrom } from "@5d-tech/agent-core";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 import {
   type AgentEvent,
@@ -19,7 +19,7 @@ import {
   parseJsonText,
   promptText,
   textBlock,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 const FILES = "abcdefgh";
 const STATE_NOTICE = "chess.fen";

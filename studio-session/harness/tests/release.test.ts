@@ -8,8 +8,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { SceneSlot } from "portal-protocol/pi";
-import { parseJsonText } from "portal-protocol/v1";
+import { SceneSlot } from "@portal-protocol/core/pi";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { Design } from "../src/design.ts";

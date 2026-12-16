@@ -1,7 +1,7 @@
 // Checks intent separation and verified use of existing apps without code mutation.
 import { expect, test } from "bun:test";
-import { readString } from "axe-kit";
-import type { JsonObject } from "portal-protocol/v1";
+import { readString } from "@5d-tech/agent-core";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import type { Completion } from "../src/builder.ts";
 import { routeRequest, runOperator } from "../src/operator.ts";
 

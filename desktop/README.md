@@ -51,7 +51,7 @@ saved per chat, so answering a clarification retains the original task. Routing
 receives only app IDs, titles and plans; it does not receive every app's source.
 
 
-The desktop is built on the scene kit (`createSceneKit` in `axe-kit`;
+The desktop is built on the scene kit (`createSceneKit` in `@5d-tech/agent-core`;
 see `plans/2026-11-03-scenes-poc.md`). Everything the person does in the
 scene is a typed call that code answers at once, even while a build runs:
 saves, settings, templates, trash, and starting, steering or cancelling a

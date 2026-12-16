@@ -11,7 +11,7 @@
 // A live stroke is inked along its length, in the order the pen made it. A
 // replayed one (reload, reopen) is simply there.
 
-import type { JsonValue, SceneWindowApi } from "portal-protocol/v1";
+import type { JsonValue, SceneWindowApi } from "@portal-protocol/core/v1";
 import {
   CLEAR,
   DRAWING,

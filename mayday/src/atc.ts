@@ -11,8 +11,8 @@ import {
   postChatCompletion,
   readNumber,
   readString,
-} from "axe-kit";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import {
   angleOfAttack,
   describeConditions,

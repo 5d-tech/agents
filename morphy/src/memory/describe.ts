@@ -3,7 +3,7 @@
 // read it back from any later chat.
 
 import type { JsonObject, JsonValue } from "@earendil-works/pi-ai";
-import { clip as clipText, isRecord } from "axe-kit";
+import { clip as clipText, isRecord } from "@5d-tech/agent-core";
 import type { SavedPath } from "../context.ts";
 import type { Describe } from "./memory.ts";
 

@@ -16,8 +16,8 @@ import {
   aliasModelsFromManifest,
   modelAccessFrom,
   withModelAlias,
-} from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { brokerDesignAsk, Designer } from "../designer.ts";
 import { createMorphy } from "./app.ts";
 import { DESIGN_DATA } from "./data-guide.ts";

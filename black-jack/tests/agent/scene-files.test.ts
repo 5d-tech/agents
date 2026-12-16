@@ -18,7 +18,7 @@ import {
   MemoryFileStore,
   parseFileReference,
   sceneBundleBytes,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { blackjackAgent } from "../../src/agent/brain.ts";
 import { loadPrompts } from "../../src/agent/prompts.ts";
 import { readSceneFolder } from "../../src/agent/scene-files.ts";

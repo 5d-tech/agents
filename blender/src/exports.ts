@@ -1,13 +1,13 @@
 // Scene Loop owns export tasks. Portal still owns the multimodal authoring turns.
 import { BUILT_IN, envModels, LoopEngine, sceneApp } from "@5d-tech/scene-loop";
-import { isRecord, readNumber } from "axe-kit";
+import { isRecord, readNumber } from "@5d-tech/agent-core";
 import {
   type AgentServer,
   formatFileReference,
   parseJsonText,
   type SessionFileStore,
   type TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import manifest from "../agent.json";
 import type { Quality, Studio } from "./blender.ts";

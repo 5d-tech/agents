@@ -19,8 +19,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { isRecord, readNumber, readString } from "axe-kit";
-import { bundlePiAgent } from "axe-kit/build";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { bundlePiAgent } from "@5d-tech/agent-core/build";
 import {
   AgentClient,
   type AgentEvent,
@@ -28,7 +28,7 @@ import {
   type JsonObject,
   type JsonValue,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { startFakeOpenverse } from "./fakeOpenverse.ts";
 
 const SOURCE = join(import.meta.dir, "..", "..");

@@ -7,7 +7,7 @@ import {
   type JsonObject,
   type JsonValue,
   parseJsonObjectText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 type RequestId = string | number;
 type Receive = (method: string, params: JsonObject, id?: RequestId) => void;

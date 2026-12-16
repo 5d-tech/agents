@@ -1,6 +1,6 @@
 // The thinking model: one chat-completions call with the agent's two tools.
 // In a sandbox it goes through the model broker; on a developer's machine,
-// to OpenRouter (axe-kit's modelAccessFrom).
+// to OpenRouter (@5d-tech/agent-core's modelAccessFrom).
 
 import {
   type ChatMessage,
@@ -14,8 +14,8 @@ import {
   readNumber,
   readString,
   type ToolRoundReply,
-} from "axe-kit";
-import { type JsonObject, parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { type JsonObject, parseJsonText } from "@portal-protocol/core/v1";
 
 /** The model's two tools. It has no others. */
 export const CLEAR_TOOL = "clear";

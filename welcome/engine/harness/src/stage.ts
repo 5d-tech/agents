@@ -7,7 +7,7 @@
 // each turn (creation.ts `creationsFromHistory`), plus the ops this turn has
 // sent so far, which the log has only once the turn is over.
 
-import type { JsonObject, TurnOutputContext } from "portal-protocol/v1";
+import type { JsonObject, TurnOutputContext } from "@portal-protocol/core/v1";
 import type { Op } from "./creation.ts";
 
 /** The custom event name every scene update uses. */

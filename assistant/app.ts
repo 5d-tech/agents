@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { defineWorker, mismatch, sceneApp } from "@5d-tech/scene-loop";
-import { parseJsonText } from "portal-protocol/v1";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import scene from "./scene.html" with { type: "text" };
 

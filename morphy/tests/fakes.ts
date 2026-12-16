@@ -2,7 +2,7 @@
 // model broker and the runtime's stateless MCP profile. Both are real HTTP
 // servers, so the tests exercise Pi's provider and MCP client unchanged.
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 

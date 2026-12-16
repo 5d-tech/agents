@@ -1,6 +1,6 @@
 // Starts Desktop 97 using the launcher's primary and fast model aliases.
 import { readFile } from "node:fs/promises";
-import { modelAccessFrom } from "axe-kit";
+import { modelAccessFrom } from "@5d-tech/agent-core";
 import { createDesktopAgent } from "./agent.ts";
 import { brokerCompletion } from "./builder.ts";
 import { desktopFileStore, openDesktopStore } from "./persistence.ts";

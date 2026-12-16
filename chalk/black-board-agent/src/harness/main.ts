@@ -16,7 +16,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createAgentServer } from "portal-protocol/v1";
+import { createAgentServer } from "@portal-protocol/core/v1";
 import { createTexRenderer } from "../board/tex.ts";
 import { blackboardAgent } from "./agent.ts";
 import { createStreamChat, modelAccessFrom } from "./model.ts";

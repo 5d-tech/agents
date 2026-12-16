@@ -27,9 +27,9 @@ import {
   postChatCompletion,
   readNumber,
   readString,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import jpeg from "jpeg-js";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 
 const OPENVERSE = "https://api.openverse.org/v1";
 /** Openverse asks API users to say who they are. */

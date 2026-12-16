@@ -1,6 +1,6 @@
 // Exercises desktop delegation and durable app state over real Portal and broker HTTP.
 import { afterEach, expect, test } from "bun:test";
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import {
   AgentClient,
   type AgentEvent,
@@ -8,7 +8,7 @@ import {
   type JsonObject,
   OPENING_TURN_ID,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { createDesktopAgent } from "../src/agent.ts";
 import { brokerCompletion } from "../src/builder.ts";
 import { call, view } from "./scene.ts";

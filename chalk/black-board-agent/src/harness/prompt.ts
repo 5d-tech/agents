@@ -13,7 +13,7 @@
 // to copy its old lines: the board listing is the one full copy of the board.
 
 import { BOARD_H, BOARD_W, formatControl } from "@agency/chalk/ops";
-import type { AgentEvent, ContentBlock, JsonValue } from "portal-protocol/v1";
+import type { AgentEvent, ContentBlock, JsonValue } from "@portal-protocol/core/v1";
 import look from "../../LOOK.md" with { type: "text" };
 import soul from "../../SOUL.md" with { type: "text" };
 import system from "../../SYSTEM.md" with { type: "text" };

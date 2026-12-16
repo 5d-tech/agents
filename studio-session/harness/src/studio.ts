@@ -1,4 +1,4 @@
-// The studio's Portal server: portal-protocol/pi with the studio scene.
+// The studio's Portal server: @portal-protocol/core/pi with the studio scene.
 //
 // - opening: a plain chat greeting, with no model call and no scene.
 // - the model: anything the person types (session.ts). Its `open_studio`
@@ -10,13 +10,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import type { PiRuntime } from "axe-kit/pi";
+import type { PiRuntime } from "@5d-tech/agent-core/pi";
 import {
   createPiAgentServer,
   type PiAgentServer,
   type PiAgentServerOptions,
   type SceneSlot,
-} from "portal-protocol/pi";
+} from "@portal-protocol/core/pi";
 import {
   type ContentBlock,
   type CustomCommand,
@@ -27,7 +27,7 @@ import {
   sceneInputText,
   type TurnOutputContext,
   textBlock,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import type { WireOp } from "./beat.ts";

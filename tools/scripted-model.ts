@@ -1,4 +1,4 @@
-// A copy of tests/scripted-model.ts in axe-kit (5d-tech/packages), for the agents' tests.
+// A copy of tests/scripted-model.ts in @5d-tech/agent-core (5d-tech/packages), for the agents' tests.
 //
 // A model broker for tests: an OpenAI-compatible chat completions server
 // whose answer depends on the newest user message.
@@ -19,7 +19,7 @@
 // bytes a token, as a provider would.
 // - anything else: a short answer in several deltas.
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 

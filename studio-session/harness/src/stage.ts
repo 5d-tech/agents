@@ -2,7 +2,7 @@
 // `{ ops }` (beat changes go as `beat` events, song.ts). Each event is checked
 // against the protocol's 64 KiB cap.
 
-import type { JsonObject, TurnOutputContext } from "portal-protocol/v1";
+import type { JsonObject, TurnOutputContext } from "@portal-protocol/core/v1";
 
 /** The custom event name the scene listens for. */
 export const STAGE_EVENT = "stage";

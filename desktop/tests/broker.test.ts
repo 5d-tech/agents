@@ -1,6 +1,6 @@
 // Checks that the implementation worker receives a latency-focused broker request.
 import { expect, test } from "bun:test";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import { brokerCompletion } from "../src/builder.ts";
 
 test("designer keeps reasoning while the fast worker disables it", async () => {

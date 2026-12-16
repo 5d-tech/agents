@@ -5,7 +5,7 @@
 // through here, so the spans never fall behind the text.
 
 import type { ChangeSet } from "@codemirror/state";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import {
   AGENT,

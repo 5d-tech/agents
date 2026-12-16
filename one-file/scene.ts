@@ -15,7 +15,7 @@ import {
   modelFacts,
   sceneApp,
   streamRetry,
-} from "axe-kit/pi";
+} from "@5d-tech/agent-core/pi";
 
 const Todo = Type.Object({ text: Type.String(), done: Type.Boolean() });
 type Todo = Static<typeof Todo>;

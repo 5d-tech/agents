@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { mismatch } from "@5d-tech/scene-loop";
 import type { FakeReply } from "@5d-tech/scene-loop/testing";
 import { firstStep, testApp } from "@5d-tech/scene-loop/testing";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import { createBuffer } from "../src/app.ts";
 import { JsonData } from "../src/buffers.ts";

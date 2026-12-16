@@ -26,8 +26,7 @@ first two as one process at a public URL for clients to integrate against
 
 ## Run it
 
-If you are running from the aex kit (`~/.aex/examples/bank-auth`), run
-`bun install` in this folder first. Then, in three terminals:
+Run `bun install` at the repository root first. Then, in three terminals:
 
 ```sh
 bun src/auth-server.ts   # http://localhost:4100
@@ -269,7 +268,7 @@ means the bank side works; it does not test your client.
 - The agent recognizes a limited set of account commands and budget phrases.
   It keeps the last AI exchange in memory for the current session.
 - The guard is a layer in this example, not part of the SDK. Its token
-  checks and subject binding belong in `portal-protocol`.
+  checks and subject binding belong in `@portal-protocol/core`.
 
 ## Tests
 

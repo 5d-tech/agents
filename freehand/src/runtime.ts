@@ -8,8 +8,8 @@ import {
   type RuntimeToolOutcome,
   type RuntimeTools,
   readString,
-} from "axe-kit";
-import type { JsonObject, TurnOutputContext } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import type { JsonObject, TurnOutputContext } from "@portal-protocol/core/v1";
 
 export interface RuntimeBridgeOptions {
   tools: RuntimeTools | undefined;

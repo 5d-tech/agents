@@ -3,8 +3,8 @@
 // every other search waits on it; refused, it isn't asked again in the run.
 
 import { beforeEach, expect, test } from "bun:test";
-import type { RuntimeToolOutcome } from "axe-kit";
-import type { JsonObject } from "portal-protocol/v1";
+import type { RuntimeToolOutcome } from "@5d-tech/agent-core";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { webSearch } from "../place/live.ts";
 import {
   forgetDecisions,

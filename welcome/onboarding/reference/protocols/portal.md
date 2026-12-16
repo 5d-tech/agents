@@ -4,7 +4,7 @@ How a client talks to an agent over HTTP and Server-Sent Events.
 
 Portal is the protocol between a client and an agent. It is JSON over HTTP, with Server-Sent Events (SSE) for the stream. A client needs one thing to begin: the agent's base URL. How the agent is packed and where it runs don't matter to the client.
 
-These pages are for people and coding agents who write a Portal client or server. To write an agent in TypeScript, the portal-protocol SDK implements all of this for you.
+These pages are for people and coding agents who write a Portal client or server. To write an agent in TypeScript, the @portal-protocol/core SDK implements all of this for you.
 
 ## The terms
 

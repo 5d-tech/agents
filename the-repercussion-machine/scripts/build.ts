@@ -2,7 +2,7 @@
 // (Photon) wasm beside it. `bun run build` builds the scene first.
 
 import { join } from "node:path";
-import { bundlePiAgent } from "axe-kit/build";
+import { bundlePiAgent } from "@5d-tech/agent-core/build";
 
 const root = join(import.meta.dir, "..");
 

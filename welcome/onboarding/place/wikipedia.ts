@@ -11,8 +11,8 @@
 // Wikimedia asks API clients to say who they are (a User-Agent) and to keep
 // to modest request rates: a few requests per place, one person at a time.
 
-import { isRecord, readNumber, readString } from "axe-kit";
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 
 /** The session folder the panel's images go in. */
 export const PLACE_FOLDER = "place/";

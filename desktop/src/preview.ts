@@ -1,6 +1,6 @@
 // Local-only browser host for Desktop 97: the shared scene host (tools/scene-host) on the SDK's bridge.
 import { readFile } from "node:fs/promises";
-import { modelAccessFrom } from "axe-kit";
+import { modelAccessFrom } from "@5d-tech/agent-core";
 import { createDesktopAgent } from "./agent.ts";
 import { brokerCompletion } from "./builder.ts";
 import { desktopFileStore, openDesktopStore } from "./persistence.ts";
@@ -37,7 +37,7 @@ const agent = createDesktopAgent({
 /** Bundles the actual SDK for the demo host's browser client. */
 async function bundleSdk(): Promise<string> {
   const result = await Bun.build({
-    entrypoints: [Bun.resolveSync("portal-protocol/v1", import.meta.dir)],
+    entrypoints: [Bun.resolveSync("@portal-protocol/core/v1", import.meta.dir)],
     target: "browser",
     format: "esm",
   });

@@ -14,9 +14,9 @@ import {
   brokerStreamRetry,
   type PiRuntime,
   runtimeMcpExtensions,
-} from "axe-kit/pi";
-import type { PiSessionRequest, SceneSlot } from "portal-protocol/pi";
-import type { TurnOutputContext } from "portal-protocol/v1";
+} from "@5d-tech/agent-core/pi";
+import type { PiSessionRequest, SceneSlot } from "@portal-protocol/core/pi";
+import type { TurnOutputContext } from "@portal-protocol/core/v1";
 import { markChatPayload } from "./cache.ts";
 import { knowledgeTools, readSampleIndex } from "./knowledge.ts";
 import type { Song } from "./song.ts";

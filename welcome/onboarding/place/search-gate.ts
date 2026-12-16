@@ -19,13 +19,13 @@ import {
   type RuntimeFetcher,
   type RuntimeToolOutcome,
   type RuntimeTools,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import type {
   BlockResult,
   JsonObject,
   ToolCallHandle,
   TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 /** What the searches may do now: search ("granted"); use only the one call
  * the owner approved ("once": a host may approve one call and not grant

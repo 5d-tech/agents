@@ -1,5 +1,5 @@
 // What the run says about itself: the `pic://info/v3` resource on the runtime's
-// MCP endpoint (axe/specs/RuntimeMCP.md), read the way axe-kit's
+// MCP endpoint (axe/specs/RuntimeMCP.md), read the way @5d-tech/agent-core's
 // readPicInfo does. We only need one fact: whether the drawing model (the
 // `default` alias) can see images. When it can, one model draws and looks
 // (it is shown the board each pass); when not, the `vision` alias looks.
@@ -8,9 +8,9 @@
 // so it is read at every turn start. The drawing starts on the last answer, so
 // the first stroke never waits on it; the look, seconds later, uses the fresh one.
 
-import { type RuntimeAccess, readPicInfo } from "axe-kit";
+import { type RuntimeAccess, readPicInfo } from "@5d-tech/agent-core";
 
-export { type RuntimeAccess, runtimeAccessFrom } from "axe-kit";
+export { type RuntimeAccess, runtimeAccessFrom } from "@5d-tech/agent-core";
 
 export interface AliasInfo {
   id?: string;

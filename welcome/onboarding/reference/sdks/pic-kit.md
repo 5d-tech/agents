@@ -1,8 +1,8 @@
-# pic-kit
+# @pic-protocol/core
 
 Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions.
 
-Use `pic-kit` in a Node host to provide Personal Intelligence and Context (PIC) to axe agents. It serves the model broker and runtime MCP over HTTP. The host selects the providers and grants for each run. Inside the agent, axe-kit calls those interfaces.
+Use `@pic-protocol/core` in a Node host to provide Personal Intelligence and Context (PIC) to axe agents. It serves the model broker and runtime MCP over HTTP. The host selects the providers and grants for each run. Inside the agent, @5d-tech/agent-core calls those interfaces.
 
 For example, a planner could use your model gateway, a memory store on disk and a calendar connected over MCP. A second agent could use the same gateway with a different memory grant and no calendar. Both can keep their own entrypoints and serve Portal to any compatible client.
 
@@ -10,7 +10,7 @@ If you just want to connect your accounts to `aex`, set up a local profile. The 
 
 ## Start a server locally
 
-Use Node 22 or later. Install the `pic-kit` library in your host project. If you're working from the protocols repository, run `bun install --frozen-lockfile` and `bun run pack:npm` at the root. Copy the matching `axe-protocol` and `pic-kit` tarballs from `dist/npm/` into an empty directory and run these commands there.
+Use Node 22 or later. Install the `@pic-protocol/core` library in your host project. If you're working from the protocols repository, run `bun install --frozen-lockfile` and `bun run pack:npm` at the root. Copy the matching `@axe-protocol/core` and `@pic-protocol/core` tarballs from `dist/npm/` into an empty directory and run these commands there.
 
 ```sh
 npm init -y
@@ -24,8 +24,8 @@ The example checks both interfaces without an API key. The demo provider adverti
 Save this first block in `demo.mjs`. The provider name `primary` identifies an account on the host. The agent uses the alias `default`. The host binds the two when it creates the run.
 
 ```js
-import { createRuntime, ephemeralRuntimeStore, serveRuntime } from "pic-kit";
-import { fileMemory } from "pic-kit/files";
+import { createRuntime, ephemeralRuntimeStore, serveRuntime } from "@pic-protocol/core";
+import { fileMemory } from "@pic-protocol/core/files";
 
 const model = { id: "demo/text", type: "llm", capabilities: [] };
 const provider = {
@@ -130,7 +130,7 @@ The model broker lists only the models selected for this run. The run informatio
 
 Use `pic://info` for the latest model context. For code that reads fields, pin a version. The example reads `pic://info/v3` when listed and checks `schemaVersion`. Only a complete listing without v3 permits the v2 fallback. If a read fails, needs approval or returns an unexpected format, stop there.
 
-On a v3 provider, `pic://info/v3/schema` describes the pinned fields, `pic://info/versions` lists versions and sunset dates, and `pic://info?include=schema` returns the latest document with its schema. Read model aliases from `models` in v3. The `requestable` object maps each capability to the action that requests it. For a TypeScript agent, use the axe-kit reader to handle the wire format.
+On a v3 provider, `pic://info/v3/schema` describes the pinned fields, `pic://info/versions` lists versions and sunset dates, and `pic://info?include=schema` returns the latest document with its schema. Read model aliases from `models` in v3. The `requestable` object maps each capability to the action that requests it. For a TypeScript agent, use the @5d-tech/agent-core reader to handle the wire format.
 
 ## Write a custom PIC module
 
@@ -166,7 +166,7 @@ See the [complete OpenRouter example](https://github.com/5d-tech/protocols/blob/
 A host can use `composePic` to route one run through a local runtime and an upstream PIC session. For example, to keep the local model pins and use upstream memory and tools, replace the listener setup above with the following code. The host obtains `session` from its upstream provider.
 
 ```ts
-import { composePic, serveRuntime } from "pic-kit";
+import { composePic, serveRuntime } from "@pic-protocol/core";
 
 const combined = composePic(runtime, run.token, {
   provides: "context",
@@ -188,8 +188,8 @@ For an example in a host, see hybrid profiles in aex.
 Replace the demo `model` and `provider` declarations with this block. Set `OPENROUTER_API_KEY` and `MODEL_ID` in the host environment. This version reads your account's catalog. The two checks above still perform no inference.
 
 ```js
-import { environmentCredential } from "pic-kit/credentials";
-import { openAICompatibleModels } from "pic-kit/providers";
+import { environmentCredential } from "@pic-protocol/core/credentials";
+import { openAICompatibleModels } from "@pic-protocol/core/providers";
 
 const provider = openAICompatibleModels({
   gateway: "openrouter",
@@ -208,7 +208,7 @@ if (!model) throw new Error("Choose an available language model");
 
 In a host, read the manifest before selecting models. Match each alias to a catalog entry of the right type and capabilities. For a planner that calls tools, check for `tool_use` and pass `requiredCapabilities: ["tool_use"]` on the pin. Stop launch if a required alias cannot be satisfied. For an unavailable optional alias, supply the provider and type and omit `model`.
 
-The provider implements `ModelProvider` from `pic-kit/contracts`. Its `catalog` describes available models and its `request` sends a pinned request upstream. You can implement both methods for another gateway.
+The provider implements `ModelProvider` from `@pic-protocol/core/contracts`. Its `catalog` describes available models and its `request` sends a pinned request upstream. You can implement both methods for another gateway.
 
 ## Give the agent access
 
@@ -228,8 +228,8 @@ Follow the process compatibility rules when setting the environment. A separate 
 Register components on `createRuntime`, then decide which grants to give each run. For example, to let the planner ask for web search, create this component before the runtime.
 
 ```js
-import { exaSearch } from "pic-kit/exa";
-import { webSearchComponent } from "pic-kit/search";
+import { exaSearch } from "@pic-protocol/core/exa";
+import { webSearchComponent } from "@pic-protocol/core/search";
 
 const search = webSearchComponent(exaSearch({
   credential: environmentCredential("EXA_API_KEY"),
@@ -241,14 +241,14 @@ Pass `tools: search.tools` to `createRuntime`. Add `interactive: true` and `requ
 | To provide | Use |
 | --- | --- |
 | Durable run state and approvals | `fileRuntimeStore(directory)` in place of `ephemeralRuntimeStore()`. Use private storage on the host. |
-| Personal memory and context | `fileMemory` from `pic-kit/files` or a `MemoryBackend` of your own. Add `userSummaryComponent` from `pic-kit/user-summary` through `resources` for a separately authorized personal summary. |
-| Memory synthesis and context compaction | `pic-kit/maintenance` with a model selected for maintenance. These calls may incur charges. |
-| Web access | `pic-kit/search` for search and `webFetchComponent` from `pic-kit/web-fetch` for retrieval. |
-| Remote MCP accounts | `pic-kit/connectors` for the connector source and `pic-kit/connector-oauth` for OAuth. Match the configured endpoint and account to the manifest requirement. |
-| Images, speech and typed decisions | Use a provider that advertises the model type and request schemas. For images, pass a durable `generations` store from `pic-kit/generations` to handle repeated requests. |
-| Paid services | `paymentComponent` from `pic-kit/payments` with host-managed wallets and spending limits. Every purchase requires approval. |
+| Personal memory and context | `fileMemory` from `@pic-protocol/core/files` or a `MemoryBackend` of your own. Add `userSummaryComponent` from `@pic-protocol/core/user-summary` through `resources` for a separately authorized personal summary. |
+| Memory synthesis and context compaction | `@pic-protocol/core/maintenance` with a model selected for maintenance. These calls may incur charges. |
+| Web access | `@pic-protocol/core/search` for search and `webFetchComponent` from `@pic-protocol/core/web-fetch` for retrieval. |
+| Remote MCP accounts | `@pic-protocol/core/connectors` for the connector source and `@pic-protocol/core/connector-oauth` for OAuth. Match the configured endpoint and account to the manifest requirement. |
+| Images, speech and typed decisions | Use a provider that advertises the model type and request schemas. For images, pass a durable `generations` store from `@pic-protocol/core/generations` to handle repeated requests. |
+| Paid services | `paymentComponent` from `@pic-protocol/core/payments` with host-managed wallets and spending limits. Every purchase requires approval. |
 
-Implement custom tools and resources with `RuntimeTool` and `RuntimeResource` from `pic-kit/contracts`. Test a new memory backend with `assertMemoryContract` from `pic-kit/testing`. The host owns any persistent scheduler and the lifecycle of the agent process.
+Implement custom tools and resources with `RuntimeTool` and `RuntimeResource` from `@pic-protocol/core/contracts`. Test a new memory backend with `assertMemoryContract` from `@pic-protocol/core/testing`. The host owns any persistent scheduler and the lifecycle of the agent process.
 
 ## Manage approvals and shutdown
 

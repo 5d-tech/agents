@@ -1,8 +1,8 @@
 // The photo skill against a fake Openverse (and a fake vision model).
 
 import { afterAll, expect, test } from "bun:test";
-import { isRecord } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { DishPhotos, keywords, score, shrink } from "../src/dishPhoto.ts";
 import {
   type FakeResult,

@@ -27,7 +27,7 @@ import {
   type JsonObject,
   type JsonValue,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { type Static, type TSchema, Type } from "typebox";
 import { Agrt } from "./agrt.ts";
 import {

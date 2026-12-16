@@ -4,7 +4,7 @@
 // A component that should reach the agent dispatches an `m-action` event,
 // which the canvas sends.
 
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 
 /** The named fields of a scope, by name. */
 export type Fields = JsonObject;

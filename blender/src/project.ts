@@ -1,12 +1,12 @@
 // Immutable project versions. Replay the Portal log to find the active branch.
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import {
   contentText,
   fileResource,
   parseFileReference,
   type TurnContext,
   type TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { Preview } from "./blender.ts";
 import type { PlanContentPart, PlanMessage } from "./plan.ts";
 import { SYSTEM } from "./prompt.ts";

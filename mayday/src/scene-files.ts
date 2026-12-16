@@ -23,18 +23,18 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FilesRootStore, filesRootFrom } from "axe-kit";
+import { FilesRootStore, filesRootFrom } from "@5d-tech/agent-core";
 import type {
   AgentEvent,
   SceneBundleFile,
   SessionFileStore,
   TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import {
   DiskFileStore,
   type SceneDirectoryOptions,
   sceneFilesFromDirectory,
-} from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1/node";
 
 /** One file of the scene that each session publishes: its bytes and their
  * SHA-256. */

@@ -23,7 +23,7 @@
 // this chat's saved sounds after a restart; the studio gets each credit as a
 // `credit` stage op (tools.ts, save_sound).
 
-import { parseJsonText, type TurnOutputContext } from "portal-protocol/v1";
+import { parseJsonText, type TurnOutputContext } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import type { RuntimeCall } from "./runtime.ts";

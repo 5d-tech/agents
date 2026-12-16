@@ -1,5 +1,5 @@
-// morphy's Portal server: an axe-kit assembly (`createAxeAgent`) on
-// portal-protocol/pi, with the modules from agent.ts. Each turn first reads
+// morphy's Portal server: an @5d-tech/agent-core assembly (`createAxeAgent`) on
+// @portal-protocol/core/pi, with the modules from agent.ts. Each turn first reads
 // the model's facts again, since the host can switch the model between
 // turns. Every new session opens by installing the canvas, and what the
 // person does on it reaches the model as canvasInput describes. Field values
@@ -10,9 +10,9 @@
 // With a files folder ($FILES_ROOT), the model also has `publish_file` for
 // the files it writes there itself.
 
-import { createAxeAgent, refreshPiModel } from "axe-kit/pi";
-import type { PiAgentServer } from "portal-protocol/pi";
-import { MemoryFileStore } from "portal-protocol/v1";
+import { createAxeAgent, refreshPiModel } from "@5d-tech/agent-core/pi";
+import type { PiAgentServer } from "@portal-protocol/core/pi";
+import { MemoryFileStore } from "@portal-protocol/core/v1";
 import {
   canvasModule,
   KEPT_SERVER_TOOLS,

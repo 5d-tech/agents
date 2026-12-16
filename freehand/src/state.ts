@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { type ChatMessage, isRecord, readNumber, readString } from "axe-kit";
-import { type AgentEvent, parseJsonText } from "portal-protocol/v1";
+import { type ChatMessage, isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { type AgentEvent, parseJsonText } from "@portal-protocol/core/v1";
 import { readTranscript } from "./context.ts";
 
 export interface SavedState {

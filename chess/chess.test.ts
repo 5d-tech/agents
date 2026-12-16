@@ -3,7 +3,7 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { Chess } from "chess.js";
-import { AgentClient, contentText } from "portal-protocol/v1";
+import { AgentClient, contentText } from "@portal-protocol/core/v1";
 import {
   applyAiSanMove,
   applySanMove,

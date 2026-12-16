@@ -11,8 +11,8 @@ import {
   firstStep,
   testApp,
 } from "@5d-tech/scene-loop/testing";
-import type { ChatMessage } from "axe-kit";
-import type { JsonObject } from "portal-protocol/v1";
+import type { ChatMessage } from "@5d-tech/agent-core";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { type Static, Type } from "typebox";
 import { createHorse, type HorseOptions, today } from "../src/app.ts";
 import { echoStrength, mindOf, placeEcho } from "../src/echoes.ts";

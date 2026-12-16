@@ -12,7 +12,7 @@ import {
   type ModelFetcher,
   readString,
   say,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   type AgentEvent,
   type AgentServerOptions,
@@ -24,7 +24,7 @@ import {
   type TurnContext,
   type TurnOutputContext,
   type TurnResult,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import {
   askController,
   atcMessages,

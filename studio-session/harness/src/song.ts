@@ -12,7 +12,7 @@ import {
   type JsonValue,
   parseJsonText,
   type TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import {

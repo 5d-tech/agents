@@ -7,13 +7,13 @@ import {
   modelFaultMessage,
   readString,
   withModelAlias,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   type JsonObject,
   type JsonValue,
   parseJsonText,
   validSceneCspOrigin,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { appSource, decorateAppHtml } from "./app-sdk.ts";
 import {
   instantTemplate,

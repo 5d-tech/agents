@@ -8,7 +8,7 @@ import {
   AgentClient,
   type AgentEvent,
   type RequestEvent,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 const threadId = "4570bca6-6c2d-4d18-9ce0-d90de6bd9525";
 const agentPath = fileURLToPath(new URL("./agent.ts", import.meta.url));

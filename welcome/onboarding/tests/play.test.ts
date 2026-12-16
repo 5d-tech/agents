@@ -3,7 +3,7 @@
 // read back from the log, checked.
 
 import { expect, test } from "bun:test";
-import type { AgentEvent, JsonValue } from "portal-protocol/v1";
+import type { AgentEvent, JsonValue } from "@portal-protocol/core/v1";
 import type { Outcome, PartIO } from "../part.ts";
 import {
   PLAY_EVENT,

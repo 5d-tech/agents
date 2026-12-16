@@ -16,8 +16,8 @@
 
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isRecord, readNumber } from "axe-kit";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { isRecord, readNumber } from "@5d-tech/agent-core";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 
 const src = process.argv[2];
 if (!src) throw new Error("usage: bun coast.ts <earth-lands map.geo.json>");

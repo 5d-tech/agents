@@ -5,8 +5,8 @@
 
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { isRecord, readNumber, readString } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { Kernel } from "../src/pen/kernel.ts";
 import { readNpz } from "../src/pen/npz.ts";
 import { Pen } from "../src/pen/pen.ts";

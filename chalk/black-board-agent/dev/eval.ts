@@ -11,7 +11,7 @@ import { mkdirSync } from "node:fs";
 import { launchChrome } from "@agency/chalk/dev/chrome";
 import { boardStrokes, inkMs } from "@agency/chalk/raster";
 import { FIX_SPEEDUP } from "@agency/chalk/strokes";
-import { AgentClient, type AgentEvent } from "portal-protocol/v1";
+import { AgentClient, type AgentEvent } from "@portal-protocol/core/v1";
 import {
   fields,
   readDraw,

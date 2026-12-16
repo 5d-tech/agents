@@ -115,7 +115,7 @@ See Sign in during a turn for the message order.
 
 ## SDK helpers and example
 
-`portal-protocol/v1` exports helpers for the wire rules (pinned by `portal/specs/auth-vectors.json`):
+`@portal-protocol/core/v1` exports helpers for the wire rules (pinned by `portal/specs/auth-vectors.json`):
 
 - `protocolRoot`, `protectedResourceMetadataUrl`, and `authorizationServerMetadataUrls`
 - `bearerChallenge` and `parseBearerChallenge`

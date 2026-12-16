@@ -9,7 +9,7 @@
 //
 // Keep the bearer out of logs.
 
-import { picAccessFrom } from "axe-kit";
+import { picAccessFrom } from "@5d-tech/agent-core";
 import {
   type JsonRecord,
   parseJson,

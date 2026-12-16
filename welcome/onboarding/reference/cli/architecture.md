@@ -37,7 +37,7 @@ A profile is a saved choice. A PIC session is the access a particular run receiv
 | Profile | Who opens the session | When to choose it |
 | --- | --- | --- |
 | Agency | AEX uses your Agency sign-in to request a session for the agent. | You want a ready-made setup. |
-| Configured | AEX uses pic-kit to assemble providers on your machine. It can delegate models or context to Agency. | You want to choose providers, credentials or memory without writing code. |
+| Configured | AEX uses @pic-protocol/core to assemble providers on your machine. It can delegate models or context to Agency. | You want to choose providers, credentials or memory without writing code. |
 | Custom | AEX calls your trusted module's `launch(input)` or connects to a session your server already provisioned. | You need routing by alias, your own policy or an existing PIC service. |
 
 A configured split sends **all** model aliases to one side and keeps context together on the other. The story example needs a custom module. It opens Agency with `art` excluded, binds `art` to OpenRouter and returns a single session with both sets of aliases. Agency still handles memory and approvals. Either model provider can see context the agent includes in its requests.

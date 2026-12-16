@@ -3,7 +3,7 @@
 // asking (it was preloaded), "Let's begin!" after Agency asked to okay it.
 
 import { expect, test } from "bun:test";
-import type { TurnOutputContext } from "portal-protocol/v1";
+import type { TurnOutputContext } from "@portal-protocol/core/v1";
 import { EMPTY_HANDOFF } from "../handoff.ts";
 import type { Outcome, PartIO } from "../part.ts";
 import { BEGIN_LINE } from "../parts/2-scene/lines.ts";

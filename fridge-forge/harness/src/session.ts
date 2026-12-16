@@ -13,18 +13,18 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import {
   brokerStreamRetry,
   type PiRuntime,
   runtimeMcpExtensions,
-} from "axe-kit/pi";
-import type { PiSessionRequest, SceneSlot } from "portal-protocol/pi";
+} from "@5d-tech/agent-core/pi";
+import type { PiSessionRequest, SceneSlot } from "@portal-protocol/core/pi";
 import {
   type JsonValue,
   parseJsonText,
   sceneFileUrlPath,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { DishPhotos } from "./dishPhoto.ts";
 
 /** The generic scene tools she keeps. The harness installs the kitchen

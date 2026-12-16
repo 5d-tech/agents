@@ -3,7 +3,7 @@
 // arrival, the reel, the finale) ride in the ops that play them, and the
 // scene sets them beside the blob.
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { QUICK_RULES } from "../../quick-reply.ts";
 
 /** In the scene's own chat, which looks like Agency's: boxed in. */

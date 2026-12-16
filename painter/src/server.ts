@@ -15,10 +15,10 @@ import {
   FilesRootStore,
   filesRootFrom,
   followPublishSpool,
-} from "axe-kit";
-import { connectPiRuntime, promptFiles } from "axe-kit/pi";
-import { bearerTokenFromEnv, parseJsonText } from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@5d-tech/agent-core";
+import { connectPiRuntime, promptFiles } from "@5d-tech/agent-core/pi";
+import { bearerTokenFromEnv, parseJsonText } from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import { createPainter, type PainterOptions } from "./painter.ts";
 
 /** The bundle root: parent of dist/ when built, or parent of src/ in dev. */

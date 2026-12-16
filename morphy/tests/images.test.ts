@@ -3,7 +3,7 @@
 // file, and URLs stay in data-src. The published images come from the log.
 
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent } from "portal-protocol/v1";
+import type { AgentEvent } from "@portal-protocol/core/v1";
 import {
   type ImageFetcher,
   pageImages,

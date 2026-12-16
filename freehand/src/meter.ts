@@ -1,7 +1,7 @@
 // Records observed resource use without choosing when the model should prune context.
 import { appendFile } from "node:fs/promises";
-import { isRecord, readNumber } from "axe-kit";
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import { isRecord, readNumber } from "@5d-tech/agent-core";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 
 /** Reads only reported, finite usage values; missing counts remain unknown. */
 export function reportedUsage(body: JsonValue | undefined) {

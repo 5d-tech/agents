@@ -10,7 +10,7 @@
 // resync snapshot; a snapshot part outside 0 <= part < of <= MAX_PARTS is
 // ignored and never grows the parts list.
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent, JsonValue } from "portal-protocol/v1";
+import type { AgentEvent, JsonValue } from "@portal-protocol/core/v1";
 import { type Beat, emptyBeat, type WireOp } from "../src/beat.ts";
 import {
   BEAT_EVENT,

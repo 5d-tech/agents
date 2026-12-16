@@ -8,8 +8,8 @@
 // onboarding/stage/beat/; the globe's live look-up is in ../3-expanse/
 // (visit.ts, spot.ts: Wikipedia and the runtime's web search).
 
-import { readString } from "axe-kit";
-import type { JsonObject } from "portal-protocol/v1";
+import { readString } from "@5d-tech/agent-core";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { openOps } from "../../beat/part.ts";
 import type { Outcome, PartIO } from "../../part.ts";
 import { RALLY } from "../../score.ts";

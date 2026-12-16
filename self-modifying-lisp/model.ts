@@ -13,13 +13,13 @@ import {
   readPicInfo,
   readString,
   runtimeAccessFrom,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   eventsBeforeTurn,
   parseJsonText,
   type TurnOutputContext,
   transcriptFromEvents,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { bootLisp } from "./image.ts";
 
 type Lisp = ReturnType<typeof bootLisp>;

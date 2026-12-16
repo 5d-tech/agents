@@ -11,7 +11,7 @@
 //   the log fold applies the same op, so a reload rebuilds the same table
 //   "Stop" aborts the run; a model fault ends it quietly
 
-import type { AgentEvent } from "portal-protocol/v1";
+import type { AgentEvent } from "@portal-protocol/core/v1";
 import type { CompleteTools, ToolChatMessage } from "../../../agent/model.ts";
 import type { SessionState } from "../../../agent/state.ts";
 import { factNumbers, statedNumbers } from "../../../dealer/guard.ts";

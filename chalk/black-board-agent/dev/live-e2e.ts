@@ -2,7 +2,7 @@
 // first board event arrives, and what it was (instant control, model control,
 // or drawing). Sent back to back, as a user would while a drawing animates.
 //   bun dev/live-e2e.ts [baseUrl]
-import { AgentClient } from "portal-protocol/v1";
+import { AgentClient } from "@portal-protocol/core/v1";
 import {
   CONTROL_EVENT,
   currentSceneId,

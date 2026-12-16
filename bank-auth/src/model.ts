@@ -2,7 +2,7 @@
 // shows the details for confirmation before the agent checks the grant.
 
 import { Database } from "bun:sqlite";
-import { parseJsonText, TurnFailedError, type Usage } from "portal-protocol/v1";
+import { parseJsonText, TurnFailedError, type Usage } from "@portal-protocol/core/v1";
 import { z } from "zod";
 
 const SYSTEM = `You are Example Bank's assistant. Everything is fictional play money.

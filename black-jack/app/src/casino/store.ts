@@ -1,7 +1,7 @@
 // Which table the player sits at, from the agent's casino.state (never from
 // the URL or local memory), and the floor's list of tables.
 
-import type { AgentEvent, SceneStatus } from "portal-protocol/v1";
+import type { AgentEvent, SceneStatus } from "@portal-protocol/core/v1";
 import { useSyncExternalStore } from "react";
 import {
   CASINO_STATE,

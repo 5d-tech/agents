@@ -15,8 +15,8 @@ import {
   testApp,
 } from "@5d-tech/scene-loop/testing";
 import { ChangeSet, Text } from "@codemirror/state";
-import type { RuntimeTools } from "axe-kit";
-import type { JsonValue } from "portal-protocol/v1";
+import type { RuntimeTools } from "@5d-tech/agent-core";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { type Static, type TSchema, Type } from "typebox";
 import { createBuffer } from "../src/app.ts";
 import {

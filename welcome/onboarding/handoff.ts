@@ -6,12 +6,12 @@
 // It's JSON, because the director records it in the conversation log, and a
 // reopened chat reads it back from there.
 
-import { isRecord, readNumber, readString } from "axe-kit";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
 import {
   type JsonObject,
   type JsonValue,
   parseJsonObjectText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 export type Handoff = {
   /** How they said it's going (part 1). */

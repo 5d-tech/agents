@@ -1,5 +1,5 @@
 // Trusted host script of the local scene host. It talks to the agent
-// with the real SDK client (`/sdk.js` is `portal-protocol/v1` bundled for the
+// with the real SDK client (`/sdk.js` is `@portal-protocol/core/v1` bundled for the
 // browser) and does what a scene-capable client must do:
 //
 //   - keep the durable log and find the current installation in it

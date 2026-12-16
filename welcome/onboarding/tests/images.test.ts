@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Browser } from "playwright-core";
-import type { JsonObject, TurnOutputContext } from "portal-protocol/v1";
+import type { JsonObject, TurnOutputContext } from "@portal-protocol/core/v1";
 import {
   close,
   deliver,

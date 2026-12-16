@@ -68,8 +68,7 @@ the panel played.
 
 ## Run it
 
-In a clone, run `bun install` at the repository root first. In the kit,
-run `bun install` in `croaker`. From `croaker`, build and
+Run `bun install` at the repository root first. From `croaker`, build and
 start the agent with your selected PIC profile.
 
 ```sh

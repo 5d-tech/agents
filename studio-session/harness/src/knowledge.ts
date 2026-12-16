@@ -9,7 +9,7 @@ import {
   defineTool,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { parseJsonText } from "portal-protocol/v1";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { Value } from "typebox/value";
 import { LIVE_SOUNDS } from "./sounds.ts";
 

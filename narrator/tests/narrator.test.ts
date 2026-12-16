@@ -13,7 +13,7 @@ import {
   type ContentBlock,
   type JsonObject,
   type JsonValue,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { PLAYER_HTML } from "../src/player.ts";
 
 const ANSWER = "Owls hunt at night. Their soft feathers make no sound.";

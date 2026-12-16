@@ -1,8 +1,8 @@
-# portal-protocol
+# @portal-protocol/core
 
 Build Portal clients and serve agents with a TypeScript session engine and event stream.
 
-`portal-protocol` is the TypeScript SDK for Portal. It has two sides: a server that makes your program an agent, and a client that talks to any agent. Import both from `portal-protocol/v1`, which runs under Bun, Node and in a browser.
+`@portal-protocol/core` is the TypeScript SDK for Portal. It has two sides: a server that makes your program an agent, and a client that talks to any agent. Import both from `@portal-protocol/core/v1`, which runs under Bun, Node and in a browser.
 
 **On the server,** you write one function, `runTurn`, and pass it to `createAgentServer`. The function gets the prompt and a context, and through the context it sends messages, reports tool calls and asks the person questions. The SDK does the rest of the protocol: the HTTP routes, the sessions, and the numbered event log, from which a client that reconnects replays the durable events it missed.
 
@@ -17,7 +17,7 @@ Connect a client and server walks through both sides.
 Save this as `server.ts` and start it with `bun server.ts`. Each turn sends the prompt back as one message. The server needs Bun because of `Bun.serve`. `agent.fetch` is a standard handler that takes a `Request` and returns a `Response`, so any server that accepts one will do.
 
 ```ts
-import { contentText, createAgentServer } from "portal-protocol/v1";
+import { contentText, createAgentServer } from "@portal-protocol/core/v1";
 
 const agent = createAgentServer({
   name: "echo",
@@ -42,7 +42,7 @@ Bun.serve({
 Run this in a separate process. Pass the agent's base URL and the client handles discovery and the event subscription.
 
 ```ts
-import { AgentClient } from "portal-protocol/v1";
+import { AgentClient } from "@portal-protocol/core/v1";
 
 const client = new AgentClient({ baseUrl: "http://127.0.0.1:8787" });
 const session = await client.createSession({ platform: "cli" });
@@ -62,4 +62,4 @@ Use `session.prompt("Hello, Portal.")` as an async iterator when you want to ren
 
 - The package README, `portal/packages/ts/README.md` in the kit, covers session recovery, files, scenes, and conformance tests.
 - Portal v1 specification and event reference describe the wire contract and event payloads.
-- `examples/one-file` in the kit has the echo agent, `examples/morphy` uses the `portal-protocol/pi` adapter, and `examples/bank-auth` shows a remote Portal server with OAuth sign-in (Authentication, Host a remote agent).
+- `examples/one-file` in the kit has the echo agent, `examples/morphy` uses the `@portal-protocol/core/pi` adapter, and `examples/bank-auth` shows a remote Portal server with OAuth sign-in (Authentication, Host a remote agent).

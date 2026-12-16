@@ -2,8 +2,8 @@
 // scripted chat completion.
 
 import { expect, test } from "bun:test";
-import { isRecord } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { createComplete, toolDefinitions } from "../src/model.ts";
 
 test("the model is offered exactly two tools", () => {

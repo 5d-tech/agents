@@ -10,8 +10,8 @@ import {
   defineTool,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { isRecord, readString } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 
 /** The packed docs in `dir`: the list of pages, and one page by its path. */
 export type Docs = {

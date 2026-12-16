@@ -12,7 +12,7 @@
 
 import type { JsonObject, JsonValue } from "@earendil-works/pi-ai";
 import type { ContextEvent } from "@earendil-works/pi-coding-agent";
-import { isRecord } from "axe-kit";
+import { isRecord } from "@5d-tech/agent-core";
 
 type Messages = ContextEvent["messages"];
 

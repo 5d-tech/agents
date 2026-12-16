@@ -17,7 +17,7 @@ import {
   readString,
   runtimeAccessFrom,
   withModelAlias,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   contentText,
   createAgentServer,
@@ -26,8 +26,8 @@ import {
   parseJsonText,
   type TurnOutputContext,
   transcriptFromEvents,
-} from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import { readTranscript } from "./context.ts";
 import { reportedUsage, trace } from "./meter.ts";
 import { presentationBridge } from "./presentation.ts";

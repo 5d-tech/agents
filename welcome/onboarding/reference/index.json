@@ -80,25 +80,25 @@
   {
     "path": "sdks/axe-kit",
     "section": "Build",
-    "title": "axe-kit",
+    "title": "@5d-tech/agent-core",
     "description": "Connect a running axe agent to the host's models, tools, session files, and approvals."
   },
   {
     "path": "sdks/pic-kit",
     "section": "Build",
-    "title": "pic-kit",
+    "title": "@pic-protocol/core",
     "description": "Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions."
   },
   {
     "path": "sdks/portal-protocol",
     "section": "Build",
-    "title": "portal-protocol",
+    "title": "@portal-protocol/core",
     "description": "Build Portal clients and serve agents with a TypeScript session engine and event stream."
   },
   {
     "path": "sdks/axe-protocol",
     "section": "Build",
-    "title": "axe-protocol",
+    "title": "@axe-protocol/core",
     "description": "Build Node.js tooling that parses axe manifests and creates, validates, or unpacks agent files."
   },
   {

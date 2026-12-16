@@ -1,7 +1,7 @@
 // Shell clients for presentation and runtime discovery; neither adds a model tool schema.
 import { resolve } from "node:path";
-import { isRecord } from "axe-kit";
-import { type JsonObject, parseJsonText } from "portal-protocol/v1";
+import { isRecord } from "@5d-tech/agent-core";
+import { type JsonObject, parseJsonText } from "@portal-protocol/core/v1";
 
 const [action, path, name, argument] = process.argv.slice(2);
 let body: JsonObject | undefined;

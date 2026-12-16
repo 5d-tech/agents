@@ -22,7 +22,7 @@ import { Player } from "@agency/chalk/canvas/player";
 import { COMMAND_HELP } from "@agency/chalk/commands";
 import { num } from "@agency/chalk/num";
 import { type Control, clampPace } from "@agency/chalk/ops";
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import {
   fields,
   readControls,

@@ -19,7 +19,7 @@
 // Everything after the scene starts is one installation: a second
 // `setScene` would ask the person for approval again.
 
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import type {
   AgentEvent,
   JsonObject,
@@ -27,7 +27,7 @@ import type {
   SceneDefinition,
   SceneView,
   TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { Outcome, Stage } from "../engine/harness/src/stage.ts";
 import {
   ASIDE,

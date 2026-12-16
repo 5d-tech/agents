@@ -4,7 +4,7 @@
 // It also holds what the person typed and ticked (fields.ts).
 
 import { type HTMLElement, parse } from "node-html-parser";
-import type { AgentEvent, JsonValue } from "portal-protocol/v1";
+import type { AgentEvent, JsonValue } from "@portal-protocol/core/v1";
 import { DATA_ID, dataText, parseData } from "./app-data.ts";
 import {
   applyFieldState,

@@ -1,5 +1,5 @@
 // Trusted script of the dev scene host. Uses only the protocols SDK
-// (`/sdk.js` is portal-protocol/v1 bundled for the browser):
+// (`/sdk.js` is @portal-protocol/core/v1 bundled for the browser):
 //
 //   - keeps the durable log; finds the current installation
 //     (`currentSceneInstallation`)

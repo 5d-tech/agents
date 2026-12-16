@@ -8,8 +8,8 @@ this one and wins where they differ.
 
 The protocols, their specs, the `aex` CLI and the `build-agent` skill are in
 [5d-tech/protocols](https://github.com/5d-tech/protocols). The SDKs
-(`portal-protocol`, `axe-protocol`, `axe-kit`, `@5d-tech/scene-loop`,
-`pic-kit`) are in [5d-tech/packages](https://github.com/5d-tech/packages)
+(`@portal-protocol/core`, `@axe-protocol/core`, `@5d-tech/agent-core`, `@5d-tech/scene-loop`,
+`@pic-protocol/core`) are in [5d-tech/packages](https://github.com/5d-tech/packages)
 and come from npm here. A bug in an SDK is fixed there, not patched here.
 
 ## Other folders
@@ -43,7 +43,7 @@ changed pass. Say which checks you ran.
 ## Conventions
 
 - **Never put contributor docs inside a bundle folder.** `promptFiles` in
-  `axe-kit/pi` loads a bundle's `AGENTS.md` as the agent's system prompt,
+  `@5d-tech/agent-core/pi` loads a bundle's `AGENTS.md` as the agent's system prompt,
   and `aex pack` ships every file the `files` allowlist admits. Keep notes
   for coding agents beside the bundle folder, as `angie/AGENTS.md` sits
   beside `angie/bundle/`.

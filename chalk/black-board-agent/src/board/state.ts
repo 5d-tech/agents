@@ -7,7 +7,7 @@
 import { Drawing, type Item } from "@agency/chalk/drawing";
 import type { TexRenderer } from "@agency/chalk/ink";
 import type { Statement } from "@agency/chalk/svg";
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import {
   fields,
   readControls,

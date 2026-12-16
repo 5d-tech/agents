@@ -22,7 +22,7 @@ Type `Hello Portal`. The agent replies `You said: Hello Portal`. Stop the server
 The server uses `createAgentServer` to implement `runTurn` and serves the returned Fetch handler over HTTP. A TypeScript client can use the same base URL:
 
 ```ts
-import { AgentClient } from "portal-protocol/v1";
+import { AgentClient } from "@portal-protocol/core/v1";
 
 const agent = new AgentClient({ baseUrl: "http://127.0.0.1:8787" });
 const session = await agent.createSession();

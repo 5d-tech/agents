@@ -12,8 +12,8 @@
 // Opened outside a scene host (straight from a file), the cockpit runs alone
 // with a random emergency and no controller, which is handy for development.
 
-import { isRecord, readString } from "axe-kit";
-import type { AgentEvent, JsonValue, SceneWindowApi } from "portal-protocol/v1";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import type { AgentEvent, JsonValue, SceneWindowApi } from "@portal-protocol/core/v1";
 import {
   alphaForLevel,
   type Conditions,

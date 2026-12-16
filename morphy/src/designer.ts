@@ -16,8 +16,8 @@ import {
   type ModelAccess,
   modelFaultMessage,
   readString,
-} from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { seconds, timingLine } from "./timing.ts";
 import {
   LAYOUTS,

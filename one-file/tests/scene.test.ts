@@ -1,7 +1,7 @@
 // The one-file scene app, driven as its scene would drive it.
 
 import { afterAll, expect, test } from "bun:test";
-import { fakeModelBroker, openScene, serveFetch } from "axe-kit/testing";
+import { fakeModelBroker, openScene, serveFetch } from "@5d-tech/agent-core/testing";
 import { createAgent } from "../scene.ts";
 
 const broker = await fakeModelBroker({ reply: () => "Buy milk first." });

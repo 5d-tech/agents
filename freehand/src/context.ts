@@ -1,6 +1,6 @@
 // Validates model-editable working memory independently of Portal's event log.
-import { type ChatMessage, isRecord, readString } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { type ChatMessage, isRecord, readString } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 
 /** Reads a complete text-only Chat Completions transcript with paired tool calls. */
 export function readTranscript(text: string): ChatMessage[] {

@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { TurnOutputContext } from "portal-protocol/v1";
+import type { TurnOutputContext } from "@portal-protocol/core/v1";
 
 /** What publishing needs from a turn. */
 export type SamplePublisher = Pick<

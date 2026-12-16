@@ -34,7 +34,7 @@ That is the whole request. It gives the agent nothing yet. It tells the host wha
 
 A granted capability reaches your program as a tool. Your program offers the tool to the model, and runs it when the model asks.
 
-In `src/agent.ts`, add four names to the import from `axe-kit`:
+In `src/agent.ts`, add four names to the import from `@5d-tech/agent-core`:
 
 ```ts
 import {
@@ -43,7 +43,7 @@ import {
   pendingToolCalls,
   runtimeAccessFrom,
   // ...the names that are already there
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 ```
 
 Then find the model call in `runTurn`:
@@ -133,11 +133,11 @@ The code has three parts:
 2. **It offers `web_search` to the model,** if it is there.
 3. **It loops.** When the model asks for a search, the program runs it through the host, adds the result to the messages, and asks the model again. When the model answers in words, the loop ends. On the third round the program asks without the tool, so a model that keeps asking still has to answer.
 
-Three helpers from `axe-kit` do the reading. `pendingToolCalls` lists the tools the model asked for in its reply. `echoOf` returns that reply in the form to send back to the model, or nothing when the model asked for no tool. `awaitingApproval` is true when the host is holding the call for the owner's decision. The program then makes the same call again every few seconds, and the host answers it once the owner has decided.
+Three helpers from `@5d-tech/agent-core` do the reading. `pendingToolCalls` lists the tools the model asked for in its reply. `echoOf` returns that reply in the form to send back to the model, or nothing when the model asked for no tool. `awaitingApproval` is true when the host is holding the call for the owner's decision. The program then makes the same call again every few seconds, and the host answers it once the owner has decided.
 
 This is the loop from What is an agent?. The model never runs anything. It asks, and your program decides.
 
-This loop is the shortest one that works. A finished agent also handles a tool that fails, and tells the person when it is waiting for them. axe-kit has helpers for both.
+This loop is the shortest one that works. A finished agent also handles a tool that fails, and tells the person when it is waiting for them. @5d-tech/agent-core has helpers for both.
 
 ## Grant it
 
