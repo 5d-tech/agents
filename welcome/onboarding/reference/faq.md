@@ -26,7 +26,7 @@ Portal is how a client talks to a running agent: commands, streamed events and s
 
 ### Can I use them without Agency?
 
-Yes. A Portal server runs anywhere that can serve HTTP. The kit's echo example runs with no model, no virtual machine and no account. An axe agent brings its own program, named by the manifest's `entrypoint`, so you choose the harness and the language.
+Yes. A Portal server runs anywhere that can serve HTTP. The echo example runs with no model, no virtual machine and no account. An axe agent brings its own program, named by the manifest's `entrypoint`, so you choose the harness and the language.
 
 With a local PIC profile, `aex` can supply models, memory and services such as web search on your computer. A direct `--api-url` run supplies model access alone.
 
@@ -42,7 +42,7 @@ Once `aex` is installed, you can run a local agent without signing in. Run `aex 
 
 Not for your own agent. `aex` needs Node.js 22 or later, and the starter builds with `npm`. The agent runs with Bun inside the virtual machine, which `aex` supplies.
 
-You need Bun on your machine only to run the kit's examples directly, such as Tally and the echo server.
+You need Bun on your machine only to run the [example agents](https://github.com/5d-tech/agents) directly, such as Tally and the echo server.
 
 ### Which machines can run an agent locally?
 
@@ -50,7 +50,7 @@ You need Bun on your machine only to run the kit's examples directly, such as Ta
 
 ### Where are the SDK packages?
 
-Both the kit and the `aex-cli` npm package include the SDK tarballs under `sdk/`. `aex init` copies the ones the starter needs into the project's `vendor/` folder. After a kit upgrade, run `aex sdk update` in the project, then `npm install`. Use the tarballs
+On npm. `aex init` adds the ones the starter needs to the project's `package.json`, at the versions that `aex` was built with. After you upgrade `aex`, run `aex sdk update` in the project, then `npm install`. Install the packages
 
 ### Can I read the docs offline, or as Markdown?
 

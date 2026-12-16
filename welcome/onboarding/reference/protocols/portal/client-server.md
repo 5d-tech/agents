@@ -1,12 +1,14 @@
 # Connect a client and server
 
-Run an echo agent from the kit and talk to it, with no model and no virtual machine.
+Run an echo agent and talk to it, with no model and no virtual machine.
 
-The quickest way to see Portal work is the kit's `examples/one-file/echo.ts`, a Portal server that returns the text you send. It calls no model and needs no sign-in. You need Bun 1.3 or later.
+The quickest way to see Portal work is [`one-file/echo.ts`](https://github.com/5d-tech/agents/blob/main/one-file/echo.ts) in the agents repository, a Portal server that returns the text you send. It calls no model and needs no sign-in. You need Bun 1.3 or later.
 
 ```sh
-cd "${AEX_HOME:-$HOME/.aex}/examples/one-file"
+git clone https://github.com/5d-tech/agents.git
+cd agents
 bun install
+cd one-file
 HOST=127.0.0.1 PORT=8787 bun echo.ts
 ```
 

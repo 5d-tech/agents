@@ -8,14 +8,13 @@ The bridge serves both `/portal.v1` and the AgentRPC alias `/agentrpc.v1`.
 
 ## Build and run an axe bundle
 
-From the repository root, after `bun install`:
+From the repository root, after `bun install`, with `aex` installed (from the aex kit, or built in a clone of [5d-tech/packages](https://github.com/5d-tech/packages)):
 
 ```sh
 bun --filter @agency/codex-example build
-bun --filter aex-cli build
-node cli/dist/aex.mjs pack codex -o codex/dist/codex.axe
-node cli/dist/aex.mjs check codex/dist/codex.axe
-node cli/dist/aex.mjs run codex/dist/codex.axe
+aex pack codex -o codex/dist/codex.axe
+aex check codex/dist/codex.axe
+aex run codex/dist/codex.axe
 ```
 
 The build verifies and stages Codex CLI 0.172.0 for Linux x64 and arm64. To
@@ -49,8 +48,7 @@ to change the listener. Codex defaults to a read-only sandbox. Pass
 
 ```sh
 # Terminal 2
-bun --filter aex-cli build
-node cli/dist/aex.mjs chat http://127.0.0.1:4749
+aex chat http://127.0.0.1:4749
 ```
 
 Ask Codex to inspect the repository. While a turn is active, type

@@ -10,16 +10,16 @@ This walkthrough uses the kit and an Agency login, as in Create your first agent
 
 ## Start a project
 
-Create a new agent, and add scene-loop to it from the kit:
+Create a new agent, and add scene-loop to it:
 
 ```sh
 aex init duet
 cd duet
-cp "${AEX_HOME:-$HOME/.aex}"/sdk/5d-tech-scene-loop-*.tgz vendor/
-npm install ./vendor/5d-tech-scene-loop-*.tgz typebox@1.3.27
+SDK=$(node -p 'require("./package.json").dependencies["@portal-protocol/core"]')
+npm install --save-exact "@5d-tech/scene-loop@$SDK" typebox@1.3.27
 ```
 
-The last two lines copy the scene-loop package into `vendor/`, beside the other SDK packages, and install it. `typebox` describes the arguments of each action, and this is the version scene-loop uses.
+The last two lines install scene-loop from npm, at the same version as the SDK packages `aex init` added. `typebox` describes the arguments of each action, and this is the version scene-loop uses.
 
 ## Ask for a model that can use tools
 
@@ -260,6 +260,6 @@ That is what a scene gives you: the agent is whatever its page shows and its act
 ## Next
 
 - scene-loop covers state that survives a restart, timers, longer tasks, and testing an agent without a model.
-- The kit's `examples` folder has finished scenes to run and read. `duet` is this piano, with tests, and `tally` is the smallest.
+- The [agents repository](https://github.com/5d-tech/agents) has finished scenes to run and read. [`duet`](https://github.com/5d-tech/agents/tree/main/duet) is this piano, with tests, and [`tally`](https://github.com/5d-tech/agents/tree/main/tally) is the smallest.
 - Publish your agent so other people can meet it.
 - Host a remote agent to serve Portal from your own infrastructure and sign people in with OAuth.

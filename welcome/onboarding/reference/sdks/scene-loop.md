@@ -86,7 +86,7 @@ if (import.meta.main) {
 }
 ```
 
-`sceneApp` declares the app, and `serveApp` turns it into a Portal agent. Put this in `src/agent.ts` of a project from `aex init`, then build and run it like any other agent: `npm run build` and `aex run . --web`. Use the tarballs shows how to add the package to the project.
+`sceneApp` declares the app, and `serveApp` turns it into a Portal agent. Put this in `src/agent.ts` of a project from `aex init`, then build and run it like any other agent: `npm run build` and `aex run . --web`. Install the packages shows how to add the package to the project.
 
 A few rules that the example shows:
 
@@ -117,7 +117,7 @@ Your code decides. An event that only changes the state calls no model. The mode
 
 - **A turn.** `loop.turn(text)` queues a turn in the conversation, using `turns.model`. Nothing waits for it. Its answer is the agent's message, and the tools it calls run your handlers.
 - **A task.** A task can call any model alias in the background.
-- **A decision.** `loop.decide` asks a small, fast model one typed question inside a handler, such as "is this message a command or a question?" See `examples/triage` in the kit.
+- **A decision.** `loop.decide` asks a small, fast model one typed question inside a handler, such as "is this message a command or a question?" See [`triage`](https://github.com/5d-tech/agents/tree/main/triage) in the agents repository.
 
 By default, a chat message from the person is a turn. To decide yourself, add a `prompt` handler at the top level of the app, beside `events`. A string it returns is the reply, with no model call. To hand the message to the model, call `loop.turn`.
 
@@ -209,26 +209,30 @@ Put test files under `src/`, so that `npx tsc --noEmit` checks them too.
 
 ## Try one with no account
 
-This is a second way to run a scene app, for the kit's own examples. They run in a small local page, with a scripted model, no sign-in and no virtual machine. You need Bun 1.3 or later.
+This is a second way to run a scene app, for the example agents in the [agents repository](https://github.com/5d-tech/agents). They run in a small local page, with a scripted model, no sign-in and no virtual machine. You need Bun 1.3 or later.
 
 ```sh
-cd "${AEX_HOME:-$HOME/.aex}/examples/tally"
+git clone https://github.com/5d-tech/agents.git
+cd agents
 bun install
+cd tally
 bun run dev -- --fake-model
 ```
 
-Open `http://localhost:4760`, approve the scene, and click the button. Run the examples in place, since they use the kit's local scene host, and keep your own projects outside the kit.
+Open `http://localhost:4760`, approve the scene, and click the button. Run the examples inside the clone, since they use its local scene host.
 
-## Examples in the kit
+## Examples
 
-- `examples/tally` is the smallest app: events, a view, and a turn.
-- `examples/duet` is the piano from Give it a world: the person and the model play it with one event.
-- `examples/cube` is a cube in 3D that the keys and the model both move.
-- `examples/triage` is an inbox where a decision routes each message to code or to the model.
-- `examples/assistant` has to-dos and reminders, with timers and background tasks.
-- `examples/croaker` is a character in a three.js scene.
+These are in the agents repository:
+
+- [`tally`](https://github.com/5d-tech/agents/tree/main/tally) is the smallest app: events, a view, and a turn.
+- [`duet`](https://github.com/5d-tech/agents/tree/main/duet) is the piano from Give it a world: the person and the model play it with one event.
+- [`cube`](https://github.com/5d-tech/agents/tree/main/cube) is a cube in 3D that the keys and the model both move.
+- [`triage`](https://github.com/5d-tech/agents/tree/main/triage) is an inbox where a decision routes each message to code or to the model.
+- [`assistant`](https://github.com/5d-tech/agents/tree/main/assistant) has to-dos and reminders, with timers and background tasks.
+- [`croaker`](https://github.com/5d-tech/agents/tree/main/croaker) is a character in a three.js scene.
 
 ## Reference
 
-- The package README, `axe/packages/scene-loop/README.md` in the kit, has the full API: turn modes, modules, timers that wake a sleeping agent, approvals, and a shell for the model.
+- The [package README](https://github.com/5d-tech/packages/blob/main/packages/scene-loop/README.md) has the full API: turn modes, modules, timers that wake a sleeping agent, approvals, and a shell for the model.
 - Scenes in Portal describes what goes over the wire.

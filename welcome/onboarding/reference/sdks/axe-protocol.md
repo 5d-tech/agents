@@ -1,4 +1,4 @@
-# @axe-protocol/core
+# "@axe-protocol/core"
 
 Build Node.js tooling that parses axe manifests and creates, validates, or unpacks agent files.
 
@@ -54,5 +54,5 @@ If you write a host, `@axe-protocol/core` exports the PIC compatibility date as 
 
 ## Reference
 
-- The package README, `axe/packages/ts/README.md` in the kit, lists the package exports and their source files.
+- The [package README](https://github.com/5d-tech/packages/blob/main/packages/axe-protocol/README.md) lists the package exports and their source files.
 - axe agent file format defines manifest fields, archive layout, and validation rules.
