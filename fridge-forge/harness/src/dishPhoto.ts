@@ -28,8 +28,8 @@ import {
   readNumber,
   readString,
 } from "@5d-tech/agent-core";
-import jpeg from "jpeg-js";
 import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
+import jpeg from "jpeg-js";
 
 const OPENVERSE = "https://api.openverse.org/v1";
 /** Openverse asks API users to say who they are. */

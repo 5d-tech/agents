@@ -13,7 +13,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { modelAccessFrom, stopOnSignals, withModelAlias } from "@5d-tech/agent-core";
+import {
+  modelAccessFrom,
+  stopOnSignals,
+  withModelAlias,
+} from "@5d-tech/agent-core";
 import { createAgentServer } from "@portal-protocol/core/v1";
 import { penAgent } from "./agent.ts";
 import { createComplete } from "./model.ts";

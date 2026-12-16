@@ -7,7 +7,6 @@
 //   AGRT_AUTH_TOKEN=... bun chess/agent.ts [--port 4748]
 
 import { picAccessFrom } from "@5d-tech/agent-core";
-import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 import {
   type AgentEvent,
   type AgentServer,
@@ -20,6 +19,7 @@ import {
   promptText,
   textBlock,
 } from "@portal-protocol/core/v1";
+import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 
 const FILES = "abcdefgh";
 const STATE_NOTICE = "chess.fen";

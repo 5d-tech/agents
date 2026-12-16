@@ -10,7 +10,6 @@
 // harness (direct.ts) decides from it: a fix round, a look round, show it, or
 // give up. Everything is in the log, so the state is rebuilt from it.
 
-import { type AnyNode, parse, type SourceLocation } from "acorn";
 import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
 import {
   type AgentEvent,
@@ -18,6 +17,7 @@ import {
   type JsonValue,
   parseJsonText,
 } from "@portal-protocol/core/v1";
+import { type AnyNode, parse, type SourceLocation } from "acorn";
 import { STAGE_EVENT } from "./stage.ts";
 
 /** What the host model writes when it asks for a creation. */

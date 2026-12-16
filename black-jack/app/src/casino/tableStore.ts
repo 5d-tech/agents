@@ -4,7 +4,11 @@
 // (which cards are still in the dealer's hand, which line is being said).
 // Replay applies the state at once, with no motion and no voice.
 
-import type { AgentEvent, JsonValue, SceneStatus } from "@portal-protocol/core/v1";
+import type {
+  AgentEvent,
+  JsonValue,
+  SceneStatus,
+} from "@portal-protocol/core/v1";
 import { useSyncExternalStore } from "react";
 import type { JsonRecord } from "../../../src/shared/json.ts";
 import type { Refusal, TableCue } from "../../../src/shared/table-cues.ts";

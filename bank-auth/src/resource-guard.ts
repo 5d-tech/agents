@@ -15,15 +15,15 @@
 // can ask "who is this, and what did they grant?" with `principal(sessionId)`.
 
 import {
-  requestToResourceInput,
-  verifyAccessTokenRequest,
-} from "better-auth/oauth2";
-import {
   type AgentServer,
   bearerChallenge,
   isValidSessionId,
   protocolRoot,
 } from "@portal-protocol/core/v1";
+import {
+  requestToResourceInput,
+  verifyAccessTokenRequest,
+} from "better-auth/oauth2";
 import { z } from "zod";
 
 export interface Principal {

@@ -10,8 +10,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { Browser, Page } from "playwright-core";
 import type { JsonObject } from "@portal-protocol/core/v1";
+import type { Browser, Page } from "playwright-core";
 import {
   close,
   deliver,

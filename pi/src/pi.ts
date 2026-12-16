@@ -19,7 +19,10 @@ import {
   streamRetry,
   triggers,
 } from "@5d-tech/agent-core/pi";
-import type { PiAgentServer, PiAgentServerOptions } from "@portal-protocol/core/pi";
+import type {
+  PiAgentServer,
+  PiAgentServerOptions,
+} from "@portal-protocol/core/pi";
 
 export type PiProxyOptions = {
   runtime: PiRuntime;

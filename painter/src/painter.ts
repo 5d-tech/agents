@@ -14,7 +14,10 @@ import {
   type PiRuntime,
   streamRetry,
 } from "@5d-tech/agent-core/pi";
-import type { PiAgentServer, PiAgentServerOptions } from "@portal-protocol/core/pi";
+import type {
+  PiAgentServer,
+  PiAgentServerOptions,
+} from "@portal-protocol/core/pi";
 
 export type PainterOptions = {
   runtime: PiRuntime;

@@ -4,7 +4,11 @@
 // reading on).
 
 import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
-import type { AgentEvent, JsonObject, JsonValue } from "@portal-protocol/core/v1";
+import type {
+  AgentEvent,
+  JsonObject,
+  JsonValue,
+} from "@portal-protocol/core/v1";
 
 /** `value` as the JSON a client or the scene receives: written as text and
  * read back, so it is exactly what `JSON.stringify` sends. */

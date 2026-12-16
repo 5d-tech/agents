@@ -3,8 +3,8 @@
 // not exist, and describe the current screen to the model in a few lines.
 // It also holds what the person typed and ticked (fields.ts).
 
-import { type HTMLElement, parse } from "node-html-parser";
 import type { AgentEvent, JsonValue } from "@portal-protocol/core/v1";
+import { type HTMLElement, parse } from "node-html-parser";
 import { DATA_ID, dataText, parseData } from "./app-data.ts";
 import {
   applyFieldState,

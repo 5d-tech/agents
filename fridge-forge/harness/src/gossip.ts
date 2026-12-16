@@ -19,7 +19,10 @@ import {
   withModelAlias,
 } from "@5d-tech/agent-core";
 import type { SceneSlot } from "@portal-protocol/core/pi";
-import type { CustomTurnContext, TurnOutputContext } from "@portal-protocol/core/v1";
+import type {
+  CustomTurnContext,
+  TurnOutputContext,
+} from "@portal-protocol/core/v1";
 import { parseJsonText } from "@portal-protocol/core/v1";
 
 /** How long news stays fresh before we search again. */

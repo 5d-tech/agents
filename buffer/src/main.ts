@@ -6,8 +6,8 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { serveApp } from "@5d-tech/scene-loop";
 import { picAccessFrom } from "@5d-tech/agent-core";
+import { serveApp } from "@5d-tech/scene-loop";
 import { createBuffer, SCENE_FILE_ACCESS } from "./app.ts";
 
 // dist/agent.js and src/main.ts are both one folder below the agent's root.

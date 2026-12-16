@@ -3,7 +3,11 @@
 // shows, and the requests the agent makes of the scene.
 
 import { isRecord, readString } from "@5d-tech/agent-core";
-import type { AgentSession, JsonObject, JsonValue } from "@portal-protocol/core/v1";
+import type {
+  AgentSession,
+  JsonObject,
+  JsonValue,
+} from "@portal-protocol/core/v1";
 
 /** Returns this session's latest scene installation identity. */
 export function sceneId(session: AgentSession): string {

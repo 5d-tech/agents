@@ -11,12 +11,12 @@
 // `custom` event to the scene (PLAY_EVENT, which the scene ignores), so a
 // reopened chat carries on. Nothing opens before the welcome is over.
 
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
 import { Type } from "@earendil-works/pi-ai";
 import {
   defineTool,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
 import type {
   AgentEvent,
   JsonObject,

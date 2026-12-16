@@ -5,12 +5,12 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import { Type } from "@earendil-works/pi-ai";
 import {
   defineTool,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { isRecord, readString } from "@5d-tech/agent-core";
 import { parseJsonText } from "@portal-protocol/core/v1";
 
 /** The packed docs in `dir`: the list of pages, and one page by its path. */

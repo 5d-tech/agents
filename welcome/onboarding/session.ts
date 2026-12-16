@@ -8,6 +8,7 @@
 // (part 1) takes what's typed before the model sees it (`takePrompt`). Parts
 // that need the model for a line call it themselves (server.ts `oneLine`).
 
+import { brokerStreamRetry, type PiRuntime } from "@5d-tech/agent-core/pi";
 import {
   type AgentSession,
   createAgentSession,
@@ -16,7 +17,6 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { brokerStreamRetry, type PiRuntime } from "@5d-tech/agent-core/pi";
 import type { PiSessionRequest } from "@portal-protocol/core/pi";
 import { docsTools } from "./docs-tools.ts";
 

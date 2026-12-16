@@ -2,7 +2,12 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { type ChatMessage, isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import {
+  type ChatMessage,
+  isRecord,
+  readNumber,
+  readString,
+} from "@5d-tech/agent-core";
 import { type AgentEvent, parseJsonText } from "@portal-protocol/core/v1";
 import { readTranscript } from "./context.ts";
 

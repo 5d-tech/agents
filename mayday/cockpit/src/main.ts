@@ -13,7 +13,11 @@
 // with a random emergency and no controller, which is handy for development.
 
 import { isRecord, readString } from "@5d-tech/agent-core";
-import type { AgentEvent, JsonValue, SceneWindowApi } from "@portal-protocol/core/v1";
+import type {
+  AgentEvent,
+  JsonValue,
+  SceneWindowApi,
+} from "@portal-protocol/core/v1";
 import {
   alphaForLevel,
   type Conditions,

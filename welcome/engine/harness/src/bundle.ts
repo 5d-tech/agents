@@ -30,7 +30,11 @@
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agrtPublish, FilesRootStore, filesRootFrom } from "@5d-tech/agent-core";
+import {
+  agrtPublish,
+  FilesRootStore,
+  filesRootFrom,
+} from "@5d-tech/agent-core";
 import {
   formatFileReference,
   parseSceneBundle,

@@ -11,12 +11,12 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { serveApp } from "@5d-tech/scene-loop";
 import {
   aliasModelsFromManifest,
   modelAccessFrom,
   withModelAlias,
 } from "@5d-tech/agent-core";
+import { serveApp } from "@5d-tech/scene-loop";
 import { parseJsonText } from "@portal-protocol/core/v1";
 import { brokerDesignAsk, Designer } from "../designer.ts";
 import { createMorphy } from "./app.ts";

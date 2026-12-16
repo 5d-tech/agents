@@ -16,8 +16,8 @@
 //   - With a shell, a routine ("dance every ten seconds") is one model call:
 //     a command prints perform events, and the loop plays them.
 
-import { sceneApp } from "@5d-tech/scene-loop";
 import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { sceneApp } from "@5d-tech/scene-loop";
 import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { poseNote, SYSTEM } from "./prompt.ts";

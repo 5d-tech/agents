@@ -13,7 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { isRecord, readString } from "@5d-tech/agent-core";
 import { connectPiRuntime, type PiRuntime } from "@5d-tech/agent-core/pi";
-import { createPiAgentServer, type PiAgentServer } from "@portal-protocol/core/pi";
+import {
+  createPiAgentServer,
+  type PiAgentServer,
+} from "@portal-protocol/core/pi";
 import {
   type AgentEvent,
   type ContentBlock,

@@ -16,7 +16,6 @@
 //   (src/images.ts); an `<img>` reads one as `files/images/…`. One that does
 //   not load is hidden, and shown again when its file is added.
 
-import { marked } from "marked";
 import type {
   AgentEvent,
   ContentBlock,
@@ -24,6 +23,7 @@ import type {
   SceneStatus,
   SceneWindowApi,
 } from "@portal-protocol/core/v1";
+import { marked } from "marked";
 import {
   applyFieldState,
   checkable,

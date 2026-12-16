@@ -5,13 +5,13 @@
 // goes in it: the runtime's tools as an MCP server, stream retry, the
 // reasoning effort, and the canvas (canvas.ts) with its tools.
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   type AxeModule,
   type PiRuntime,
   runtimeTools,
   streamRetry,
 } from "@5d-tech/agent-core/pi";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { PiAgentServerOptions } from "@portal-protocol/core/pi";
 import { Canvas, type CanvasSource } from "./canvas.ts";
 import type { ImageFetcher } from "./images.ts";
