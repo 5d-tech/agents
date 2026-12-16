@@ -19,7 +19,7 @@ Create, run, check and publish agents from the command line.
 | `aex clear` | Archives your local development chats on Agency |
 | `aex config` | Shows and changes settings |
 | `aex doctor` | Checks sign-in, settings and the virtual machine |
-| `aex upgrade`, `aex sdk update` | Updates the kit, and a project's SDK packages |
+| `aex upgrade`, `aex sdk update` | Updates the kit, and a project's SDK versions |
 | `aex docs` | Serves these docs on your machine |
 | `aex completion <shell>` | Prints a completion script for zsh, bash or fish |
 
@@ -175,7 +175,7 @@ npm run build
 
 `aex upgrade` installs the host's kit if its version differs from yours. The installer copies saved sessions into the new kit and prints the path to the previous kit. Keep that backup until you've resumed the sessions you need.
 
-Run `aex sdk update` in each project to copy the new SDK packages into its `vendor/` folder.
+Run `aex sdk update` in each project to point its SDK packages at the versions the new `aex` was built with. In a project made by an earlier `aex`, it also deletes the old SDK tarballs from `vendor/`.
 
 `aex` tells you when a new kit is out: after a command, it prints one line. It checks at most once an hour, and only in a terminal. It never checks when the `CI` environment variable is set, or after `upgrade`, `login` and `logout`. Set `AEX_NO_UPDATE_CHECK=1` to turn the check off. `aex --version` shows the installed kit's version.
 

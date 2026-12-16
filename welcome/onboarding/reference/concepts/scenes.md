@@ -118,5 +118,5 @@ Every event that goes to the agent is a round trip over the network, even when n
 
 - Give it a world builds the piano, step by step, and runs it.
 - scene-loop is the SDK used above. Start here for any agent with a scene.
-- The kit's `examples` folder has scenes of several shapes to run and copy from.
+- The [agents repository](https://github.com/5d-tech/agents) has scenes of several shapes to run and copy from.
 - Scenes in Portal describes the events on the wire, for client authors and custom harnesses. The rules are in the Scenes section of the Portal specification.

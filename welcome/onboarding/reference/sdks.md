@@ -12,7 +12,7 @@ If your agent has any interface of its own, start with a scene app.
 
 You write a `sceneApp` with scene-loop: the state, the views that the scene shows, and the events that change the state. The person raises events from the scene, and the model raises them as tools. A click that only changes the state is answered by your code at once. An event that needs judgment starts a model turn. scene-loop is built on @portal-protocol/core and @5d-tech/agent-core, so you need all three.
 
-Start from Give it a world, or from `examples/tally` in the kit.
+Start from Give it a world, or from [`tally`](https://github.com/5d-tech/agents/tree/main/tally) in the agents repository.
 
 ## A chat agent
 
@@ -30,7 +30,7 @@ You call `createAxeAgent` from `@5d-tech/agent-core/pi` and list the modules you
 
 A Pi agent can show a scene too, and that suits a display the model updates now and then. But the model then handles every action in the scene, and each one takes from a few seconds to a minute. If the scene must respond at once, build a scene app.
 
-Start from `examples/one-file/pi.ts` in the kit. For an agent that makes or changes pictures, start from `examples/painter`.
+Start from [`one-file/pi.ts`](https://github.com/5d-tech/agents/blob/main/one-file/pi.ts) in the agents repository. For an agent that makes or changes pictures, start from [`painter`](https://github.com/5d-tech/agents/tree/main/painter).
 
 ## Your own server
 
@@ -38,7 +38,7 @@ Start from `examples/one-file/pi.ts` in the kit. For an agent that makes or chan
 
 You write the whole program. In TypeScript, @portal-protocol/core gives you the session engine and @5d-tech/agent-core gives you models and tools. In any other language, implement Portal from the specification. Any client that speaks Portal, the Agency app included, can then reach it.
 
-Start from `examples/one-file/echo.ts` in the kit, which is a complete agent in about twenty lines.
+Start from [`one-file/echo.ts`](https://github.com/5d-tech/agents/blob/main/one-file/echo.ts) in the agents repository, which is a complete agent in about twenty lines.
 
 ## If you are unsure
 
@@ -65,19 +65,19 @@ Whatever you choose, the agent should still work in a plain conversation. A pers
 
 @pic-protocol/core is the Node library `aex` uses to provide Personal Intelligence and Context (PIC) for local profiles. It connects the model broker and runtime MCP service to providers, memory and permissions. Install @pic-protocol/core separately in your host project. An agent using `@5d-tech/agent-core` can call the same interfaces on any compatible host.
 
-## Use the tarballs
+## Install the packages
 
-The kit and the `aex-cli` npm package include matching SDK tarballs under `sdk/`.
+The SDK packages are on npm. Their source is in the [packages repository](https://github.com/5d-tech/packages).
 
-`aex init` puts `@portal-protocol/core`, `@axe-protocol/core` and `@5d-tech/agent-core` in your project's `vendor/` folder and points `package.json` at them. Commit that folder, so the project builds anywhere.
+`aex init` adds `@portal-protocol/core` and `@5d-tech/agent-core` to your project's `package.json`, at the exact versions this `aex` was built with. Keep every SDK package at that one version.
 
-To add another package, copy its tarball from the kit and install it. For scene-loop:
+To add another package, install it at the same version. For scene-loop:
 
 ```sh
-cp "${AEX_HOME:-$HOME/.aex}"/sdk/5d-tech-scene-loop-*.tgz vendor/
-npm install ./vendor/5d-tech-scene-loop-*.tgz typebox@1.3.27
+SDK=$(node -p 'require("./package.json").dependencies["@portal-protocol/core"]')
+npm install --save-exact "@5d-tech/scene-loop@$SDK" typebox@1.3.27
 ```
 
 `typebox` is pinned to the version scene-loop uses.
 
-After you install a newer kit, run `aex sdk update` in your project, then `npm install`, and build again.
+After you upgrade `aex`, run `aex sdk update` in your project, then `npm install`, and build again. It moves the SDK packages your project names to the versions the new `aex` was built with. In a project made by an earlier `aex`, it also deletes the old SDK tarballs from `vendor/`.

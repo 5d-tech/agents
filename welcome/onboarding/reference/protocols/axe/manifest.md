@@ -57,7 +57,16 @@ Most agents run in the host's default guest. An agent that needs a larger one gi
 }
 ```
 
-This asks for 2 GiB of memory, 2 virtual CPUs, and a 16 GiB writable root disk. The disk is for the run, not persistent storage. Omit any field to use the host's default. A host that cannot meet a minimum refuses to launch and names that field. Older hosts ignore fields they don't recognize. See the file-format specification for the ranges.
+This asks for 2 GiB of memory, 2 virtual CPUs, and a 16 GiB writable root disk. Omit any field to use the host's default. A host that cannot meet a minimum refuses to launch and names that field. Older hosts ignore fields they don't recognize. See the file-format specification for the ranges.
+
+**Need files to survive a restart?** Increasing `diskMiB` only adds temporary space. Check `storage.enabled` in `pic://info/v3`. When enabled, read `storage.state.scope` and `storage.quotas` (under `config.files` in `rt://info` on v2).
+
+- Use `STATE_ROOT` for private data the host restores when the agent starts again. A write is kept only after the host saves it. Check `stateBytes` (the whole saved tree), `fileBytes` (each file), and `stateFiles` (the file count).
+- Use `FILES_ROOT` for uploads and files the person can open. Publish outputs before linking them. All of the session's files, uploads included, count toward `sessionFilesBytes`, and `sessionFileBytes` limits each file.
+
+`depth` caps path depth in both folders. The `rt://info` section of the Runtime MCP profile defines every quota.
+
+No manifest field asks for more storage. The host sets these quotas, so read them at runtime rather than assuming a value.
 
 ### Model types
 
@@ -81,7 +90,7 @@ An agent with a picture model asks for two aliases, one for its text model and o
 }
 ```
 
-A host that serves no model of a type cannot pin that alias. Each slot key, and the `languages` key of a `speech` slot, is in the file-format specification. `examples/painter` in the kit uses the manifest above, and `examples/narrator` has a `speech` alias that must speak English.
+A host that serves no model of a type cannot pin that alias. Each slot key, and the `languages` key of a `speech` slot, is in the file-format specification. [`painter`](https://github.com/5d-tech/agents/tree/main/painter) in the agents repository uses the manifest above, and [`narrator`](https://github.com/5d-tech/agents/tree/main/narrator) has a `speech` alias that must speak English.
 
 `network` is separate from `runtime`. It is `"none"` by default, which means the agent reaches only the host's own APIs. `"*"` asks for the open internet. The owner may turn the internet on at launch for an agent that says `"none"`.
 

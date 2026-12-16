@@ -31,7 +31,7 @@ For how agents use your models, memory and connected accounts, see Personal Inte
 You build with two tools:
 
 - aex, the command line for axe agents. It creates, runs, packs and publishes them.
-- The SDKs for TypeScript. The aex kit and the `aex-cli` npm package both include the SDK tarballs.
+- The SDKs for TypeScript. They are on npm.
 
 ## Getting started
 

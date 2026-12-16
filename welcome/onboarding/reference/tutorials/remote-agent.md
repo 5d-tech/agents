@@ -4,20 +4,20 @@ Run a Portal agent on your own server and sign people in to your service with OA
 
 The first four tutorials build `.axe` agents that run in a sandbox on an axe host such as `aex run` or Agency. Because Portal is plain HTTP and Server-Sent Events, you can also host an agent on your own server — beside your own database, APIs, and accounts — with no `agent.json`, no `.axe` file, and no virtual machine.
 
-In this tutorial you run a remote Portal server with OAuth sign-in from the kit (`examples/bank-auth`), inspect how the server verifies tokens and asks for access mid-conversation, and expose it at a public HTTPS URL so any Portal client can connect to it.
+In this tutorial you run a remote Portal server with OAuth sign-in ([`bank-auth`](https://github.com/5d-tech/agents/tree/main/bank-auth) in the agents repository), inspect how the server verifies tokens and asks for access mid-conversation, and expose it at a public HTTPS URL so any Portal client can connect to it.
 
 ## Before you start
 
 You need:
 
-- **The aex kit, installed** at `~/.aex` (or `$AEX_HOME`). Follow Getting started if you do not have it yet.
+- **Git**, to clone the [agents repository](https://github.com/5d-tech/agents).
 - **Bun 1.3 or later**, to run the example directly.
 
 You do not need an Agency account or a model API key for this walkthrough. Leave `OPENROUTER_API_KEY` unset for the local walkthrough. You can [enable model answers](#see-token-usage-for-a-model-answer) once you have tried the OAuth flow.
 
 ## Run the three roles locally
 
-`examples/bank-auth` models a bank whose own assistant answers general questions for anyone, and acts on a customer's accounts once they sign in. It has three independent pieces:
+`bank-auth` models a bank whose own assistant answers general questions for anyone, and acts on a customer's accounts once they sign in. It has three independent pieces:
 
 | Role | File | What it does |
 | --- | --- | --- |
@@ -25,11 +25,13 @@ You do not need an Agency account or a model API key for this walkthrough. Leave
 | Remote Portal agent | `src/agent.ts`, `src/resource-guard.ts` | An SDK `AgentServer` behind a guard that publishes protected-resource metadata, verifies JWTs, and binds each session to one subject. |
 | Portal client (host) | `src/client.ts`, `src/host.ts`, `src/oauth-client.ts` | Reads the card, runs OAuth 2.1 + PKCE in the browser, attaches and refreshes tokens, and answers `authorization` requests. |
 
-Install the example's dependencies once:
+Clone the agents repository and install its dependencies once:
 
 ```sh
-cd "${AEX_HOME:-$HOME/.aex}/examples/bank-auth"
+git clone https://github.com/5d-tech/agents.git
+cd agents
 bun install
+cd bank-auth
 ```
 
 Then start each role in its own terminal, from the same folder:
@@ -161,7 +163,7 @@ bun src/client.ts https://bank.examples.agency
 
 Use fictional details and a throwaway password. Everyone using the same demo login shares its balances and model allowance.
 
-To host your own copy, run `src/server.ts`. It serves the authorization server and the Portal agent on one origin. Keep the SQLite database under `.data/` on a persistent volume so accounts, registered clients and consents survive restarts. For Railway, see the deployment instructions in `examples/bank-auth/README.md`. Set `OPENROUTER_API_KEY` on the server if you want model answers.
+To host your own copy, run `src/server.ts`. It serves the authorization server and the Portal agent on one origin. Keep the SQLite database under `.data/` on a persistent volume so accounts, registered clients and consents survive restarts. For Railway, see the deployment instructions in the [example's README](https://github.com/5d-tech/agents/blob/main/bank-auth/README.md). Set `OPENROUTER_API_KEY` on the server if you want model answers.
 
 Expose port `4300` over HTTPS with a tunnel such as ngrok, and pass the tunnel's exact HTTPS origin as `PUBLIC_URL`:
 

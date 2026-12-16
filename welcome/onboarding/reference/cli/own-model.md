@@ -68,7 +68,7 @@ aex run . --pic lab
 
 The module exports an async `launch(input)` function. It runs on the host with your account's permissions. Register only code you trust. AEX saves an absolute file path. It imports the module at launch. Registering and listing profiles never executes it. You can change the path with `aex pic edit lab --module ./another.mjs`.
 
-For the story and illustrations example, start at the root of a protocols checkout with dependencies installed. Set `OPENROUTER_API_KEY` and `PIC_ART_MODEL` to your key and an available OpenRouter image model ID. Replace `./my-agent` with a local agent declaring the `art` image alias.
+For the story and illustrations example, start at the root of a [5d-tech/packages](https://github.com/5d-tech/packages) checkout with dependencies installed. Set `OPENROUTER_API_KEY` and `PIC_ART_MODEL` to your key and an available OpenRouter image model ID. Replace `./my-agent` with a local agent declaring the `art` image alias.
 
 ```sh
 bun build cli/examples/agency-images.mjs --target node --outfile ./my-pic.mjs

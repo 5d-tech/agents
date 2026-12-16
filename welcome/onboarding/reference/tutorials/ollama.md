@@ -121,7 +121,7 @@ Stop the agent with Ctrl+C in its server terminal when you're done.
 
 ## If the launch fails
 
-If npm cannot resolve an SDK dependency and you already have a protocols checkout with dependencies installed, you can build the same chat example from source. From the `local-chat` folder, set `PROTOCOLS` to the checkout path and run `bun build "$PROTOCOLS/examples/one-file/chat.ts" --target bun --outfile dist/agent.js`. Keep the starter's `agent.json`.
+If npm cannot resolve an SDK dependency and you already have a clone of the [agents repository](https://github.com/5d-tech/agents) with dependencies installed, you can build the same chat example from source. From the `local-chat` folder, set `AGENTS` to the clone's path and run `bun build "$AGENTS/one-file/chat.ts" --target bun --outfile dist/agent.js`. Keep the starter's `agent.json`.
 
 | Symptom | What to check |
 | --- | --- |

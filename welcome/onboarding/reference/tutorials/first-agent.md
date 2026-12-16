@@ -38,7 +38,7 @@ You now have a small project. Two files matter for now:
 - `src/agent.ts` is the agent. In under a hundred lines, it takes each message, calls the model once, and sends back the answer.
 - `agent.json` is the manifest. It names the agent, says what it needs from its host, and gives the command that starts it.
 
-The `vendor/` folder holds the SDK packages. Commit that folder with your code so everyone builds with the same versions. `README.md` describes every file.
+`package.json` names the SDK packages, `@portal-protocol/core` and `@5d-tech/agent-core`, at exact versions from npm, so everyone builds with the same versions. `README.md` describes every file.
 
 ## Build it
 

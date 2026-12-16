@@ -122,10 +122,10 @@ See Sign in during a turn for the message order.
 - `resourceMatches`, `isResourceMetadataUrl`, `isScopeString`, and `isValidSessionId`
 - `createAgentServer({ auth: { required, resourceMetadata }, ... })` adds an OAuth method to `endpoint.auth.methods` on the card
 
-Token verification and session-to-subject binding sit in a guard layer in front of `AgentServer`. The kit includes a complete worked example in `examples/bank-auth`.
+Token verification and session-to-subject binding sit in a guard layer in front of `AgentServer`. [`bank-auth`](https://github.com/5d-tech/agents/tree/main/bank-auth) in the agents repository is a complete worked example.
 
 ## Next
 
-- Host a remote agent walks through running and exposing `examples/bank-auth`, locally and at a public HTTPS URL.
+- Host a remote agent walks through running and exposing `bank-auth`, locally and at a public HTTPS URL.
 - Sign in during a turn shows the HTTP commands, SSE events, and OAuth exchange side by side.
 - Authentication in the Portal specification defines every normative requirement.

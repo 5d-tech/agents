@@ -1,4 +1,4 @@
-# @pic-protocol/core
+# "@pic-protocol/core"
 
 Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions.
 
@@ -10,11 +10,11 @@ If you just want to connect your accounts to `aex`, set up a local profile. The 
 
 ## Start a server locally
 
-Use Node 22 or later. Install the `@pic-protocol/core` library in your host project. If you're working from the protocols repository, run `bun install --frozen-lockfile` and `bun run pack:npm` at the root. Copy the matching `@axe-protocol/core` and `@pic-protocol/core` tarballs from `dist/npm/` into an empty directory and run these commands there.
+Use Node 22 or later. Install `@pic-protocol/core` and `@axe-protocol/core` from npm in your host project, at the same version. To follow along, run these commands in an empty directory.
 
 ```sh
 npm init -y
-npm install ./axe-protocol-*.tgz ./pic-kit-*.tgz
+npm install --save-exact @pic-protocol/core @axe-protocol/core
 ```
 
 The example checks both interfaces without an API key. The demo provider advertises one language model and rejects inference. It never contacts an external service.
@@ -159,7 +159,7 @@ For a local agent with an image alias called `art`, use `await input.openProfile
 
 AEX currently exposes only the built-in `agency` profile through `openProfile`, once per launch. AEX releases that session even if module startup fails. The default model stays with Agency. For a published reference, Agency checks the whole released manifest. Run the local bundle to delegate individual aliases.
 
-See the [complete OpenRouter example](https://github.com/5d-tech/protocols/blob/main/cli/examples/agency-images.mjs) and register the module in AEX.
+See the [complete OpenRouter example](https://github.com/5d-tech/packages/blob/main/cli/examples/agency-images.mjs) and register the module in AEX.
 
 ## Combine two PIC providers
 
