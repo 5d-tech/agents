@@ -1,4 +1,4 @@
-// Desktop 97 on the scene kit (`createSceneKit` in `axe-kit`): one
+// Desktop 97 on the scene kit (`createSceneKit` in `@5d-tech/agent-core`): one
 // persistent desktop, shared by the chats one server serves, and bounded
 // background workers that build apps while the desktop stays usable.
 //
@@ -25,7 +25,7 @@ import {
   readString,
   type SceneCall,
   type SceneKit,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   type AgentEvent,
   createAgentServer,
@@ -37,7 +37,7 @@ import {
   promptText,
   type SessionFileStore,
   textBlock,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { appSource } from "./app-sdk.ts";
 import {

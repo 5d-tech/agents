@@ -5,7 +5,7 @@ sandbox or an index. One Bun server serves the agent at `/portal.v1/*` and a
 small browser host beside it: a chat box, an approval dialog, and the scene
 in a sandboxed frame. The frame and its bridge are the SDK's
 `mountSceneFrame`, the same bridge host that `aex` and the example hosts
-run; `/sdk.js` is `portal-protocol/v1` bundled for the browser at start.
+run; `/sdk.js` is `@portal-protocol/core/v1` bundled for the browser at start.
 
 ```ts
 import { serveSceneDemo } from "<repo>/tools/scene-host/serve.ts";

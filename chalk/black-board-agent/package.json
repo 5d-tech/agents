@@ -18,8 +18,8 @@
   },
   "dependencies": {
     "@agency/chalk": "workspace:*",
-    "axe-kit": "0.1.0",
-    "portal-protocol": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
+    "@portal-protocol/core": "0.1.0",
     "mathjax-full": "3.2.2"
   },
   "devDependencies": {

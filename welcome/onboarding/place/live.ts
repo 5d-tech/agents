@@ -22,11 +22,11 @@ import {
   readString,
   runtimeAccessFrom,
   runtimeMeta,
-} from "axe-kit";
-import { type JsonObject, parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { type JsonObject, parseJsonText } from "@portal-protocol/core/v1";
 import type { WebAccess } from "./search-gate.ts";
 
-/** The per-request envelope the runtime's MCP profile requires (as axe-kit's
+/** The per-request envelope the runtime's MCP profile requires (as @5d-tech/agent-core's
  * runtime client sends it; axe/specs/RuntimeMCP.md). */
 const ENVELOPE = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -34,7 +34,7 @@ const ENVELOPE = {
 };
 
 /** One JSON-RPC request to the runtime's MCP endpoint; a fault throws.
- * (axe-kit has the same, `runtimeRpc`, but doesn't export it.) */
+ * (@5d-tech/agent-core has the same, `runtimeRpc`, but doesn't export it.) */
 export async function runtimeRpc(
   access: RuntimeAccess,
   fetcher: RuntimeFetcher,

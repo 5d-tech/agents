@@ -6,7 +6,7 @@
 
 import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { bundlePiAgent } from "axe-kit/build";
+import { bundlePiAgent } from "@5d-tech/agent-core/build";
 
 const root = join(import.meta.dir, "..");
 const bundle = join(root, "bundle");

@@ -19,7 +19,7 @@ import {
   type PendingToolCall,
   readNumber,
   readString,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   type AgentEvent,
   type AgentServerOptions,
@@ -30,7 +30,7 @@ import {
   type SceneRejectedContext,
   type TurnContext,
   type TurnResult,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import SYSTEM from "../SYSTEM.md" with { type: "text" };
 import { CLEAR_TOOL, type Complete, PEN_TOOL } from "./model.ts";
 import {

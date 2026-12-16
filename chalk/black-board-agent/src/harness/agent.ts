@@ -39,7 +39,7 @@ import {
   type SceneRejectedContext,
   type TurnContext,
   type TurnResult,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { BoardState } from "../board/state.ts";
 import {
   CONTROL,

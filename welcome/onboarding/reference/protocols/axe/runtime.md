@@ -15,7 +15,7 @@ Read the tool list at runtime, and don't assume a tool is there. A listed tool i
 
 These pages call the agent's own program the harness: the code that calls the model and runs the tools.
 
-Use pic-kit to assemble a PIC server on the host. Use axe-kit to resolve model and runtime access in TypeScript. See Approvals for gated calls.
+Use @pic-protocol/core to assemble a PIC server on the host. Use @5d-tech/agent-core to resolve model and runtime access in TypeScript. See Approvals for gated calls.
 
 ## Runtime version
 
@@ -27,7 +27,7 @@ To check a minimum, compare valid calendar dates in that format as strings. An e
 
 Check grants and model capabilities separately. For example, a run can meet the minimum date and still have no `web_search` tool.
 
-See the axe-kit example and the runtime version contract.
+See the @5d-tech/agent-core example and the runtime version contract.
 
 ## Run information
 
@@ -46,10 +46,10 @@ Choose the resource according to who reads it:
 
 Send MCP `resources/read` with the exact URI in both `Mcp-Name` and `params.uri`. Parse the matching `result.contents[].text`. The response is private and has zero TTL. Refresh at each turn start because model assignments and permissions can change. Treat model descriptions and connector labels as data, not instructions.
 
-In `axe-kit`, `readPicInfo` reads the pinned v3 resource and uses v2 on older hosts when the pinned resource is missing. It exposes the aliases at `info.models` in either case and preserves the original JSON at `info.document`.
+In `@5d-tech/agent-core`, `readPicInfo` reads the pinned v3 resource and uses v2 on older hosts when the pinned resource is missing. It exposes the aliases at `info.models` in either case and preserves the original JSON at `info.document`.
 
 ```ts
-import { readPicInfo, runtimeAccessFrom } from "axe-kit";
+import { readPicInfo, runtimeAccessFrom } from "@5d-tech/agent-core";
 
 async function currentModelId(signal: AbortSignal) {
   const runtime = runtimeAccessFrom(process.env);
@@ -90,7 +90,7 @@ A v3 response for a session without direct internet access might look like this:
 }
 ```
 
-Use `session.id` for this run and `session.userId` (`info.userId` in axe-kit) to recognize a returning person in the same agent. A provider may reset or withhold this UUID at the person's request. Your agent should handle a new or missing ID. It is not an account ID or proof of access. Agency scopes it to the chat when there is no saved agent. Local PIC scopes it to the provider store.
+Use `session.id` for this run and `session.userId` (`info.userId` in @5d-tech/agent-core) to recognize a returning person in the same agent. A provider may reset or withhold this UUID at the person's request. Your agent should handle a new or missing ID. It is not an account ID or proof of access. Agency scopes it to the chat when there is no saved agent. Local PIC scopes it to the provider store.
 
 Here `schemaVersion` identifies the document format; `runtimeVersion` is the [PIC compatibility date](#runtime-version). The run can ask to use `web_fetch`, but doesn't hold that grant yet. Look up the tool in `tools/list` to find the required inputs. Preserve any fixed arguments in the descriptor. After redeeming an optional connector request, list tools again.
 
@@ -174,7 +174,7 @@ An alias of type `image` (model types) makes pictures. Its routes have the shape
 - **Send again safely.** A request can take minutes and costs money. Send an `Idempotency-Key` header with each one. A request sent again with the same key and body is answered once and charged once. Idempotency
 - **Errors.** `model_capability_missing` (an edit on an alias without `edit`), `moderation_blocked`, `generation_in_progress` (409, with `Retry-After`), `idempotency_key_reused`, `no_image_generated`, `upstream_error` and `upstream_timeout`. Errors
 
-In TypeScript, axe-kit sends these requests for you. See Make images.
+In TypeScript, @5d-tech/agent-core sends these requests for you. See Make images.
 
 ### Speech aliases
 
@@ -187,7 +187,7 @@ An alias of type `speech` (model types) speaks a text. Its route has the shape o
 - **Response.** A WAV file of 16-bit PCM. Read the sample rate and the channels from its header: they are the model's. With `timestamp_granularities: ["word"]`, the answer is JSON with the same WAV as base64 and the time of each word. The speech response
 - **No key.** The route has no `Idempotency-Key`: send a failed request again.
 
-In TypeScript, axe-kit sends these requests for you. See Speak a text.
+In TypeScript, @5d-tech/agent-core sends these requests for you. See Speak a text.
 
 ## Process environment
 

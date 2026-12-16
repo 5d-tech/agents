@@ -24,10 +24,10 @@ reads what the person clicks and types there.
 
 The rest comes from two packages in this repository:
 
-- [`portal-protocol/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi) serves a Pi agent over
+- [`@portal-protocol/core/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi) serves a Pi agent over
   Portal: turns, steering, events, usage, sessions rebuilt from the log,
   the opening turn, and scene input.
-- [`axe-kit/pi`](https://github.com/5d-tech/packages/tree/main/packages/axe-kit) connects Pi to the
+- [`@5d-tech/agent-core/pi`](https://github.com/5d-tech/packages/tree/main/packages/agent-core) connects Pi to the
   PIC APIs: the model broker as a Pi model provider, and the runtime's tools
   (RT) as a Pi MCP server.
 
@@ -173,8 +173,8 @@ The rest comes from two packages in this repository:
   morphy shows a notice while it runs.
 - **MCP.** Pi's MCP extension sees the runtime as the server `rt`. Its
   transport (`runtime-mcp.ts`) does not speak MCP itself: it answers Pi's
-  handshake, and sends `tools/list` and `tools/call` to axe-kit's
-  `RuntimeTools`, which speaks the runtime's stateless profile. axe-kit
+  handshake, and sends `tools/list` and `tools/call` to @5d-tech/agent-core's
+  `RuntimeTools`, which speaks the runtime's stateless profile. @5d-tech/agent-core
   leaves out tools the runtime reserves for the harness, such as
   `compact_context`. Runtime tools such as `memory_search` and `web_search`
   are declared to the model directly. Connector tools (`mcp_3p_*`) are
@@ -191,8 +191,8 @@ The rest comes from two packages in this repository:
   puts on a scheduled prompt (`[Scheduled resume run, …]`). Pi has no
   `skip_turn`, so every reminder turn ends with a reply.
 - **Approvals.** When a call needs the owner's approval, the model gets a
-  tool error telling the user to approve it in the host's app (axe-kit's
-  text names Agency today). axe-kit keeps the
+  tool error telling the user to approve it in the host's app (@5d-tech/agent-core's
+  text names Agency today). @5d-tech/agent-core keeps the
   approval's state, and the same call made again redeems it.
 - **Timing.** Each turn logs where its time goes, in lines that start with
   `morphy timing:` (`src/timing.ts`): each model request (sent, thinking,
@@ -251,16 +251,16 @@ bun test
 ## Known gaps
 
 - With `FILES_ROOT` (or `ARTIFACTS_ROOT`) set, `src/server.ts` writes the
-  canvas's images there with axe-kit's `FilesRootStore` and gives each one to
+  canvas's images there with @5d-tech/agent-core's `FilesRootStore` and gives each one to
   the host with its publish command (`agrt files publish`, axe/specs/agency.md
   "Session files") before the `fileAdded`. A local run has no files folder;
   the images are then in a `DiskFileStore` in the temp folder and do not
   leave that machine.
 - With a files folder, the model has `publish_file` (from
-  `portal-protocol/pi`), so a file it writes into `FILES_ROOT` is announced
+  `@portal-protocol/core/pi`), so a file it writes into `FILES_ROOT` is announced
   before a message names it, and the file notes of a prompt give local paths
   (`FilesRootStore.localPath`). Morphy also follows the host's publish spool
-  (`followPublishSpool` from `axe-kit`, with the `PiAgentServer`), so
+  (`followPublishSpool` from `@5d-tech/agent-core`, with the `PiAgentServer`), so
   a file that the host's watcher publishes from `FILES_ROOT` gets its
   `fileAdded` too, though only after the watcher runs: a message that names
   such a file before then shows a broken reference.

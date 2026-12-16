@@ -18,7 +18,7 @@
 // Morphy's libraries in ../; this file only gives them state and events.
 
 import { defineModule, type Loop } from "@5d-tech/scene-loop";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { DATA_MAX_BYTES, parseData } from "../app-data.ts";
 import type { Designer, DesignFrame, DesignPart } from "../designer.ts";

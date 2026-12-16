@@ -1,6 +1,6 @@
 // Drives the harness with the real SDK client over HTTP.
 import { expect, test } from "bun:test";
-import { AgentClient, createAgentServer } from "portal-protocol/v1";
+import { AgentClient, createAgentServer } from "@portal-protocol/core/v1";
 import { blackboardAgent, currentSceneId } from "../src/harness/agent.ts";
 
 test("the opening turn installs the board with no model call", async () => {

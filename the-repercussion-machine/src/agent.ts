@@ -1,6 +1,6 @@
 // The Repercussion Machine as a Pi agent: the Scholar's prompt and skills
 // (src/prompt.ts), served over Portal by `createAxeAgent`. The model gets Pi's tools (the
-// library script runs in `bash`), the scene tools of `portal-protocol/pi`
+// library script runs in `bash`), the scene tools of `@portal-protocol/core/pi`
 // and the runtime's tools.
 
 import {
@@ -14,8 +14,11 @@ import {
   redaction,
   runtimeTools,
   streamRetry,
-} from "axe-kit/pi";
-import type { PiAgentServer, PiAgentServerOptions } from "portal-protocol/pi";
+} from "@5d-tech/agent-core/pi";
+import type {
+  PiAgentServer,
+  PiAgentServerOptions,
+} from "@portal-protocol/core/pi";
 
 export type RepercussionMachineOptions = {
   runtime: PiRuntime;

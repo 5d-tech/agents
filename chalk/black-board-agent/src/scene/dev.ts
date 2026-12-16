@@ -11,7 +11,7 @@ import type { Animator } from "@agency/chalk/canvas/board";
 import { matchCommand } from "@agency/chalk/commands";
 import type { Control } from "@agency/chalk/ops";
 import { ElementStream, parseElement } from "@agency/chalk/svg";
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { BoardState } from "../board/state.ts";
 import { CONTROL } from "../board/wire.ts";
 import { find } from "./dom.ts";

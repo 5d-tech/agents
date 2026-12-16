@@ -1,5 +1,5 @@
 // The Portal brain: what each turn does. It is built only on the protocols
-// SDK (`portal-protocol/v1`): createAgentServer options, turn contexts, scene
+// SDK (`@portal-protocol/core/v1`): createAgentServer options, turn contexts, scene
 // output, notices, and idle output for banter.
 //
 // The agent is a small casino: blackjack (this file's own path, with the
@@ -36,7 +36,7 @@ import {
   OPENING_TURN_ID,
   type SceneRejectedContext,
   type TurnContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { cannedTableReply, tableChatMessages } from "../casino/chat.ts";
 import { CASINO_STATE, readGame, SWITCH_COMMAND } from "../casino/contract.ts";
 import type { BoundTable, GameId } from "../casino/module.ts";

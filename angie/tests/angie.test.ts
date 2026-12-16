@@ -10,13 +10,13 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connectPiRuntime, promptFiles } from "axe-kit/pi";
+import { connectPiRuntime, promptFiles } from "@5d-tech/agent-core/pi";
 import {
   AgentClient,
   MemoryFileStore,
   OPENING_TURN_ID,
   runConformance,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import {
   type ModelRequest,
   scriptedModel,

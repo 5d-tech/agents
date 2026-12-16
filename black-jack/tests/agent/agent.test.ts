@@ -13,7 +13,7 @@ import {
   type AgentSession,
   createAgentServer,
   type JsonValue,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { blackjackAgent } from "../../src/agent/brain.ts";
 import type { ChatMessage, Complete } from "../../src/agent/model.ts";
 import { loadPrompts } from "../../src/agent/prompts.ts";

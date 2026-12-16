@@ -3,7 +3,7 @@
 // tests use. Declared once here, so a test reads `window.Globe` rather than
 // asserting a shape at each use.
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 
 /** The globe's state (onboarding/stage/expanse/globe.js). */
 /** The reel's engine (onboarding/stage/reel/engine.js), as far as a tool

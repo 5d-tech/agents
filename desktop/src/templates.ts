@@ -1,7 +1,7 @@
 // Instant, tested personal tools built on the same app SDK as generated apps.
 
-import { readNumber, readString } from "axe-kit";
-import type { JsonObject } from "portal-protocol/v1";
+import { readNumber, readString } from "@5d-tech/agent-core";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { decorateAppHtml } from "./app-sdk.ts";
 import type { App } from "./builder.ts";
 

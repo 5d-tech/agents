@@ -2,14 +2,14 @@
 import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import {
   formatFileReference,
   htmlBlock,
   parseJsonText,
   type TurnOutputContext,
-} from "portal-protocol/v1";
-import { sceneFilesFromDirectory } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { sceneFilesFromDirectory } from "@portal-protocol/core/v1/node";
 import { type RuntimeBridgeOptions, runtimeRequest } from "./runtime.ts";
 
 /** Opens a turn-scoped loopback bridge, authenticated with an ephemeral credential. */

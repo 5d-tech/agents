@@ -35,7 +35,7 @@ import {
   type SceneBundleFile,
   sceneBundleFileContent,
   sceneBundleType,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { parseJson, readRecord, readString } from "../src/shared/json.ts";
 
 const HOST_PORT = Number(process.env.HOST_PORT ?? 4770);
@@ -52,7 +52,7 @@ const here = new URL(".", import.meta.url);
  * once at start. */
 async function bundleSdk(): Promise<string> {
   const result = await Bun.build({
-    entrypoints: [Bun.resolveSync("portal-protocol/v1", import.meta.dir)],
+    entrypoints: [Bun.resolveSync("@portal-protocol/core/v1", import.meta.dir)],
     target: "browser",
     format: "esm",
   });

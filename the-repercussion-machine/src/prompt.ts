@@ -9,7 +9,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseSkillFrontmatter } from "axe-protocol";
+import { parseSkillFrontmatter } from "@axe-protocol/core";
 
 /** The skills folder, relative to the agent folder. */
 export const SKILLS_ROOT = ".agents/skills";

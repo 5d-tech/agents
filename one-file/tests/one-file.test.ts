@@ -1,7 +1,7 @@
 // Each one-file agent over real HTTP, with a fake model broker.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { AgentClient } from "portal-protocol/v1";
+import { AgentClient } from "@portal-protocol/core/v1";
 import { agent as chat } from "../chat.ts";
 import { agent as echo } from "../echo.ts";
 import { createAgent } from "../pi.ts";

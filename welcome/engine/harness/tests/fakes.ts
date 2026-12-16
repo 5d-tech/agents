@@ -3,12 +3,12 @@
 // lines, but with real tool calls, so the scene moves the way it would with a
 // model.
 
-import { isRecord, readNumber, readString } from "axe-kit";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
 import {
   type JsonObject,
   type JsonValue,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 /** One chat message the broker received, reduced to its role and text. */
 export type Msg = { role: string; text: string };

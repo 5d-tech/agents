@@ -11,7 +11,7 @@ import {
   type JsonObject,
   type JsonValue,
   parseJsonObjectText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 /** Make a broker tool call with the same argument encoding as the real broker. */
 function call(name: string, args: JsonObject) {

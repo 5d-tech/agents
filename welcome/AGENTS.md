@@ -15,11 +15,11 @@ whose scene runs inside the host's web app.
   "Hydration" (the opening greeting), "Files", and all of "Scenes" (a scene
   installed hidden in the chat view, then shown).
 - The SDKs Welcome's server is built on:
-  [`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol) (`portal-protocol`)
+  [`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol) (`@portal-protocol/core`)
   and [`portal/packages/ts/src/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi)
-  (`portal-protocol/pi`), from the workspace.
+  (`@portal-protocol/core/pi`), from the workspace.
 - [`axe/specs/`](https://github.com/5d-tech/protocols/blob/main/axe/specs/README.md): `agent.json`, the agent file and
-  the PIC APIs; [`axe/packages/axe-kit`](https://github.com/5d-tech/packages/tree/main/packages/axe-kit) for
+  the PIC APIs; [`axe/packages/agent-core`](https://github.com/5d-tech/packages/tree/main/packages/agent-core) for
   model access and the Pi connection.
 - [`cli/README.md`](https://github.com/5d-tech/protocols/blob/main/cli/README.md): `aex`, to run and pack it.
 

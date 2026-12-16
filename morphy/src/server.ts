@@ -15,10 +15,10 @@ import {
   followPublishSpool,
   modelAccessFrom,
   withModelAlias,
-} from "axe-kit";
-import { connectPiRuntime } from "axe-kit/pi";
-import { bearerTokenFromEnv, parseJsonText } from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@5d-tech/agent-core";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
+import { bearerTokenFromEnv, parseJsonText } from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import type { PiAgentOptions } from "./agent.ts";
 import { brokerDesignAsk, Designer } from "./designer.ts";
 import { describeCalls } from "./memory/describe.ts";

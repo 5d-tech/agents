@@ -17,8 +17,8 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { RuntimeAccess } from "axe-kit";
-import { isJsonObject, type JsonObject } from "portal-protocol/v1";
+import type { RuntimeAccess } from "@5d-tech/agent-core";
+import { isJsonObject, type JsonObject } from "@portal-protocol/core/v1";
 import { profileDir, slugOf } from "./knowledge.ts";
 import { type Models, secs } from "./models.ts";
 import { runtimeCaller } from "./runtime.ts";

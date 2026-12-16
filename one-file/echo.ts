@@ -1,7 +1,7 @@
 // The smallest Portal agent: no model, no runtime. It answers each prompt
 // with the prompt's text. Build: `bun run build:echo`.
 
-import { contentText, createAgentServer } from "portal-protocol/v1";
+import { contentText, createAgentServer } from "@portal-protocol/core/v1";
 
 export const agent = createAgentServer({
   name: "echo",

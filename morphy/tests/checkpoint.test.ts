@@ -3,8 +3,8 @@
 
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { SceneSlot } from "portal-protocol/pi";
-import type { AgentEvent, JsonObject } from "portal-protocol/v1";
+import { SceneSlot } from "@portal-protocol/core/pi";
+import type { AgentEvent, JsonObject } from "@portal-protocol/core/v1";
 import { Canvas, type CanvasSource } from "../src/canvas.ts";
 
 const SOURCE: CanvasSource = {

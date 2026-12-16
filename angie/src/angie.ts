@@ -1,5 +1,5 @@
-// Angie as an axe-kit assembly (`createAxeAgent`): her prompt files, the
-// scene tools, and every module of `axe-kit/pi`. Each module that
+// Angie as an @5d-tech/agent-core assembly (`createAxeAgent`): her prompt files, the
+// scene tools, and every module of `@5d-tech/agent-core/pi`. Each module that
 // needs the agrt runtime turns itself off outside a sandbox.
 
 import {
@@ -18,8 +18,11 @@ import {
   streamRetry,
   triggers,
   webFetch,
-} from "axe-kit/pi";
-import type { PiAgentServer, PiAgentServerOptions } from "portal-protocol/pi";
+} from "@5d-tech/agent-core/pi";
+import type {
+  PiAgentServer,
+  PiAgentServerOptions,
+} from "@portal-protocol/core/pi";
 
 export type AngieOptions = {
   runtime: PiRuntime;

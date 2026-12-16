@@ -9,7 +9,7 @@
 // bank serves at /clients/smoke.json); over plain HTTP it registers
 // dynamically.
 
-import type { AgentEvent, Usage } from "portal-protocol/v1";
+import type { AgentEvent, Usage } from "@portal-protocol/core/v1";
 import { headlessUser } from "./headless-user.ts";
 import { Host, type HostOptions } from "./host.ts";
 import { SMOKE_REDIRECT } from "./server.ts";

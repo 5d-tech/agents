@@ -7,7 +7,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { parseAgentCard, parseJsonObjectText } from "portal-protocol/v1";
+import { parseAgentCard, parseJsonObjectText } from "@portal-protocol/core/v1";
 
 const dir = import.meta.dir;
 const bunBin = process.execPath;

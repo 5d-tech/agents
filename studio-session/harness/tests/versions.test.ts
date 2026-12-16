@@ -11,7 +11,7 @@ import {
   type AgentEvent,
   type JsonValue,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import {
   applyAll,
   type Beat,

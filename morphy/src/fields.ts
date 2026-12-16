@@ -9,7 +9,7 @@
 //
 // Shared by the server and the canvas, like ui-ops.ts.
 
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { isRecord, readString } from "./ui-ops.ts";
 
 /** The name of the canvas input that carries field values. */

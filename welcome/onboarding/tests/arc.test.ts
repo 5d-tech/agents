@@ -11,7 +11,7 @@ import {
   type AgentEvent,
   type AgentSession,
   type JsonObject,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import {
   type BrokerCall,
   startHarness,

@@ -6,7 +6,7 @@
 // the beat now to the old one), so it is saved in the log like any other and
 // can be undone in turn: no version is ever lost.
 
-import type { AgentEvent } from "portal-protocol/v1";
+import type { AgentEvent } from "@portal-protocol/core/v1";
 import {
   type Beat,
   diffBeats,

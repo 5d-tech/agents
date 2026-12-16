@@ -18,6 +18,6 @@ See the sequence diagram. In replay, the client restores the scene's state. It d
 
 ## Build and test a scene
 
-To build an agent with a scene, use scene-loop, which sends these events for you. Give it a world builds a small one. axe-kit has the lower-level scene bridge.
+To build an agent with a scene, use scene-loop, which sends these events for you. Give it a world builds a small one. @5d-tech/agent-core has the lower-level scene bridge.
 
 To write a client that runs scenes, read "Scenes" and "Scene host requirements" in the Portal specification. The spec covers frame isolation, approval, message validation, and access to session files and network origins.

@@ -4,7 +4,11 @@
 // so the outline the model sees is what the person sees. This module runs in
 // both places: it imports types only.
 
-import type { AgentEvent, JsonObject, JsonValue } from "portal-protocol/v1";
+import type {
+  AgentEvent,
+  JsonObject,
+  JsonValue,
+} from "@portal-protocol/core/v1";
 
 /** The compositions a screen can follow (see SYSTEM.md). */
 export const PATTERNS = [

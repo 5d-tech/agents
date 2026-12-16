@@ -3,14 +3,14 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import {
   AgentClient,
   type AgentSession,
   type JsonObject,
   OPENING_TURN_ID,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { createDesktopAgent } from "../src/agent.ts";
 import type { Completion } from "../src/builder.ts";
 import { DesktopStore } from "../src/store.ts";

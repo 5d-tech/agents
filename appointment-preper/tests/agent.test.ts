@@ -7,9 +7,9 @@ import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isRecord } from "axe-kit";
-import { connectPiRuntime } from "axe-kit/pi";
-import { serveFetch } from "axe-kit/testing";
+import { isRecord } from "@5d-tech/agent-core";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
+import { serveFetch } from "@5d-tech/agent-core/testing";
 import {
   AgentClient,
   type AgentEvent,
@@ -19,7 +19,7 @@ import {
   MemoryFileStore,
   OPENING_TURN_ID,
   parseJsonObjectText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { createAppointmentPreper } from "../src/agent.ts";
 
 /** What the scripted model does on one request. */

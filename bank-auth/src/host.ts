@@ -21,7 +21,7 @@ import {
   parseBearerChallenge,
   protocolRoot,
   type RequestEvent,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { z } from "zod";
 import {
   type AgentAuthorization,

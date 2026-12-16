@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isRecord, readString } from "axe-kit";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import {
   AgentClient,
   type AgentSession,
@@ -11,8 +11,8 @@ import {
   OPENING_TURN_ID,
   parseJsonText,
   type SessionFileStore,
-} from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import { createDesktopAgent } from "../src/agent.ts";
 import type { Completion } from "../src/builder.ts";
 import { DesktopStore } from "../src/store.ts";

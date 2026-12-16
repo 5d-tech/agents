@@ -14,7 +14,7 @@ import {
   modelFacts,
   runtimeTools,
   streamRetry,
-} from "axe-kit/pi";
+} from "@5d-tech/agent-core/pi";
 
 export async function createAgent(env = process.env) {
   return createAxeAgent({

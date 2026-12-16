@@ -7,7 +7,7 @@ import {
   createAgentServer,
   type JsonValue,
   parseJsonObjectText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { fields } from "../src/board/decode.ts";
 import { DRAW, ERASE, LOOK } from "../src/board/wire.ts";
 import {

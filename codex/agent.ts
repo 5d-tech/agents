@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { picAccessFrom } from "axe-kit";
+import { picAccessFrom } from "@5d-tech/agent-core";
 import {
   type AgentServerOptions,
   contentText,
@@ -15,7 +15,7 @@ import {
   TurnFailedError,
   type TurnResult,
   type Usage,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { AppServer, number, object, string } from "./app-server";
 import { startBroker } from "./broker";
 

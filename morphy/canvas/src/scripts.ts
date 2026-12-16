@@ -14,7 +14,7 @@
 // While a reopened conversation replays, scripts wait: only the screen that
 // is left at the end runs them.
 
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { DATA_ID, dataText, parseData } from "../../src/app-data.ts";
 import { isObject } from "./components.ts";
 import { native } from "./screen-scope.ts";

@@ -3,7 +3,7 @@
 // for a chat with no scene. Coordinates are integers, a thousandth of a
 // model unit each (`UNITS` in pen/engine.ts).
 
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import type { Stroke } from "./pen/engine.ts";
 
 /** Wipes the page. No data. */

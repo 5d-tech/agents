@@ -5,7 +5,7 @@
 // conversation, so a side question never interrupts the session or its open
 // question (decided 2026-11-16).
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import type { Models } from "./models.ts";
 
 /** The longest answer the bubble shows. */

@@ -30,7 +30,11 @@
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agrtPublish, FilesRootStore, filesRootFrom } from "axe-kit";
+import {
+  agrtPublish,
+  FilesRootStore,
+  filesRootFrom,
+} from "@5d-tech/agent-core";
 import {
   formatFileReference,
   parseSceneBundle,
@@ -38,8 +42,8 @@ import {
   type SceneBundleFile,
   type SessionFileStore,
   type TurnOutputContext,
-} from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 
 /** Text at or under this many bytes goes inline; above it, a session file
  * (the entry page excepted: it goes inline whenever it fits the cap). */

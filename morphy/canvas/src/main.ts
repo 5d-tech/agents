@@ -16,14 +16,14 @@
 //   (src/images.ts); an `<img>` reads one as `files/images/…`. One that does
 //   not load is hidden, and shown again when its file is added.
 
-import { marked } from "marked";
 import type {
   AgentEvent,
   ContentBlock,
   JsonValue,
   SceneStatus,
   SceneWindowApi,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
+import { marked } from "marked";
 import {
   applyFieldState,
   checkable,
@@ -541,7 +541,7 @@ function showScriptError(message: string) {
 }
 
 /** The scene kit's mark on an element whose session file it is trying
- * again (axe-kit's file-retry.ts). */
+ * again (@5d-tech/agent-core's file-retry.ts). */
 const KIT_FILE = "data-kit-file";
 
 /** How long the canvas waits before each new try of a session file that

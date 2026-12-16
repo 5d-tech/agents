@@ -7,12 +7,12 @@ import {
   modelFaultMessage,
   readNumber,
   readString,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   type JsonValue,
   parseJsonText,
   parseSseStream,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { Progress } from "./blender.ts";
 
 /** Count the final usage chunk even when its choices array is empty. */

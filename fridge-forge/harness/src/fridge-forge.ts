@@ -1,4 +1,4 @@
-// Fridge-Forge's Portal server: portal-protocol/pi with two model lanes.
+// Fridge-Forge's Portal server: @portal-protocol/core/pi with two model lanes.
 //
 // - opening: installs the kitchen scene and says hello, with no model call,
 //   so the first thing the person sees is instant.
@@ -14,22 +14,22 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isRecord, readString } from "axe-kit";
-import type { PiRuntime } from "axe-kit/pi";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import type { PiRuntime } from "@5d-tech/agent-core/pi";
 import {
   createPiAgentServer,
   type PiAgentServer,
   type PiAgentServerOptions,
   type SceneSlot,
-} from "portal-protocol/pi";
+} from "@portal-protocol/core/pi";
 import {
   type ContentBlock,
   type CustomCommand,
   SCENE_BUNDLE_MAX_BYTES,
   sceneInputText,
   textBlock,
-} from "portal-protocol/v1";
-import { sceneFilesFromDirectory } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { sceneFilesFromDirectory } from "@portal-protocol/core/v1/node";
 import type { DishPhotos } from "./dishPhoto.ts";
 import type { GossipLane } from "./gossip.ts";
 import { createSession } from "./session.ts";

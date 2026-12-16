@@ -1,8 +1,8 @@
 // A model file's arrays as the pen uses them: quantized matrices placed in
 // the kernel, float vectors, lists of names, and the `meta` record.
 
-import { isRecord, readNumber, readString } from "axe-kit";
-import { type JsonObject, parseJsonText } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { type JsonObject, parseJsonText } from "@portal-protocol/core/v1";
 import { Kernel, type Matrix } from "./kernel.ts";
 import type { Npz } from "./npz.ts";
 

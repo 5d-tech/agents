@@ -10,8 +10,8 @@
     "preview": "bun src/preview.ts"
   },
   "dependencies": {
-    "portal-protocol": "0.1.0",
-    "axe-kit": "0.1.0",
+    "@portal-protocol/core": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
     "typebox": "1.3.27"
   },
   "devDependencies": {

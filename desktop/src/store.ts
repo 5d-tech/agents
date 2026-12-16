@@ -7,8 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { isRecord, readNumber, readString } from "axe-kit";
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 import { type App, type Plan, readApp, readPlan } from "./builder.ts";
 import { readWorkerCheckpoint, type WorkerCheckpoint } from "./worker.ts";
 

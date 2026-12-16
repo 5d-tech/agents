@@ -1,6 +1,6 @@
 // Exercises multi-step coding, browser evidence, recovery, and durable worker checkpoints.
 import { expect, test } from "bun:test";
-import { type JsonObject, parseJsonText } from "portal-protocol/v1";
+import { type JsonObject, parseJsonText } from "@portal-protocol/core/v1";
 import type { Completion, Plan } from "../src/builder.ts";
 import {
   assembleWorkspace,

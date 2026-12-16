@@ -2,8 +2,8 @@
 // a screen's markup. A screen names the file it is saved in, so the model can
 // read it back from any later chat.
 
+import { clip as clipText, isRecord } from "@5d-tech/agent-core";
 import type { JsonObject, JsonValue } from "@earendil-works/pi-ai";
-import { clip as clipText, isRecord } from "axe-kit";
 import type { SavedPath } from "../context.ts";
 import type { Describe } from "./memory.ts";
 

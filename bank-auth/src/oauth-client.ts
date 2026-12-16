@@ -11,7 +11,7 @@
 //      (RFC 7591) as a public client.
 //   4. Authorization code with PKCE, naming the agent as `resource` (RFC 8707).
 
-import { authorizationServerMetadataUrls } from "portal-protocol/v1";
+import { authorizationServerMetadataUrls } from "@portal-protocol/core/v1";
 import { z } from "zod";
 
 const ProtectedResourceMetadata = z.object({

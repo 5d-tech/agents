@@ -7,8 +7,8 @@
 // A note is read back the same way when the session is rebuilt from the
 // log, so it depends only on the events before the turn.
 
-import { isRecord, readNumber, readString } from "axe-kit";
-import type { AgentEvent } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import type { AgentEvent } from "@portal-protocol/core/v1";
 import { beatInstruments } from "./beat/part.ts";
 import { progressFrom, recordFrom } from "./director.ts";
 import type { Handoff } from "./handoff.ts";

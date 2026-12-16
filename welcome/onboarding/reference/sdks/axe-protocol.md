@@ -1,14 +1,14 @@
-# axe-protocol
+# @axe-protocol/core
 
 Build Node.js tooling that parses axe manifests and creates, validates, or unpacks agent files.
 
-`axe-protocol` reads, packs and checks agent files. It is for people who write build tools, indexes and hosts. An agent doesn't need it, and `aex pack` and `aex check` already use it, so most agent authors never import it.
+`@axe-protocol/core` reads, packs and checks agent files. It is for people who write build tools, indexes and hosts. An agent doesn't need it, and `aex pack` and `aex check` already use it, so most agent authors never import it.
 
 - **Parse.** `parseManifest` reads `agent.json` and reports what is wrong with it.
 - **Pack.** `packDirectory` turns a project folder into an agent file. The same input always gives the same bytes, and you get their SHA-256, which identifies the exact version.
 - **Check.** `validateBundle` checks an agent file against the format and against its own lockfile. Run it before you unpack a file from someone else.
 
-Three smaller entry points hold shared rules: `axe-protocol/refs` for agent names, handles and references, `axe-protocol/mcp-url` for the canonical form of an MCP endpoint URL, and `axe-protocol/model-capabilities` for the model types and capability names a manifest may use.
+Three smaller entry points hold shared rules: `@axe-protocol/core/refs` for agent names, handles and references, `@axe-protocol/core/mcp-url` for the canonical form of an MCP endpoint URL, and `@axe-protocol/core/model-capabilities` for the model types and capability names a manifest may use.
 
 The main entry point needs Node, because it reads files. The three smaller ones also run in a browser.
 
@@ -23,7 +23,7 @@ import {
   packDirectory,
   parseManifest,
   validateBundle,
-} from "axe-protocol";
+} from "@axe-protocol/core";
 
 const manifest = parseManifest(await readFile("my-agent/agent.json", "utf8"));
 const bundle = await packDirectory("my-agent");
@@ -42,7 +42,7 @@ For an agent file on disk, use `validateBundle(fileSource("my-agent.axe"))` to c
 Use the MCP URL subpath when you need the canonical endpoint identity in a browser or in Node.
 
 ```ts
-import { normalizeMcpHttpUrl } from "axe-protocol/mcp-url";
+import { normalizeMcpHttpUrl } from "@axe-protocol/core/mcp-url";
 
 const endpoint = normalizeMcpHttpUrl("https://tools.example.test/mcp/");
 console.log(endpoint); // https://tools.example.test/mcp
@@ -50,7 +50,7 @@ console.log(endpoint); // https://tools.example.test/mcp
 
 ## Declare the runtime version
 
-If you write a host, `axe-protocol` exports the PIC compatibility date as `PIC_VERSION`. Once your host supports that revision, set `PIC_VERSION` to that value in the agent’s environment. If you serve RT, use the same value for `runtimeVersion` in the run information.
+If you write a host, `@axe-protocol/core` exports the PIC compatibility date as `PIC_VERSION`. Once your host supports that revision, set `PIC_VERSION` to that value in the agent’s environment. If you serve RT, use the same value for `runtimeVersion` in the run information.
 
 ## Reference
 

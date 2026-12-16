@@ -3,6 +3,12 @@
 // deliberately small tool set: the scene's update tools and the runtime's
 // own tools (web_search, memory). Pi's coding tools are switched off.
 
+import { isRecord, readString } from "@5d-tech/agent-core";
+import {
+  brokerStreamRetry,
+  type PiRuntime,
+  runtimeMcpExtensions,
+} from "@5d-tech/agent-core/pi";
 import { Type } from "@earendil-works/pi-ai";
 import {
   type AgentSession,
@@ -13,18 +19,12 @@ import {
   SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { isRecord, readString } from "axe-kit";
-import {
-  brokerStreamRetry,
-  type PiRuntime,
-  runtimeMcpExtensions,
-} from "axe-kit/pi";
-import type { PiSessionRequest, SceneSlot } from "portal-protocol/pi";
+import type { PiSessionRequest, SceneSlot } from "@portal-protocol/core/pi";
 import {
   type JsonValue,
   parseJsonText,
   sceneFileUrlPath,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { DishPhotos } from "./dishPhoto.ts";
 
 /** The generic scene tools she keeps. The harness installs the kitchen

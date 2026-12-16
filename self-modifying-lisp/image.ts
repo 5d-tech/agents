@@ -9,7 +9,7 @@ import {
   parseAgentEvent,
   parseJsonText,
   parseSseStream,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 const baseUrl = "http://local/portal.v1";
 /** Authenticate private calls to the same Portal engine as the public listener. */

@@ -18,8 +18,11 @@ import {
   runtimeTools,
   streamRetry,
   triggers,
-} from "axe-kit/pi";
-import type { PiAgentServer, PiAgentServerOptions } from "portal-protocol/pi";
+} from "@5d-tech/agent-core/pi";
+import type {
+  PiAgentServer,
+  PiAgentServerOptions,
+} from "@portal-protocol/core/pi";
 
 export type PiProxyOptions = {
   runtime: PiRuntime;

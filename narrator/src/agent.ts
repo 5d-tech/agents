@@ -41,7 +41,7 @@ import {
   splitSpeechInput,
   voiceFor,
   withModelAlias,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   contentText,
   createAgentServer,
@@ -52,8 +52,8 @@ import {
   type SessionFileStore,
   type TurnContext,
   transcriptFromEvents,
-} from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import { PLAYER_HTML, PLAYER_TITLE, SPEECH_FOLDER } from "./player.ts";
 
 /** The speech alias in agent.json. */

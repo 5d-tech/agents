@@ -1,6 +1,6 @@
 // Gives Codex a private Responses endpoint backed by the axe model broker.
 import { randomUUID } from "node:crypto";
-import { parseJsonObjectText } from "portal-protocol/v1";
+import { parseJsonObjectText } from "@portal-protocol/core/v1";
 import { chatRequest, responseEvents } from "./responses";
 
 const KEY_ENV = "CODEX_AXE_PROXY_KEY";

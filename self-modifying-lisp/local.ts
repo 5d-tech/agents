@@ -9,7 +9,7 @@ import {
   parseJsonText,
   TurnFailedError,
   type TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import manifest from "./agent.json";
 import { bootLisp, journal, privateHeaders } from "./image.ts";
 import { runLisp } from "./model.ts";

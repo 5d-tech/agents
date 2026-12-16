@@ -3,14 +3,14 @@
 // way the scene would and reads what the agent writes to the log.
 
 import { afterEach, expect, test } from "bun:test";
-import type { ModelAccess } from "axe-kit";
+import type { ModelAccess } from "@5d-tech/agent-core";
 import {
   AgentClient,
   type AgentEvent,
   type AgentSession,
   createAgentServer,
   OPENING_TURN_ID,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { currentSceneIn, maydayAgent, scenarioIn } from "../src/agent.ts";
 import { createScenario } from "../src/flight.ts";
 import { inlineScene } from "../src/scene-files.ts";
@@ -98,7 +98,7 @@ async function input(
   session: AgentSession,
   sceneId: string,
   name: string,
-  data: { [key: string]: import("portal-protocol/v1").JsonValue },
+  data: { [key: string]: import("@portal-protocol/core/v1").JsonValue },
 ): Promise<void> {
   const turnId = crypto.randomUUID();
   await session.custom(sceneId, name, data, { turnId });

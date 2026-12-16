@@ -10,8 +10,8 @@ import {
   createRuntimeTools,
   type RuntimeAccess,
   type RuntimeToolOutcome,
-} from "axe-kit";
-import type { JsonObject } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import type { JsonObject } from "@portal-protocol/core/v1";
 
 /** How often a call waiting on the owner's approval asks again. */
 const APPROVAL_POLL_MS = 1_500;

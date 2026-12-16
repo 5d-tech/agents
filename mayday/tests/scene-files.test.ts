@@ -15,7 +15,7 @@ import {
   OPENING_TURN_ID,
   parseFileReference,
   sceneBundleBytes,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { buildCockpit } from "../scripts/build-cockpit.ts";
 import { currentSceneIn, maydayAgent } from "../src/agent.ts";
 import { readSceneFolder } from "../src/scene-files.ts";

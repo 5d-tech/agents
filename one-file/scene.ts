@@ -7,7 +7,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Static, Type } from "@earendil-works/pi-ai";
 import {
   connectPiRuntime,
   createAxeAgent,
@@ -15,7 +14,8 @@ import {
   modelFacts,
   sceneApp,
   streamRetry,
-} from "axe-kit/pi";
+} from "@5d-tech/agent-core/pi";
+import { type Static, Type } from "@earendil-works/pi-ai";
 
 const Todo = Type.Object({ text: Type.String(), done: Type.Boolean() });
 type Todo = Static<typeof Todo>;

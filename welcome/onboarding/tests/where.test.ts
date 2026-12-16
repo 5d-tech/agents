@@ -2,7 +2,7 @@
 // (parts/3-expanse/where.ts): the floor it works out from the spot, and the
 // model's report read into sections.
 import { expect, test } from "bun:test";
-import type { TurnOutputContext } from "portal-protocol/v1";
+import type { TurnOutputContext } from "@portal-protocol/core/v1";
 import type { Outcome, PartIO } from "../part.ts";
 import {
   band,

@@ -1,10 +1,10 @@
-# axe-kit
+# @5d-tech/agent-core
 
 Connect a running axe agent to the host's models, tools, session files, and approvals.
 
-`axe-kit` connects a running agent to what its host provides: models, runtime tools, session files and approvals. Use it inside the agent's entrypoint. It reads the endpoints and run credentials from the process environment, so the agent doesn't need provider keys. To supply models and runtime tools from a host, see pic-kit.
+`@5d-tech/agent-core` connects a running agent to what its host provides: models, runtime tools, session files and approvals. Use it inside the agent's entrypoint. It reads the endpoints and run credentials from the process environment, so the agent doesn't need provider keys. To supply models and runtime tools from a host, see @pic-protocol/core.
 
-It pairs with portal-protocol, which serves the agent's sessions to clients. The agent from `aex init` uses both.
+It pairs with @portal-protocol/core, which serves the agent's sessions to clients. The agent from `aex init` uses both.
 
 ## What is in it
 
@@ -16,13 +16,13 @@ It pairs with portal-protocol, which serves the agent's sessions to clients. The
 
 The package has four other entry points:
 
-- `axe-kit/pi` builds a Pi agent with `createAxeAgent`. You list modules for model facts, runtime tools and retries.
-- `axe-kit/scene` and `axe-kit/scene/react` are the scene's side of the connection to its agent.
-- `axe-kit/build` and `axe-kit/testing` help build and test an agent project.
+- `@5d-tech/agent-core/pi` builds a Pi agent with `createAxeAgent`. You list modules for model facts, runtime tools and retries.
+- `@5d-tech/agent-core/scene` and `@5d-tech/agent-core/scene/react` are the scene's side of the connection to its agent.
+- `@5d-tech/agent-core/build` and `@5d-tech/agent-core/testing` help build and test an agent project.
 
 ### A Pi agent with a scene
 
-A Pi agent can install a scene and answer its calls. `examples/one-file/scene.ts` in the kit is the shortest one, and the package README, `axe/packages/axe-kit/README.md` in the kit, describes the scene bridge. In this shape the model handles every action in the scene. When the scene must respond at once, use scene-loop.
+A Pi agent can install a scene and answer its calls. `examples/one-file/scene.ts` in the kit is the shortest one, and the package README, `axe/packages/agent-core/README.md` in the kit, describes the scene bridge. In this shape the model handles every action in the scene. When the scene must respond at once, use scene-loop.
 
 ## Call the model broker
 
@@ -34,8 +34,8 @@ import {
   modelAccessFrom,
   postChatCompletion,
   withModelAlias,
-} from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 
 const access = modelAccessFrom(process.env, "default");
 if (access?.via !== "broker") throw new Error("Model broker unavailable");
@@ -59,7 +59,7 @@ import {
   runtimeAccessFrom,
   runtimeVersionAtLeast,
   runtimeVersionFrom,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 
 const runtime = runtimeAccessFrom(process.env);
 const info = runtime
@@ -84,7 +84,7 @@ import {
   createRuntimeTools,
   readPicInfo,
   runtimeAccessFrom,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 
 const runtime = runtimeAccessFrom(process.env);
 if (!runtime) throw new Error("This run has no runtime endpoint");
@@ -108,12 +108,12 @@ An agent makes pictures through an alias of type `image` (model types).
 - It saves each picture as a session file, under `images/` or the `path` the model gives, and returns the file references, not the bytes.
 - It sends each request with an `Idempotency-Key` made from the session, the turn, the tool call and the request, so a call that runs again is charged once.
 
-`examples/painter` in the kit is a whole agent built this way. The source of the tool is `axe/packages/axe-kit/src/pi/generate-image.ts`.
+`examples/painter` in the kit is a whole agent built this way. The source of the tool is `axe/packages/agent-core/src/pi/generate-image.ts`.
 
 **In any other agent, call `requestImages`.** It sends the request again after a network fault, a `409`, a `429` or a `5xx`, with the same key. It throws an `ImageRequestError`, with the broker's `status`, `type` and `param`, when the broker refuses the request.
 
 ```ts
-import { IMAGE_ROUTES, imageAccessFrom, requestImages } from "axe-kit";
+import { IMAGE_ROUTES, imageAccessFrom, requestImages } from "@5d-tech/agent-core";
 
 const made = await requestImages(
   imageAccessFrom(process.env),
@@ -149,7 +149,7 @@ import {
   speechLimits,
   splitSpeechInput,
   voiceFor,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 
 const text = "Your build passed. Three warnings, no errors.";
 // One deadline for the whole text, every part included.
@@ -176,6 +176,6 @@ const wav = joinWav(clips);
 
 ## Reference
 
-- The package README, `axe/packages/axe-kit/README.md` in the kit, covers model access, session files, Pi modules, and the scene bridge.
+- The package README, `axe/packages/agent-core/README.md` in the kit, covers model access, session files, Pi modules, and the scene bridge.
 - Runtime APIs describes broker requests, `pic://info/v3`, and the process environment. Approvals follows an approved runtime call through redemption.
 - `examples/morphy/src/agent.ts` in the kit shows how to assemble a Pi agent with runtime modules.

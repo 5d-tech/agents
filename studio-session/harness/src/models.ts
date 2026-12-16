@@ -20,13 +20,13 @@ import {
   postChatCompletion,
   toolArguments,
   withModelAlias,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   isJsonObject,
   type JsonObject,
   type JsonValue,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 

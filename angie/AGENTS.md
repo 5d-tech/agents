@@ -1,7 +1,7 @@
 # Angie on the Pi framework
 
 Angie is Agency's general assistant. This folder runs her on
-`axe-kit/pi` (`createAxeAgent`) with every module on. It is PR 8 of
+`@5d-tech/agent-core/pi` (`createAxeAgent`) with every module on. It is PR 8 of
 [the framework plan](https://github.com/5d-tech/protocols/blob/main/plans/2026-11-01-agency-agent-framework.md). She
 used to run on agentist, Agency's managed harness, which axe no longer has:
 every agent file now brings its own entrypoint.
@@ -59,7 +59,7 @@ aex run bundle --grants shared
   searches with the prompt's text, except for the opening and the 9:00
   check-in: their prompts are the same long text every time, so they search
   with a standing query (what the person is working on, what she promised,
-  what is coming up). See `recallQuery` in axe-kit.
+  what is coming up). See `recallQuery` in @5d-tech/agent-core.
 - **`network: "*"`.** `web_fetch` reaches any public host, so the manifest
   says so. agentist's Angie declared nothing (`"none"`).
 - **Compaction** is Pi's own, on real token counts, kept in the log as an

@@ -2,13 +2,13 @@
 // runtime: the model alias, the runtime tools through Pi's MCP client,
 // approvals, and the canvas (its installation, its tools, its input, and the
 // screen outline). Turns, steering, rebuilds and compaction are tested in
-// portal-protocol/pi.
+// @portal-protocol/core/pi.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connectPiRuntime } from "axe-kit/pi";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
 import {
   AgentClient,
   type AgentEvent,
@@ -16,7 +16,7 @@ import {
   type JsonObject,
   MemoryFileStore,
   OPENING_TURN_ID,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { PiAgentOptions } from "../src/agent.ts";
 import { type DesignAsk, Designer } from "../src/designer.ts";
 import type { ImageFetcher } from "../src/images.ts";

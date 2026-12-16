@@ -1,6 +1,6 @@
 // The Painter agent: a Pi agent whose one job is pictures. Its loop runs on
 // the run's `default` (llm) alias; it reaches the `art` (image) alias through
-// axe-kit's `generate_image` tool, which the `models()` module gives when
+// @5d-tech/agent-core's `generate_image` tool, which the `models()` module gives when
 // `rt://info` names an available image alias. The tool's parameters are the
 // alias's request schema from `rt://info`, so the model sees the sizes and
 // formats of the pinned model, and each picture is published as a session file.
@@ -13,8 +13,11 @@ import {
   models,
   type PiRuntime,
   streamRetry,
-} from "axe-kit/pi";
-import type { PiAgentServer, PiAgentServerOptions } from "portal-protocol/pi";
+} from "@5d-tech/agent-core/pi";
+import type {
+  PiAgentServer,
+  PiAgentServerOptions,
+} from "@portal-protocol/core/pi";
 
 export type PainterOptions = {
   runtime: PiRuntime;

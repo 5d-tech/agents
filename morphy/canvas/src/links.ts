@@ -5,7 +5,7 @@
 // that the person hears why a link did not open, and so that it stops asking
 // once the app has blocked links for this scene.
 
-import type { SceneWindowApi } from "portal-protocol/v1";
+import type { SceneWindowApi } from "@portal-protocol/core/v1";
 
 /** Schemes the app opens. Any other link is refused before anyone is asked. */
 const LINK_SCHEMES = ["https:", "mailto:"];

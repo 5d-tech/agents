@@ -4,8 +4,8 @@
 // uses it, as `library` events cut to fit the event limit, before the change
 // itself. The canvas runs it as an inline script.
 
-import { isRecord, readNumber, readString } from "axe-kit";
-import type { AgentEvent } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import type { AgentEvent } from "@portal-protocol/core/v1";
 import type { UiOp } from "./ui-ops.ts";
 
 /** The custom event name the canvas reads library chunks from. */

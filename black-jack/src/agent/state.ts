@@ -16,7 +16,7 @@
 // is keyed by the last sequence it saw, and a log that does not extend it
 // (a fork, a hydration) simply refolds from the start.
 
-import type { AgentEvent } from "portal-protocol/v1";
+import type { AgentEvent } from "@portal-protocol/core/v1";
 import { readGame, SWITCH_COMMAND } from "../casino/contract.ts";
 import type { GameId } from "../casino/module.ts";
 import {

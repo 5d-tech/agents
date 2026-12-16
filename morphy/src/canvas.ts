@@ -16,6 +16,7 @@
 // and the turn ends once the screen is on the canvas.
 
 import { createHash } from "node:crypto";
+import { isRecord, readString } from "@5d-tech/agent-core";
 import { Type } from "@earendil-works/pi-ai";
 import {
   type AgentToolResult,
@@ -23,8 +24,7 @@ import {
   type ExtensionAPI,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { isRecord, readString } from "axe-kit";
-import type { PiSessionRequest, SceneSlot } from "portal-protocol/pi";
+import type { PiSessionRequest, SceneSlot } from "@portal-protocol/core/pi";
 import {
   type AgentEvent,
   type ContentBlock,
@@ -36,7 +36,7 @@ import {
   sceneInputText,
   type TurnOutputContext,
   textBlock,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { isPlaceholder, withoutScreenMarkup } from "./context.ts";
 import type { Designer, DesignFrame, DesignPart } from "./designer.ts";
 import { parseFieldState } from "./fields.ts";

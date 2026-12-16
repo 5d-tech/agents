@@ -1,18 +1,18 @@
-// The Pi agent's parts, as modules of an axe-kit assembly.
+// The Pi agent's parts, as modules of an @5d-tech/agent-core assembly.
 //
 // Pi owns the agent: the loop, tools, skills, compaction, retries and MCP.
 // The assembly (`createAxeAgent`) builds each session; this file picks what
 // goes in it: the runtime's tools as an MCP server, stream retry, the
 // reasoning effort, and the canvas (canvas.ts) with its tools.
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   type AxeModule,
   type PiRuntime,
   runtimeTools,
   streamRetry,
-} from "axe-kit/pi";
-import type { PiAgentServerOptions } from "portal-protocol/pi";
+} from "@5d-tech/agent-core/pi";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { PiAgentServerOptions } from "@portal-protocol/core/pi";
 import { Canvas, type CanvasSource } from "./canvas.ts";
 import type { ImageFetcher } from "./images.ts";
 import type { Memory } from "./memory/memory.ts";

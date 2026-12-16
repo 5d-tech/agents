@@ -2,7 +2,7 @@
 // and a poke may be. Model output and scene input are both untrusted.
 
 import { expect, test } from "bun:test";
-import { clip } from "axe-kit";
+import { clip } from "@5d-tech/agent-core";
 import {
   DEFAULT_POSE,
   parseSteps,

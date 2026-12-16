@@ -6,8 +6,8 @@
 
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isRecord, readNumber, readString } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import type { Entry, MemoryNode } from "./tree.ts";
 
 /** The memory's folder in a state folder. */

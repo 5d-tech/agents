@@ -41,7 +41,7 @@ runs/         event logs of runs, one folder per agent (not in git)
 
 ## Setup
 
-Needs [Bun](https://bun.sh). Welcome is a member of this repository's Bun workspace, so `bun install` at the repository root installs it. Its SDKs (`portal-protocol`, `portal-protocol/pi`, `axe-kit`) come from the workspace ([`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol), [`portal/packages/ts/src/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi), [`axe/packages/axe-kit`](https://github.com/5d-tech/packages/tree/main/packages/axe-kit)). Pi's packages are pinned to 1.0.4, the version `axe-kit` uses.
+Needs [Bun](https://bun.sh). Welcome is a member of this repository's Bun workspace, so `bun install` at the repository root installs it. Its SDKs (`@portal-protocol/core`, `@portal-protocol/core/pi`, `@5d-tech/agent-core`) come from the workspace ([`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol), [`portal/packages/ts/src/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi), [`axe/packages/agent-core`](https://github.com/5d-tech/packages/tree/main/packages/agent-core)). Pi's packages are pinned to 1.0.4, the version `@5d-tech/agent-core` uses.
 
 ```bash
 ./scripts/setup.sh    # makes ./runs (or links it to $RUNS_DIR), then installs the workspace

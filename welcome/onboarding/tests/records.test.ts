@@ -12,7 +12,7 @@ import {
   contentText,
   createAgentServer,
   OPENING_TURN_ID,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { Stage } from "../../engine/harness/src/stage.ts";
 import {
   Director,

@@ -3,8 +3,8 @@ import { constants } from "node:fs";
 import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isRecord, readNumber, readString } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord, readNumber, readString } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 
 export type Progress = (status: string) => void;
 export type Quality = "draft" | "standard" | "final";

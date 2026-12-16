@@ -12,8 +12,8 @@ import {
   runtimeAccessFrom,
   systemOneAccessFrom,
   withModelAlias,
-} from "axe-kit";
-import type { TurnContext } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import type { TurnContext } from "@portal-protocol/core/v1";
 import manifest from "../agent.json";
 import type { Progress } from "./blender.ts";
 import { image } from "./project.ts";

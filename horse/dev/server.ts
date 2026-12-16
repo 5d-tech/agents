@@ -20,7 +20,7 @@ import {
   fakeModels,
   firstStep,
 } from "@5d-tech/scene-loop/testing";
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { serveSceneDemo } from "../../tools/scene-host/serve.ts";
 import { createHorse } from "../src/app.ts";
 import { fallbackDesign } from "../src/map.ts";

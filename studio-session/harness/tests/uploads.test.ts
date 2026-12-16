@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ResolvedFile } from "portal-protocol/v1";
+import type { ResolvedFile } from "@portal-protocol/core/v1";
 import { publishAll, type SamplePublisher, uploaded } from "../src/samples.ts";
 
 /** How many studio and orchestra parts the stand-in kit has. */

@@ -11,9 +11,12 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
-import { isRecord, readString } from "axe-kit";
-import { connectPiRuntime, type PiRuntime } from "axe-kit/pi";
-import { createPiAgentServer, type PiAgentServer } from "portal-protocol/pi";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import { connectPiRuntime, type PiRuntime } from "@5d-tech/agent-core/pi";
+import {
+  createPiAgentServer,
+  type PiAgentServer,
+} from "@portal-protocol/core/pi";
 import {
   type AgentEvent,
   type ContentBlock,
@@ -22,7 +25,7 @@ import {
   sceneInputText,
   type TurnContext,
   type TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { SceneBundle, sessionFileStore } from "../engine/harness/src/bundle.ts";
 import { Stage } from "../engine/harness/src/stage.ts";
 import { HELD_INPUT, heldQuestionsText } from "./aside.ts";

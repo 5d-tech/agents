@@ -13,8 +13,8 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type AgentServer, createAgentServer } from "portal-protocol/v1";
-import { gzipEventStream } from "portal-protocol/v1/node";
+import { type AgentServer, createAgentServer } from "@portal-protocol/core/v1";
+import { gzipEventStream } from "@portal-protocol/core/v1/node";
 import { EVENT_SAY } from "../games/blackjack/contract/view.ts";
 import { createBanter } from "../games/blackjack/dealer/banter.ts";
 import { blackjackAgent } from "./brain.ts";

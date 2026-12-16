@@ -9,8 +9,8 @@ import {
   type ModelAccess,
   postChatCompletion,
   readString,
-} from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+} from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { bytesOf, cutBytes, type Entry, LINE_MAX_BYTES } from "./tree.ts";
 
 /** Asks the model one question and returns its answer's text. */

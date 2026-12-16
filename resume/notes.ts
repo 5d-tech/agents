@@ -27,7 +27,7 @@ import {
   type TurnContext,
   textBlock,
   transcriptFromEvents,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 /** Compact once the rebuilt input holds more than this many messages. */
 export const COMPACT_AFTER_MESSAGES = 6;

@@ -4,7 +4,7 @@
 // buffer's text as it is when the operation runs.
 
 import { mismatch } from "@5d-tech/scene-loop";
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import { type Static, type TObject, Type } from "typebox";
 import {
   addSpan,

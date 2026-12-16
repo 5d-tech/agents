@@ -16,8 +16,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
-      "portal-protocol/v1": [
-        "./../node_modules/portal-protocol/src/v1/index.ts"
+      "@portal-protocol/core/v1": [
+        "./../node_modules/@portal-protocol/core/src/v1/index.ts"
       ]
     },
 

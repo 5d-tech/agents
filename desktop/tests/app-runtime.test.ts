@@ -1,7 +1,7 @@
 // Checks the app SDK's state contract and the builder's fast and custom paths.
 import { expect, test } from "bun:test";
 import { createContext, runInContext } from "node:vm";
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { APP_SDK_SOURCE, appSource, decorateAppHtml } from "../src/app-sdk.ts";
 import {
   buildApp,

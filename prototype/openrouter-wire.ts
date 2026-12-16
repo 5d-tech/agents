@@ -3,8 +3,8 @@
 // OpenRouter is an untrusted HTTP and SSE boundary. These decoders build new
 // values so malformed or unknown response fields cannot enter agent state.
 
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
-import { parseJsonObjectText } from "portal-protocol/v1";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
+import { parseJsonObjectText } from "@portal-protocol/core/v1";
 
 export interface ToolCallDelta {
   index?: number;

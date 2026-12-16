@@ -10,7 +10,7 @@ import {
   firstStep,
   testApp,
 } from "@5d-tech/scene-loop/testing";
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { type DesignAsk, Designer } from "../src/designer.ts";
 import { createMorphy, loopSystem } from "../src/loop/app.ts";
 

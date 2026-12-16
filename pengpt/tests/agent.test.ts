@@ -2,13 +2,13 @@
 // model and a scripted pen.
 
 import { expect, test } from "bun:test";
-import type { ChatMessage } from "axe-kit";
+import type { ChatMessage } from "@5d-tech/agent-core";
 import {
   AgentClient,
   type AgentEvent,
   createAgentServer,
   type JsonValue,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { GREETING, penAgent, sceneState } from "../src/agent.ts";
 import type { Complete, Reply } from "../src/model.ts";
 import { CLEAR, inkOf, STROKE, WORD } from "../src/page.ts";

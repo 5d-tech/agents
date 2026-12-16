@@ -8,18 +8,18 @@ import { mkdtempSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isRecord, readString } from "axe-kit";
-import { connectPiRuntime } from "axe-kit/pi";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
 import {
   type BrokerRequest,
   fakeModelBroker,
   serveFetch,
-} from "axe-kit/testing";
+} from "@5d-tech/agent-core/testing";
 import {
   AgentClient,
   MemoryFileStore,
   OPENING_TURN_ID,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { createRepercussionMachine } from "../src/agent.ts";
 import { scholarPrompt } from "../src/prompt.ts";
 

@@ -7,8 +7,8 @@ import {
   defineTool,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import type { SceneSlot } from "portal-protocol/pi";
-import type { JsonObject } from "portal-protocol/v1";
+import type { SceneSlot } from "@portal-protocol/core/pi";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import {
   type Beat,
   type Hit,

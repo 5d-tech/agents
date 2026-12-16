@@ -8,7 +8,7 @@ import {
   filesRootFrom,
   isRecord,
   readString,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   type AgentServer,
   type CustomTurnContext,
@@ -17,8 +17,8 @@ import {
   formatFileReference,
   type TurnContext,
   type TurnOutputContext,
-} from "portal-protocol/v1";
-import { DiskFileStore } from "portal-protocol/v1/node";
+} from "@portal-protocol/core/v1";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import manifest from "../agent.json";
 import {
   blender,

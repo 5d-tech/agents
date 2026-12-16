@@ -2,7 +2,7 @@
 // serves rt://info and the runtime's MCP tools (memory, web search/fetch,
 // scheduled resumes) and records every tool call.
 
-import type { JsonObject } from "portal-protocol/v1";
+import type { JsonObject } from "@portal-protocol/core/v1";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 

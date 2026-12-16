@@ -36,7 +36,7 @@ import {
   parseJsonObjectText,
   type RequestEvent,
   runConformance,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 interface PersistedSession {
   sessionId: string;

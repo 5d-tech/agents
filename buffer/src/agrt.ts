@@ -7,7 +7,7 @@ import {
   isJsonString,
   type JsonObject,
   parseJsonObjectText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 const exec = promisify(execFile);
 

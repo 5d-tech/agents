@@ -6,7 +6,7 @@
 // Agency shows each line as it comes, so the lines are paced here
 // (PartIO.sleep), as long as a line takes to type and to read.
 
-import type { ContentBlock } from "portal-protocol/v1";
+import type { ContentBlock } from "@portal-protocol/core/v1";
 import posterHtml from "../../cards/poster.html" with { type: "text" };
 import type { Handoff } from "../../handoff.ts";
 import type { Part, PartIO } from "../../part.ts";

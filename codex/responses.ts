@@ -5,7 +5,7 @@ import {
   type JsonValue,
   parseJsonObjectText,
   parseSseStream,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { number, object, string } from "./app-server";
 
 interface Tool {

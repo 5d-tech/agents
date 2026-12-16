@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "@5d-tech/scene-loop": "0.1.0",
-    "axe-kit": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
     "mediabunny": "1.66.7",
     "oidn-webgpu": "0.7.1",
-    "portal-protocol": "0.1.0",
+    "@portal-protocol/core": "0.1.0",
     "three": "0.187.0",
     "three-gpu-pathtracer": "0.0.31",
     "three-mesh-bvh": "0.10.1",

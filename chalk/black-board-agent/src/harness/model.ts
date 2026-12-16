@@ -1,6 +1,6 @@
 // The model call: OpenAI chat-completions with `stream: true`, read as
 // server-sent events so op lines reach the board while the model is still
-// writing. Access works like silver's axe-kit (`modelAccessFrom`): in a
+// writing. Access works like silver's @5d-tech/agent-core (`modelAccessFrom`): in a
 // sandbox the platform sets TOKENS_URL + AGRT_AUTH_TOKEN (the Tokens broker);
 // on a developer's machine OPENROUTER_API_KEY reaches OpenRouter directly.
 // The bearer is never logged or put in an error message.
@@ -11,8 +11,8 @@
 // Through the broker a request names the alias and the launch decides the
 // model. Directly, TOKENS_MODEL and LOOK_MODEL pick them.
 
-import { picAccessFrom } from "axe-kit";
-import type { JsonValue } from "portal-protocol/v1";
+import { picAccessFrom } from "@5d-tech/agent-core";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import { fields, isRecord, readNumber, readString } from "../board/decode.ts";
 
 /** The drawing model the manifest recommends. `TOKENS_MODEL` overrides it locally. */

@@ -8,7 +8,7 @@
 // runs the script and saves its changes) and the agent (which keeps the data
 // with the screen and lets the model read and change it).
 
-import { type JsonValue, parseJsonText } from "portal-protocol/v1";
+import { type JsonValue, parseJsonText } from "@portal-protocol/core/v1";
 
 /** The id of the element that holds a screen's data. */
 export const DATA_ID = "app-data";

@@ -9,8 +9,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "axe-kit": "0.1.0",
-    "portal-protocol": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
+    "@portal-protocol/core": "0.1.0",
     "chess.js": "^1.4.0"
   },
   "devDependencies": {

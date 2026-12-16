@@ -60,7 +60,7 @@ Run `aex docs` to serve the copy in the kit. Each page has a "View as Markdown" 
 
 ### Which SDK should I start with?
 
-If the agent has an interface of its own, use scene-loop. If it is a conversation, start from `aex init`, which uses portal-protocol and axe-kit. Choose a shape covers the other cases.
+If the agent has an interface of its own, use scene-loop. If it is a conversation, start from `aex init`, which uses @portal-protocol/core and @5d-tech/agent-core. Choose a shape covers the other cases.
 
 ### Should my agent be a chat or a scene?
 

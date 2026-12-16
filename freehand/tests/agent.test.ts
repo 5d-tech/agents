@@ -3,13 +3,13 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isRecord } from "axe-kit";
+import { isRecord } from "@5d-tech/agent-core";
 import {
   AgentClient,
   type AgentEvent,
   type JsonObject,
   parseJsonText,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { createFreehandAgent } from "../src/agent.ts";
 import { readTranscript } from "../src/context.ts";
 

@@ -13,7 +13,7 @@ import {
 } from "@agency/chalk/json";
 import { num } from "@agency/chalk/num";
 import { type Control, type Op, opNamed } from "@agency/chalk/ops";
-import type { JsonValue } from "portal-protocol/v1";
+import type { JsonValue } from "@portal-protocol/core/v1";
 import type { Box, DrawData, GlyphInk, LookData } from "./wire.ts";
 
 export {

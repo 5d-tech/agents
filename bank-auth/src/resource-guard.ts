@@ -15,15 +15,15 @@
 // can ask "who is this, and what did they grant?" with `principal(sessionId)`.
 
 import {
-  requestToResourceInput,
-  verifyAccessTokenRequest,
-} from "better-auth/oauth2";
-import {
   type AgentServer,
   bearerChallenge,
   isValidSessionId,
   protocolRoot,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
+import {
+  requestToResourceInput,
+  verifyAccessTokenRequest,
+} from "better-auth/oauth2";
 import { z } from "zod";
 
 export interface Principal {
@@ -47,7 +47,7 @@ export interface GuardOptions {
 
 const PROTOCOL = "/portal.v1";
 
-// Permissive CORS for metadata and guard errors, matching portal-protocol/v1
+// Permissive CORS for metadata and guard errors, matching @portal-protocol/core/v1
 // and exposing WWW-Authenticate so browser clients can read 401 challenges.
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",

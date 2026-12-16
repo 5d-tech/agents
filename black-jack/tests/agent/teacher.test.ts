@@ -13,7 +13,7 @@ import {
   type AgentEvent,
   type AgentSession,
   createAgentServer,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import { blackjackAgent } from "../../src/agent/brain.ts";
 import type {
   CompleteTools,

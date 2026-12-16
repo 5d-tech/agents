@@ -2,6 +2,11 @@
 // replaces Pi's coding-assistant preamble, and Pi's built-in tools are off.
 
 import {
+  brokerStreamRetry,
+  type PiRuntime,
+  runtimeMcpExtensions,
+} from "@5d-tech/agent-core/pi";
+import {
   type AgentSession,
   type ContextEvent,
   compact,
@@ -10,13 +15,8 @@ import {
   type ExtensionAPI,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import {
-  brokerStreamRetry,
-  type PiRuntime,
-  runtimeMcpExtensions,
-} from "axe-kit/pi";
-import type { PiSessionRequest, SceneSlot } from "portal-protocol/pi";
-import type { TurnOutputContext } from "portal-protocol/v1";
+import type { PiSessionRequest, SceneSlot } from "@portal-protocol/core/pi";
+import type { TurnOutputContext } from "@portal-protocol/core/v1";
 import { markChatPayload } from "./cache.ts";
 import { knowledgeTools, readSampleIndex } from "./knowledge.ts";
 import type { Song } from "./song.ts";

@@ -38,13 +38,13 @@
 //                                             `web_search`; the result is a
 //                                             note for the next hour
 
+import type { ChatMessage } from "@5d-tech/agent-core";
 import {
   defineWorker,
   type Loop,
   sceneApp,
   type TurnRun,
 } from "@5d-tech/scene-loop";
-import type { ChatMessage } from "axe-kit";
 import { Type } from "typebox";
 import { creatureEvents, nearbyText, notice, placed } from "./creatures.ts";
 import {

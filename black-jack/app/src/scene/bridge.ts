@@ -3,7 +3,7 @@
 // `vite dev` there is no host, so a local stub runs the real table reducer in
 // the page (see devStub.ts) and the UI can be iterated without an agent.
 
-import type { SceneWindowApi } from "portal-protocol/v1";
+import type { SceneWindowApi } from "@portal-protocol/core/v1";
 
 declare global {
   interface Window {

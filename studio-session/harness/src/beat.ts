@@ -6,7 +6,7 @@
 // Every op sets a value rather than toggling one, so applying the same op
 // twice leaves the same beat. Times are in 16th notes from the song's start.
 
-import type { JsonObject, JsonValue } from "portal-protocol/v1";
+import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 // Types only: ops.ts holds the typebox schemas, which must stay out of the
 // scene's bundle.
 import type { HitInput, NoteInput, TrackInput, WireOp } from "./ops.ts";

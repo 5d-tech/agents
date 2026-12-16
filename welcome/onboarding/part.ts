@@ -12,7 +12,7 @@ import type {
   JsonObject,
   SceneView,
   TurnOutputContext,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 import type { Op } from "../engine/harness/src/creation.ts";
 import type { Outcome } from "../engine/harness/src/stage.ts";
 import type { AsideKind } from "./aside.ts";

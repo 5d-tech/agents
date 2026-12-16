@@ -10,9 +10,9 @@
 // the newest messages does not change, and the provider's prompt cache keeps
 // it. Only the request is changed; the conversation keeps the markup.
 
+import { isRecord } from "@5d-tech/agent-core";
 import type { JsonObject, JsonValue } from "@earendil-works/pi-ai";
 import type { ContextEvent } from "@earendil-works/pi-coding-agent";
-import { isRecord } from "axe-kit";
 
 type Messages = ContextEvent["messages"];
 

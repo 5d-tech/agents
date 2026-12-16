@@ -1,9 +1,13 @@
 // Drives the desktop as its scene would, over the scene kit's wire
-// (`axe-kit`, src/scene/wire.ts): calls, the slots the desktop
+// (`@5d-tech/agent-core`, src/scene/wire.ts): calls, the slots the desktop
 // shows, and the requests the agent makes of the scene.
 
-import { isRecord, readString } from "axe-kit";
-import type { AgentSession, JsonObject, JsonValue } from "portal-protocol/v1";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import type {
+  AgentSession,
+  JsonObject,
+  JsonValue,
+} from "@portal-protocol/core/v1";
 
 /** Returns this session's latest scene installation identity. */
 export function sceneId(session: AgentSession): string {

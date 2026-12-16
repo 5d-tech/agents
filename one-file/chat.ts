@@ -12,14 +12,14 @@ import {
   readNumber,
   readString,
   withModelAlias,
-} from "axe-kit";
+} from "@5d-tech/agent-core";
 import {
   contentText,
   createAgentServer,
   eventsBeforeTurn,
   parseJsonText,
   transcriptFromEvents,
-} from "portal-protocol/v1";
+} from "@portal-protocol/core/v1";
 
 const SYSTEM = "You are a helpful assistant. Answer briefly.";
 

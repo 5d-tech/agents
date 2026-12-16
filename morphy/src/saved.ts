@@ -20,8 +20,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { isRecord, readString } from "axe-kit";
-import { parseJsonText } from "portal-protocol/v1";
+import { isRecord, readString } from "@5d-tech/agent-core";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import {
   LAYOUTS,
   type Layout,

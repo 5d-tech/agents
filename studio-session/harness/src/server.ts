@@ -5,9 +5,9 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FilesRootStore, filesRootFrom } from "axe-kit";
-import { connectPiRuntime } from "axe-kit/pi";
-import { parseJsonText } from "portal-protocol/v1";
+import { FilesRootStore, filesRootFrom } from "@5d-tech/agent-core";
+import { connectPiRuntime } from "@5d-tech/agent-core/pi";
+import { parseJsonText } from "@portal-protocol/core/v1";
 import { skillList } from "./knowledge.ts";
 import { createStudioServer } from "./studio.ts";
 

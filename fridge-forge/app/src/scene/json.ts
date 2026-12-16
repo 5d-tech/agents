@@ -1,6 +1,6 @@
 // Readers for the JSON the scene host hands over: events, scene input and the
 // agent's update data all arrive untyped, so every field is read through one
-// of these and never asserted. The same readers as axe-kit's json.ts,
+// of these and never asserted. The same readers as @5d-tech/agent-core's json.ts,
 // which this app (outside the Bun workspace) cannot import.
 
 /** A JSON value. */

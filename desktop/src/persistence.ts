@@ -4,8 +4,8 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { picAccessFrom } from "axe-kit";
-import { DiskFileStore } from "portal-protocol/v1/node";
+import { picAccessFrom } from "@5d-tech/agent-core";
+import { DiskFileStore } from "@portal-protocol/core/v1/node";
 import { DesktopStore } from "./store.ts";
 
 const exec = promisify(execFile);
