@@ -1,6 +1,6 @@
 {
   "name": "angie",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "manifestVersion": 1,
   "about": {
     "summary": "A general assistant that remembers you, works in a sandbox, and says what it actually did.",

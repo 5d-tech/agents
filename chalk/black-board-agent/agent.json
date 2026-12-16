@@ -1,7 +1,7 @@
 {
   "name": "black-board-agent",
   "displayName": "Blackboard",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "manifestVersion": 1,
   "about": {
     "summary": "A live blackboard: ask it to draw or write, and watch the cursor do it, stroke by stroke.",

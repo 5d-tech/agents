@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "Fridge-Forge",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "about": {
     "summary": "Turns what is in your fridge and pantry into quick dinners, with visual previews and timed, step-by-step cooking guides.",
     "description": "Staring into the fridge wondering what to make for dinner? This agent rescues your mealtime by turning whatever ingredients you currently have into satisfying, stress-free dishes within your exact time limit.\n\nSimply share what you have in your pantry and how many minutes you can spend cooking. The agent will propose realistic, appetizing meal ideas complete with visual previews, provide a synchronized timed cooking walkthrough, and instantly suggest smart substitutions if you find you’re missing an item mid-recipe. Perfect for busy weeknights, cutting down on food waste, and eliminating dinnertime decision fatigue."

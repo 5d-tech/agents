@@ -1,7 +1,7 @@
 {
   "name": "morphy-loop",
   "displayName": "Morphy (scene-loop)",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "manifestVersion": 1,
   "about": {
     "summary": "Morphy on @5d-tech/scene-loop: the canvas, image search and saved screens as modules.",

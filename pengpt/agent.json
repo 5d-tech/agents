@@ -1,7 +1,7 @@
 {
   "name": "pengpt",
   "displayName": "PenGPT",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "manifestVersion": 1,
   "about": {
     "summary": "An agent that can only communicate via a tiny ml model that replicates a pen.",

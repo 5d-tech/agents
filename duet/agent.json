@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "duet",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "about": {
     "summary": "A piano you play with the agent: play the start of a tune, and it plays the next phrase.",
     "description": "Turn your sound on. Play a few notes and pause, and the piano answers. Try the start of a tune you know."

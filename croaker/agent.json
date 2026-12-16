@@ -1,7 +1,7 @@
 {
   "name": "croaker",
   "displayName": "Croaker",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "manifestVersion": 1,
   "about": {
     "summary": "A blobby green 3D frog who lives beside the chat.",

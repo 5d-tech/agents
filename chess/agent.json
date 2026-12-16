@@ -1,6 +1,6 @@
 {
   "name": "hallucination-chess",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "manifestVersion": 1,
   "about": {
     "summary": "A runtime-backed chess agent that plays legal chess using SAN moves and durable FEN state.",

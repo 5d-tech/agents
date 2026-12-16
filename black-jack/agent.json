@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "name": "Black-Jack",
   "displayName": "Black Jack",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "about": {
     "summary": "Blackjack with Delphine, a 3D dealer who can teach you to count cards, plus Texas Hold'em and baccarat tables. Play money only.",
     "description": "Sit down at a six-deck blackjack table with a dealer who deals, flips, pays and teases out loud. Just play, or switch on \"Teach me to count\": card tags on the felt, the dealer calling the count, quick count checks between hands, and a five-stage course from card values to true count, bet sizing and deviations. Or walk across the floor to a no-limit Texas Hold'em ring game against five regulars with their own styles, or a baccarat table. Every table keeps your game while you wander. All chips are virtual."
