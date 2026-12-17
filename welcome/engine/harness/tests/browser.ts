@@ -4,7 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { JsonObject } from "@portal-protocol/core/v1";
+import { type JsonObject, SCENE_DOCUMENT_CSP } from "@portal-protocol/core/v1";
 import { type Browser, chromium, type Page, webkit } from "playwright-core";
 
 /** What the stand-in bridge recorded: an input the scene sent. */
@@ -24,24 +24,6 @@ window.scene = {
   openLink: async (url) => { window.__opened.push(url); },
 };
 `;
-
-/** The CSP a host serves a scene under (Portal.md, "Scene host
- * requirements"). */
-const SCENE_CSP = [
-  "default-src 'none'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self'",
-  "img-src 'self' data: blob:",
-  "media-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "frame-src 'none'",
-  "worker-src 'none'",
-  "object-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-  "sandbox allow-scripts",
-].join("; ");
 
 /** The browsers the scene is tested in: Chrome, and WebKit (Safari's
  * engine, and what Agency's app uses on a Mac). */
@@ -123,7 +105,7 @@ export async function openScene(
   await page.route("https://scene.test/", (route) =>
     route.fulfill({
       contentType: "text/html",
-      headers: { "content-security-policy": SCENE_CSP },
+      headers: { "content-security-policy": SCENE_DOCUMENT_CSP },
       body: html,
     }),
   );
@@ -141,7 +123,7 @@ export async function openScene(
             : "application/octet-stream";
       return route.fulfill({
         contentType: type,
-        headers: { "content-security-policy": SCENE_CSP },
+        headers: { "content-security-policy": SCENE_DOCUMENT_CSP },
         body: bytes,
       });
     });
