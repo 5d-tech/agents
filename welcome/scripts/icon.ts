@@ -6,7 +6,7 @@
 // (needs Chrome).
 //
 // The logo has only the letters of AGENCY. E and C are its own, copied from
-// the web app's wordmark (silver, packages/ui/src/AgencyLogo.tsx) in that
+// the web app's wordmark (its AgencyLogo component) in that
 // file's coordinates; W, L, O and M are drawn here in the same style: solid
 // blocks with soft corners, narrow slots and short notches.
 
