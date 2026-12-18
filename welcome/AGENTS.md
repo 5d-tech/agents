@@ -1,6 +1,6 @@
 # Welcome: notes for coding agents
 
-Welcome is Agency's onboarding agent; `agents/welcome` is version 2.4.3. It
+Welcome is Agency's onboarding agent; `agents/welcome` is version 2.4.4. It
 follows this repository's rules like any other package (`CONTRIBUTING.md`:
 Biome, the anti-slop gate, the comment rules). `README.md` has how it plays,
 the layout, setup, build, test and run.
@@ -17,11 +17,11 @@ whose scene runs inside the host's web app.
 - The SDKs Welcome's server is built on:
   [`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol) (`@portal-protocol/core`)
   and [`portal/packages/ts/src/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi)
-  (`@portal-protocol/core/pi`), from the workspace.
+  (`@portal-protocol/core/pi`), from npm.
 - [`axe/specs/`](https://github.com/5d-tech/protocols/blob/main/axe/specs/README.md): `agent.json`, the agent file and
   the PIC APIs; [`axe/packages/agent-core`](https://github.com/5d-tech/packages/tree/main/packages/agent-core) for
   model access and the Pi connection.
-- [`cli/README.md`](https://github.com/5d-tech/protocols/blob/main/cli/README.md): `aex`, to run and pack it.
+- [`cli/README.md`](https://github.com/5d-tech/packages/blob/main/cli/README.md): `aex`, to run and pack it.
 
 ## Where things are
 

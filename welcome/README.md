@@ -2,7 +2,7 @@
 
 Agency's onboarding agent. It starts as a plain chat, then breaks the chat open into a scene and shows a new person what an agent with a scene can be: a reel of six agents, three agents to play with (air hockey, a globe, a beatmaker), and a title drop.
 
-**Status:** `agents/welcome` is version 2.4.3.
+**Status:** `agents/welcome` is version 2.4.4.
 
 ## How it plays
 

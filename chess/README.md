@@ -24,7 +24,7 @@ aex run chess --api-url https://api.openai.com/v1 \
   --model gpt-4o-mini --api-token "$KEY"
 ```
 
-Or use a saved [local PIC profile](https://github.com/5d-tech/protocols/blob/main/cli/README.md#local-pic-providers)
+Or use a saved [local PIC profile](https://github.com/5d-tech/packages/blob/main/cli/README.md#local-pic-providers)
 with `aex run chess --pic personal`. For Agency, sign in and select its profile.
 
 ```sh

@@ -22,7 +22,7 @@ lowest-latency drawing agent we can build.
 ## Commands
 
 ```sh
-bun install            # at the repository root: the Portal SDK comes from the workspace
+bun install            # at the repository root
 bun run build          # dist/board.html, dist/board.dev.html, dist/agent.bundle.js
 bun run dev:board      # open the board in a browser in dev mode (type SVG, Draw / Stream / Instant)
 bun test && bun run typecheck

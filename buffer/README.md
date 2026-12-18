@@ -4,14 +4,14 @@ Buf is a coding agent with a Vim editor in the terminal scene. Its shell works i
 
 ## Run in the terminal
 
-Build from the protocols checkout, then point `--workspace` at the project you want Buf to edit.
+Build from the repository root, then point `--workspace` at the project you want Buf to edit.
 
 ```sh
 bun --filter @agency/buffer build
 aex run ./buffer --workspace /absolute/path/to/project
 ```
 
-In a Kitty-graphics terminal, press **Ctrl+]** to open the scene or return to chat. When mounting this protocols checkout, launch `aex` from a kit installation or a second checkout outside the mount. Its renderer and browser dependencies must also live outside the mount. If a run reports that the VM can write host renderer files, exit its TUI and repeat the command with the external CLI and `--resume` to reopen your session. [Terminal renderer setup](https://github.com/5d-tech/protocols/blob/main/tools/terminal-scene/README.md)
+In a Kitty-graphics terminal, press **Ctrl+]** to open the scene or return to chat. When mounting this checkout, launch `aex` from a kit installation or a second checkout outside the mount. Its renderer and browser dependencies must also live outside the mount. If a run reports that the VM can write host renderer files, exit its TUI and repeat the command with the external CLI and `--resume` to reopen your session. [Terminal renderer setup](https://github.com/5d-tech/packages/blob/main/tools/terminal-scene/README.md)
 
 | In the editor | Action |
 | --- | --- |

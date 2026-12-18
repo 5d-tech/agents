@@ -15,7 +15,7 @@ aex pic list
 aex run chess
 ```
 
-Use `aex setup` to [configure your own providers](https://github.com/5d-tech/protocols/blob/main/cli/README.md#local-pic-providers)
+Use `aex setup` to [configure your own providers](https://github.com/5d-tech/packages/blob/main/cli/README.md#local-pic-providers)
 or `aex login` for Agency. Choose a profile for one run with `--pic personal`
 or `--pic agency`. For inference alone, you can pass `--api-url` and `--model`.
 

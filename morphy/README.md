@@ -128,7 +128,7 @@ The rest comes from two packages in this repository:
   `$STATE_ROOT/morphy/memory` (`src/memory/`, plan in
   `plans/2026-10-08-morphy-memory.md`). On a host that keeps state per
   chat (every new Agency chat), that is one chat; moving the cross-chat
-  part to RT memory waits for a way to list memories (5D-782). Each turn becomes an entry; the
+  part to RT memory waits for a way to list memories. Each turn becomes an entry; the
   `summary` model alias (deepseek/deepseek-v4.1-flash) writes a 512-byte
   line for it and merges old lines in pairs, oldest first. Each request
   starts with a 64–128 KB view that covers everything, then the chat's

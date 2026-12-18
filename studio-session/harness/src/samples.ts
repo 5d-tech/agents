@@ -1,6 +1,6 @@
 // The sample kit as session files. The kit is packed into a few audio parts by
 // scripts/pack-kit.ts (kit/kit-<n>.flac and kit/index.json), because the host
-// runs publishFile one call at a time (2-3 s each on staging). A chat publishes
+// runs publishFile one call at a time (2-3 s each on Agency). A chat publishes
 // `samples/index.json` and each `samples/kit-<n>.flac` before the studio
 // opens (studio.ts startUpload); the scene reads them under its `samples/` fileAccess folder as
 // files/samples/<name> (engine.js slices the decoded kit per sample). A chat riffed from another already has them at

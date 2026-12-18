@@ -10,6 +10,6 @@ if [ -n "${RUNS_DIR:-}" ]; then
 else
   mkdir -p runs
 fi
-# The SDKs are workspace packages: one install at the repository root.
-(cd ../.. && bun install)
+# One install at the repository root.
+(cd .. && bun install)
 echo "runs: $(cd runs && pwd -P)"
