@@ -1,5 +1,5 @@
 // The dealer's voice: the browser's own speechSynthesis, following the
-// croaker pattern (silver/agents/croaker/src/scene.htm) and extending it:
+// pattern of the croaker agent's scene and extending it:
 //
 //   croaker                          here
 //   one FIFO of steps                a priority queue: callout > coach > banter

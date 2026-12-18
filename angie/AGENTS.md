@@ -15,7 +15,7 @@ These notes are for coding agents and contributors. They stay out of
 |---|---|
 | `bundle/` | The agent file's contents. `aex pack angie/bundle` packs it. |
 | `bundle/agent.json` | The manifest: today's Angie's grants, with `network: "*"` for `web_fetch`, and `entrypoint` and `env.requires` for Bun. |
-| `bundle/SOUL.md`, `bundle/SYSTEM.md` | Who she is and how she works, ported from silver. `promptFiles` joins them, SOUL first. |
+| `bundle/SOUL.md`, `bundle/SYSTEM.md` | Who she is and how she works. `promptFiles` joins them, SOUL first. |
 | `bundle/OPENING.md` | The prompt she answers to open each new session (the old harness's `messageFirst.prompt`). |
 | `bundle/dist/`, `bundle/skills/` | Built by `bun run build`; not in git. `skills/scenes` is a copy of `bundle-skills/scenes`; the rest are copies of `skills/`. |
 | `skills/` | Angie's own skills, copied into the bundle by the build. `cards` holds when she draws a card, how it looks and her palette; SYSTEM.md keeps a short trigger that names it. |
@@ -67,5 +67,5 @@ aex run bundle --grants shared
 - **`decide`** is present when `rt://info` names an available `systemone`
   alias. Angie's manifest declares none, as today.
 
-The product decisions behind the prompts are in silver's
-`apps/angie-v2/AGENTS.md`; keep them when you edit the prompt files here.
+Keep the product decisions behind the prompts when you edit the prompt files
+here.

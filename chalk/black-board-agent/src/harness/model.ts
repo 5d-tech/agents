@@ -1,6 +1,6 @@
 // The model call: OpenAI chat-completions with `stream: true`, read as
 // server-sent events so op lines reach the board while the model is still
-// writing. Access works like silver's @5d-tech/agent-core (`modelAccessFrom`): in a
+// writing. Access works like @5d-tech/agent-core (`modelAccessFrom`): in a
 // sandbox the platform sets TOKENS_URL + AGRT_AUTH_TOKEN (the Tokens broker);
 // on a developer's machine OPENROUTER_API_KEY reaches OpenRouter directly.
 // The bearer is never logged or put in an error message.
