@@ -1,0 +1,51 @@
+{
+  "manifestVersion": 1,
+  "name": "Black-Jack",
+  "displayName": "Black Jack",
+  "version": "0.5.2",
+  "about": {
+    "summary": "Blackjack with Delphine, a 3D dealer who can teach you to count cards, plus Texas Hold'em and baccarat tables. Play money only.",
+    "description": "Sit down at a six-deck blackjack table with a dealer who deals, flips, pays and teases out loud. Just play, or switch on \"Teach me to count\": card tags on the felt, the dealer calling the count, quick count checks between hands, and a five-stage course from card values to true count, bet sizing and deviations. Or walk across the floor to a no-limit Texas Hold'em ring game against five regulars with their own styles, or a baccarat table. Every table keeps your game while you wander. All chips are virtual."
+  },
+  "visuals": {
+    "creatorColor": "#000000",
+    "icon": "icon.png"
+  },
+  "files": ["dist/agent.bundle.js", "dist/scene/**", "prompts/**", "icon.png"],
+  "runtime": {
+    "memory": [],
+    "mcp": {},
+    "web": [],
+    "userSummary": [],
+    "pay": [],
+    "model": {
+      "default": {
+        "recommended": ["anthropic/claude-haiku-4.5"],
+        "description": "Optional: one-line dealer banter and chat answers at every table, from that table's rules and facts. The games never call it."
+      },
+      "teacher": {
+        "recommended": ["anthropic/claude-sonnet-4.5"],
+        "capabilities": ["tool_use"],
+        "description": "The card-counting teacher: reads the table through tools and teaches by changing it (marks, lesson board, questions, pacing)."
+      }
+    }
+  },
+  "network": "none",
+  "entrypoint": "bun dist/agent.bundle.js",
+  "protocol": "portal.v1",
+  "env": {
+    "requires": ["bun"]
+  },
+  "meta": {
+    "harness": "black-jack",
+    "tags": [
+      "Game",
+      "Blackjack",
+      "Card counting",
+      "Texas Hold'em",
+      "Poker",
+      "Baccarat",
+      "3D"
+    ]
+  }
+}

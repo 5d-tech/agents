@@ -1,0 +1,16 @@
+{
+  "id": "cue-5",
+  "cues": [
+    {
+      "thought": false,
+      "motes": true,
+      "pose": "auto",
+      "expression": "stern",
+      "say": "Strained. The League holds the only iron south of the ice, yet the Crowns ride in steel barding."
+    },
+    {
+      "say": "Either the Crowns buy their steel from the League, or the canon owes us another source. The smallest repair is one sentence on where Crown steel comes from."
+    },
+    { "expression": "neutral" }
+  ]
+}

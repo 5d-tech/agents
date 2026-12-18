@@ -1,0 +1,8 @@
+<!-- A play button cut into an isometric block. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#19191b"/>
+  <path fill="#ffbc88" d="M10 19l22-12 22 12-22 12z"/>
+  <path fill="#ff8353" d="M10 22l21 12v23L10 45z"/>
+  <path fill="#e95734" d="M54 22L34 34v23l20-12z"/>
+  <path fill="#19191b" d="M16 32l11 12-11 1z"/>
+</svg>

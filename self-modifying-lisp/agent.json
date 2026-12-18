@@ -1,0 +1,22 @@
+{
+  "manifestVersion": 1,
+  "name": "evo-lisp",
+  "displayName": "An experimental self modifying agent",
+  "version": "0.3.2",
+  "about": {
+    "summary": "An agent written in lisp that can modify all aspects of its harness. Type !source to inspect the Lisp it runs."
+  },
+  "entrypoint": "sh start.sh",
+  "files": [
+    "start.sh",
+    "revision.lisp",
+    "agent.lisp",
+    "model.ts",
+    "dist/agent.js",
+    "dist/amd64/**",
+    "dist/arm64/**"
+  ],
+  "env": { "requires": ["bun"] },
+  "network": "none",
+  "runtime": { "model": { "capabilities": ["tool_use"] } }
+}

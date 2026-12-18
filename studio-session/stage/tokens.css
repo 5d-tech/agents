@@ -1,0 +1,32 @@
+/* The studio's tokens: the one place for colours, type, spacing and radii.
+   The default look is GarageBand-like: graphite chrome, coloured regions.
+   A later restyle (Ableton, Logic) swaps these values only. */
+:root {
+  color-scheme: dark;
+  --bg: #1e1f22;
+  --panel: #2a2b2f;
+  --panel-2: #34353a;
+  --ink: #ececee;
+  --body: #c4c5ca;
+  --muted: #a0a1a8;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --accent: #e0793f;
+  --drums: #e3b341;
+  --melodic: #5bbf6a;
+  --bass: #4f9be8;
+  --bubble-me: #3a3b41;
+  --bubble-them: #b4562b;
+  --font: ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --pad: 12px;
+  --r: 8px;
+  --header-w: 248px;
+  --bar-w: 96px;
+  --row-h: 56px;
+}
+/* The default look's orange accent carries dark text (white reads at 3:1). */
+:root:not([data-theme]),
+:root[data-theme="studio"] {
+  --on-accent: #1b1206;
+}

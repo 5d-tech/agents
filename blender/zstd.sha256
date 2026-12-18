@@ -1,0 +1,6 @@
+# Debian bookworm amd64: zstd, which setup.py runs to unpack Blender, and the
+# libraries it links (libzstd is built into the program)
+3f6f833ae2fd533a0c9238310aef1148f51a64aa5d5f1278451ddc793d4d6d15 pool/main/libz/libzstd/zstd_1.5.4+dfsg2-5_amd64.deb
+f96d8876b53ec89d76a992bc199679b818cf518225a768954d9451fb556a4eb7 pool/main/x/xz-utils/liblzma5_5.4.1-1+deb12u1_amd64.deb
+64cde86cef1deaf828bd60297839b59710b5cd8dc50efd4f12643caaee9389d3 pool/main/l/lz4/liblz4-1_1.9.4-1_amd64.deb
+d7dd1d1411fedf27f5e27650a6eff20ef294077b568f4c8c5e51466dc7c08ce4 pool/main/z/zlib/zlib1g_1.2.13.dfsg-1_amd64.deb

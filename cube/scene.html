@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cube</title>
+<style>
+  :root { --ink: #1d2433; --muted: #6b7385; --line: #d9dde6; --panel: #f6f7fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px system-ui; color: var(--ink); background: #fff; display: flex; flex-direction: column; height: 100vh; }
+  #stage { position: relative; flex: 1; min-height: 260px; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  #hud { position: absolute; left: 12px; top: 10px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+  #help { position: absolute; right: 12px; top: 10px; color: var(--muted); font-size: 12px; text-align: right; pointer-events: none; }
+  #panel { border-top: 1px solid var(--line); background: var(--panel); padding: 10px 12px; display: grid; gap: 8px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  .swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; }
+  #ask { flex: 1; min-width: 160px; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+  #answer { color: var(--muted); min-height: 1.2em; }
+  #tasks { list-style: none; margin: 0; padding: 0; color: var(--muted); }
+  #tasks li { display: flex; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="hud"></div>
+  <div id="help">← ↑ → ↓ move · Q E turn · J jump<br>drag to orbit · scroll to zoom</div>
+</div>
+<div id="panel">
+  <div class="row" id="controls">
+    <button type="button" data-move="-1,0">←</button>
+    <button type="button" data-move="0,-1">↑</button>
+    <button type="button" data-move="0,1">↓</button>
+    <button type="button" data-move="1,0">→</button>
+    <button type="button" data-turn="45">⟲ 45°</button>
+    <button type="button" data-turn="-45">⟳ 45°</button>
+    <button type="button" id="jump">Jump</button>
+    <button type="button" id="smaller">−</button>
+    <button type="button" id="bigger">+</button>
+    <span class="spacer"></span>
+    <span id="swatches"></span>
+    <button type="button" id="reset">Reset</button>
+  </div>
+  <div class="row">
+    <input id="ask" placeholder="Tell the agent what to do with the cube">
+    <button type="button" id="send">Send</button>
+  </div>
+  <div id="answer"></div>
+  <ul id="tasks"></ul>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("view");
+  const ctx = canvas.getContext("2d");
+  const HALF = 5;
+
+  // ── The pose: the agent's (target) and the one drawn (eased toward it) ──
+  let target = null;
+  let shown = null;
+  let hopStart = -1;
+
+  kit.view("cube", (cube) => {
+    if (!cube) return;
+    target = cube;
+    if (!shown) shown = { ...cube, rgb: rgb(cube.color) };
+  });
+  kit.view("moves", (moves) => { movesMade = moves; });
+  let movesMade = 0;
+  kit.onCue("jump", () => { hopStart = performance.now(); });
+
+  // ── Camera: orbits the centre; the person's view only, never sent ──
+  const camera = { yaw: 0.65, pitch: 0.6, distance: 12.5, fov: 0.85 };
+  let drag = null;
+  canvas.addEventListener("pointerdown", (event) => {
+    drag = { x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    camera.yaw = drag.yaw - (event.clientX - drag.x) * 0.008;
+    camera.pitch = Math.min(1.45, Math.max(0.12, drag.pitch + (event.clientY - drag.y) * 0.006));
+  });
+  canvas.addEventListener("pointerup", () => { drag = null; });
+  canvas.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    camera.distance = Math.min(40, Math.max(7, camera.distance * (1 + event.deltaY * 0.001)));
+  }, { passive: false });
+
+  // ── 3D: world to screen ──
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  let eye, right, up, forward, scale, width, height;
+  function setCamera() {
+    eye = [
+      camera.distance * Math.cos(camera.pitch) * Math.sin(camera.yaw),
+      camera.distance * Math.sin(camera.pitch),
+      camera.distance * Math.cos(camera.pitch) * Math.cos(camera.yaw),
+    ];
+    forward = norm(sub([0, 0, 0], eye));
+    right = norm(cross(forward, [0, 1, 0]));
+    up = cross(right, forward);
+    scale = height / (2 * Math.tan(camera.fov / 2));
+  }
+  // Geometry is clipped at a near plane in front of the camera before it is
+  // projected: a point at or behind the camera has no place on the screen,
+  // and one just in front of it lands thousands of pixels away.
+  const NEAR = 0.3;
+  /** A world point in camera space: [right, up, depth]. */
+  function toCamera(p) {
+    const d = sub(p, eye);
+    return [dot(d, right), dot(d, up), dot(d, forward)];
+  }
+  const toScreen = ([x, y, z]) => [width / 2 + (x / z) * scale, height / 2 - (y / z) * scale];
+  /** Where segment a-b (camera space) crosses the near plane. */
+  const crossing = (a, b) => {
+    const t = (NEAR - a[2]) / (b[2] - a[2]);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR];
+  };
+  /** The part of a polygon in front of the near plane (Sutherland–Hodgman). */
+  function clipPolygon(points) {
+    const out = [];
+    points.forEach((current, i) => {
+      const previous = points[(i + points.length - 1) % points.length];
+      const inside = current[2] >= NEAR;
+      if (inside !== previous[2] >= NEAR) out.push(crossing(previous, current));
+      if (inside) out.push(current);
+    });
+    return out;
+  }
+  function polygon(points, fill, stroke) {
+    const clipped = clipPolygon(points.map(toCamera));
+    if (clipped.length < 3) return;
+    const screen = clipped.map(toScreen);
+    ctx.beginPath();
+    screen.forEach(([x, y], i) => {
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    });
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  function line(a, b, color, widthPx) {
+    let p = toCamera(a), q = toCamera(b);
+    if (p[2] < NEAR && q[2] < NEAR) return;
+    if (p[2] < NEAR) p = crossing(p, q);
+    else if (q[2] < NEAR) q = crossing(q, p);
+    p = toScreen(p);
+    q = toScreen(q);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = widthPx;
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+  }
+
+  // ── Colour ──
+  function rgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const shade = (c, light) => `rgb(${c.map((v) => Math.round(Math.min(255, v * light))).join(",")})`;
+
+  // ── Drawing ──
+  const LIGHT = norm([-0.4, 1, 0.55]);
+  function drawPlane() {
+    polygon([[-HALF, 0, -HALF], [HALF, 0, -HALF], [HALF, 0, HALF], [-HALF, 0, HALF]], "#eef1f6", null);
+    for (let i = -HALF; i <= HALF; i += 1) {
+      const edge = i === -HALF || i === HALF;
+      line([i, 0, -HALF], [i, 0, HALF], edge ? "#9aa3b5" : "#d5dae4", edge ? 1.5 : 1);
+      line([-HALF, 0, i], [HALF, 0, i], edge ? "#9aa3b5" : "#d5dae4", edge ? 1.5 : 1);
+    }
+    // The axes through the centre, faintly.
+    line([-HALF, 0.001, 0], [HALF, 0.001, 0], "#c46a6a55", 1.5);
+    line([0, 0.001, -HALF], [0, 0.001, HALF], "#5a7fc455", 1.5);
+  }
+  function drawCube(pose, hop) {
+    const h = pose.size / 2;
+    const a = (pose.heading * Math.PI) / 180;
+    const c = Math.cos(a), s = Math.sin(a);
+    const at = (lx, ly, lz) => [pose.x + lx * c + lz * s, h + hop + ly, pose.z - lx * s + lz * c];
+    const v = [];
+    for (const lx of [-h, h]) for (const ly of [-h, h]) for (const lz of [-h, h]) v.push(at(lx, ly, lz));
+    // Vertex index: lx*4 + ly*2 + lz, each 0 (−) or 1 (+).
+    const faces = [
+      [[0, 1, 3, 2], [-1, 0, 0]], [[4, 6, 7, 5], [1, 0, 0]],
+      [[0, 4, 5, 1], [0, -1, 0]], [[2, 3, 7, 6], [0, 1, 0]],
+      [[0, 2, 6, 4], [0, 0, -1]], [[1, 5, 7, 3], [0, 0, 1]],
+    ];
+    // The shadow: the footprint, flattened, softer the higher the hop.
+    const shadow = [0, 1, 5, 4].map((i) => [v[i][0] + hop * 0.25, 0.003, v[i][2] + hop * 0.15]);
+    polygon(shadow, `rgba(20,25,40,${0.22 / (1 + hop)})`, null);
+    ctx.lineWidth = 1;
+    for (const [corners, local] of faces) {
+      const n = [local[0] * c + local[2] * s, local[1], -local[0] * s + local[2] * c];
+      const centre = corners.reduce((sum, i) => [sum[0] + v[i][0] / 4, sum[1] + v[i][1] / 4, sum[2] + v[i][2] / 4], [0, 0, 0]);
+      if (dot(n, sub(eye, centre)) <= 0) continue; // faces away
+      const light = 0.45 + 0.65 * Math.max(0, dot(n, LIGHT));
+      polygon(corners.map((i) => v[i]), shade(pose.rgb, light), "rgba(0,0,0,.25)");
+    }
+    // A notch on the top shows the heading: the cube's own +x.
+    line(at(0, h + 0.002, 0), at(h * 0.8, h + 0.002, 0), "rgba(255,255,255,.85)", 2);
+  }
+
+  // ── Easing toward the agent's pose ──
+  function ease(dt) {
+    const k = 1 - Math.exp(-dt * 9);
+    shown.x += (target.x - shown.x) * k;
+    shown.z += (target.z - shown.z) * k;
+    shown.size += (target.size - shown.size) * k;
+    const turn = ((target.heading - shown.heading + 540) % 360) - 180;
+    shown.heading += turn * k;
+    const want = rgb(target.color);
+    shown.rgb = shown.rgb.map((value, i) => value + (want[i] - value) * k);
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const ratio = window.devicePixelRatio || 1;
+    width = canvas.clientWidth; height = canvas.clientHeight;
+    if (canvas.width !== Math.round(width * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    setCamera();
+    drawPlane();
+    if (target && shown) {
+      ease(dt);
+      const t = hopStart < 0 ? 1 : (now - hopStart) / 600;
+      const hop = t < 1 ? Math.sin(Math.PI * t) * 1.4 * target.size : 0;
+      drawCube(shown, hop);
+      $("hud").textContent = `x ${target.x.toFixed(2)}  z ${target.z.toFixed(2)}  ${Math.round(target.heading)}°  ·  ${movesMade} moves`;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ── Input: every control is an event, the same ones the agent calls ──
+  // Moves are relative to the camera, so ↑ always goes away from you.
+  function moveFromView(rx, rz) {
+    const angle = Math.round(camera.yaw / (Math.PI / 2)) * (Math.PI / 2);
+    const dx = rx * Math.cos(angle) + rz * Math.sin(angle);
+    const dz = -rx * Math.sin(angle) + rz * Math.cos(angle);
+    kit.send("cube.move", { dx: Math.round(dx), dz: Math.round(dz) });
+  }
+  for (const button of document.querySelectorAll("[data-move]")) {
+    const [rx, rz] = button.dataset.move.split(",").map(Number);
+    button.onclick = () => moveFromView(rx, rz);
+  }
+  for (const button of document.querySelectorAll("[data-turn]"))
+    button.onclick = () => kit.send("cube.turn", { degrees: Number(button.dataset.turn) });
+  $("jump").onclick = () => kit.send("cube.jump");
+  $("reset").onclick = () => kit.send("cube.reset");
+  const resize = (by) => target && kit.send("cube.resize", { size: Math.min(3, Math.max(0.25, target.size + by)) });
+  $("smaller").onclick = () => resize(-0.25);
+  $("bigger").onclick = () => resize(0.25);
+  for (const color of ["#e4572e", "#f3a712", "#29bf12", "#2e86ab", "#7b2cbf", "#1d2433"]) {
+    const swatch = document.createElement("button");
+    swatch.type = "button";
+    swatch.className = "swatch";
+    swatch.title = color;
+    swatch.style.background = color;
+    swatch.onclick = () => kit.send("cube.paint", { color });
+    $("swatches").append(swatch);
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.target === $("ask")) return;
+    const keys = {
+      ArrowLeft: () => moveFromView(-1, 0), ArrowRight: () => moveFromView(1, 0),
+      ArrowUp: () => moveFromView(0, -1), ArrowDown: () => moveFromView(0, 1),
+      q: () => kit.send("cube.turn", { degrees: 15 }), e: () => kit.send("cube.turn", { degrees: -15 }),
+      j: () => kit.send("cube.jump"),
+    };
+    const act = keys[event.key];
+    if (act) { event.preventDefault(); act(); }
+  });
+
+  // ── The agent: a request, its answer, and anything it left running ──
+  // The frame cannot submit forms: a button and the Enter key.
+  const send = () => {
+    const text = $("ask").value.trim();
+    if (!text) return;
+    kit.send("ask", { text });
+    $("ask").value = "";
+  };
+  $("send").onclick = send;
+  $("ask").onkeydown = (event) => { if (event.key === "Enter") send(); };
+  kit.onTurn((turn) => { if (turn.active) $("answer").textContent = "Thinking…"; });
+  kit.onAnswer((text) => { $("answer").textContent = text; });
+  kit.onTask((tasks) => {
+    $("tasks").replaceChildren(...tasks
+      .filter((task) => task.status === "running" || task.status === "failed")
+      .map((task) => {
+        const li = document.createElement("li");
+        const text = document.createElement("span");
+        text.textContent = `${task.label}${task.progress ? `: ${task.progress}` : ""}${task.error ? ` (failed: ${task.error})` : ""}`;
+        li.append(text);
+        if (task.status === "running") {
+          const stop = document.createElement("button");
+          stop.type = "button";
+          stop.textContent = "Stop";
+          stop.onclick = () => kit.cancelTask(task.id);
+          li.append(stop);
+        }
+        return li;
+      }));
+  });
+</script>
+</body>
+</html>

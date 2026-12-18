@@ -1,0 +1,13 @@
+{
+  "manifestVersion": 1,
+  "name": "one-file",
+  "version": "0.1.0",
+  "files": ["dist/**"],
+  "runtime": {
+    "model": { "capabilities": ["tool_use"] },
+    "memory": ["owned"],
+    "mcp": {}
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": { "requires": ["bun"] }
+}

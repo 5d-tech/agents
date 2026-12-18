@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 1,
+  "name": "narrator",
+  "displayName": "Narrator",
+  "version": "0.2.1",
+  "about": {
+    "summary": "Answers in a few sentences, then reads the answer aloud.",
+    "description": "Ask anything. Each answer comes as text and is read aloud in Narrator's player scene by the platform's speech model; the WAV is also attached to the answer. Without a speech model, answers are text only."
+  },
+  "files": ["dist/**"],
+  "runtime": {
+    "model": {
+      "default": {
+        "type": "llm",
+        "description": "Writes each answer."
+      },
+      "voice": {
+        "type": "speech",
+        "description": "Reads each answer aloud.",
+        "languages": ["en"],
+        "optional": true
+      }
+    }
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  }
+}

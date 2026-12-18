@@ -1,0 +1,22 @@
+{
+  "name": "@agency/croaker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.ts --target bun --outfile dist/agent.js",
+    "start": "bun src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@5d-tech/scene-loop": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
+    "@portal-protocol/core": "0.1.0",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  }
+}

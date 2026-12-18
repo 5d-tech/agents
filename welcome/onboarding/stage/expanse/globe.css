@@ -1,0 +1,680 @@
+/* The globe's voice and its message box: Doto, a dot-matrix
+   face (fonts/doto.css), bold, blue to violet, glowing, like the globe. */
+
+/* Its lines sit under it, with the label above them. */
+.room .caption[data-voice="globe"] {
+  top: 68%;
+  bottom: auto;
+  width: min(94%, 980px);
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: clamp(21px, 2.6vw, 34px);
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  isolation: isolate;
+  /* Its dots, joined by a tight bright halo, then the glow, so it reads
+     solid rather than faint. */
+  text-shadow:
+    0 0 1px rgba(255, 255, 255, 0.95),
+    0 0 2px rgba(225, 215, 255, 0.85),
+    0 0 12px rgba(150, 120, 255, 0.75),
+    0 1px 3px rgba(6, 2, 18, 0.9);
+  filter: none;
+}
+/* A soft dark backing, so it reads over the globe's dots. */
+.room .caption[data-voice="globe"]::before {
+  content: "";
+  position: absolute;
+  inset: -0.55em -0.9em;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(
+    closest-side,
+    rgba(10, 4, 26, 0.78),
+    rgba(10, 4, 26, 0.5) 62%,
+    transparent
+  );
+  filter: blur(10px);
+  pointer-events: none;
+}
+.room .caption[data-voice="globe"]:empty::before {
+  display: none;
+}
+.caption[data-voice="globe"] .w {
+  color: #f6f3ff;
+}
+.caption[data-voice="globe"] .label {
+  display: block;
+  margin-bottom: 0.45em;
+  font-size: 0.5em;
+  letter-spacing: 0.32em;
+  color: #d4cbff;
+  text-shadow:
+    0 0 1px rgba(255, 255, 255, 0.7),
+    0 0 10px rgba(150, 120, 255, 0.7);
+  opacity: 0;
+  animation: word 0.6s var(--ease-out) forwards;
+}
+
+/* While the globe is up, the waves step back so its sky reads. */
+.room[data-globe="up"] #world {
+  opacity: 0.45;
+}
+
+/* Far nebulae behind the globe: static glows, composited once. */
+.globe-nebula {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: nebula-in 2.4s ease 0.4s backwards;
+  transition: opacity 1.6s ease;
+  background:
+    radial-gradient(
+      42% 38% at 14% 22%,
+      rgba(150, 90, 255, 0.16),
+      transparent 70%
+    ),
+    radial-gradient(
+      36% 34% at 88% 70%,
+      rgba(80, 120, 255, 0.13),
+      transparent 70%
+    ),
+    radial-gradient(
+      30% 30% at 70% 12%,
+      rgba(170, 110, 255, 0.1),
+      transparent 70%
+    ),
+    radial-gradient(
+      34% 30% at 22% 86%,
+      rgba(90, 110, 255, 0.1),
+      transparent 70%
+    );
+}
+.globe-nebula.out {
+  opacity: 0;
+}
+@keyframes nebula-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The message box: a dark, glassy field with a dotted, glowing edge, and the
+   suggestions under it. */
+.globe-ask {
+  position: absolute;
+  left: 50%;
+  top: 84.5%;
+  transform: translate(-50%, 14px);
+  width: min(92%, 560px);
+  z-index: 30;
+  opacity: 0;
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s var(--ease-out);
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+}
+.globe-ask.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.globe-ask.out {
+  opacity: 0;
+  transform: translate(-50%, 18px);
+  pointer-events: none;
+}
+.globe-ask .field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 14px;
+  background: rgba(14, 8, 30, 0.72);
+  border: 2px dotted rgba(150, 130, 255, 0.75);
+  box-shadow:
+    0 0 24px rgba(120, 100, 255, 0.28),
+    inset 0 0 18px rgba(120, 100, 255, 0.12);
+}
+.globe-ask input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: #cfc6ff;
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  padding: 8px 0;
+  caret-color: #a99bff;
+}
+.globe-ask input::placeholder {
+  color: rgba(170, 155, 255, 0.45);
+}
+.globe-ask .send {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 0;
+  cursor: pointer;
+  color: #f0ecff;
+  background: linear-gradient(135deg, #5b7cff, #9a5bff);
+  box-shadow: 0 0 16px rgba(130, 100, 255, 0.5);
+  display: grid;
+  place-items: center;
+  opacity: 0.45;
+  transition: opacity 0.2s;
+}
+.globe-ask.has-text .send {
+  opacity: 1;
+}
+.globe-ask .send svg {
+  width: 18px;
+  height: 18px;
+}
+.globe-ask .chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.globe-ask .chips button {
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: #c8bdff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: rgba(20, 12, 44, 0.6);
+  border: 1.5px dotted rgba(150, 130, 255, 0.6);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.globe-ask .chips button:hover,
+.globe-ask .chips button:focus-visible {
+  color: #fff;
+  background: rgba(90, 70, 200, 0.45);
+  box-shadow: 0 0 14px rgba(140, 110, 255, 0.5);
+  outline: none;
+}
+/* Continue: under the box, or all that's left. */
+.globe-ask .continue {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+.globe-ask.only-continue .continue {
+  margin-top: 0;
+}
+.globe-ask .continue button {
+  font: inherit;
+  /* Big: it's all there is to do. */
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #f3efff;
+  padding: 18px 56px;
+  min-width: 240px;
+  border-radius: 999px;
+  border: 0;
+  cursor: pointer;
+  background: linear-gradient(135deg, #5b7cff, #9a5bff);
+  box-shadow:
+    0 0 22px rgba(130, 100, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.globe-ask .continue button:hover,
+.globe-ask .continue button:focus-visible {
+  outline: none;
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 30px rgba(150, 110, 255, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-ask {
+    transition: opacity 0.2s;
+  }
+}
+
+/* Its facts while it searches (globe.tip): a card under its words,
+   like a tip on a game's loading screen: "Still searching" with dots that
+   keep going and a bar that keeps running, so the wait reads as a wait, and
+   one fact at a time in plain type, easy for anyone to read. */
+.globe-tip {
+  position: absolute;
+  left: 50%;
+  /* Its top follows the globe's words (tip.js). */
+  top: 80%;
+  transform: translate(-50%, 14px);
+  width: min(calc(100% - 32px), 640px);
+  box-sizing: border-box;
+  z-index: 22;
+  padding: 12px 22px 14px;
+  border-radius: 16px;
+  background: rgba(12, 6, 28, 0.74);
+  border: 1px solid rgba(150, 130, 255, 0.42);
+  box-shadow:
+    0 0 28px rgba(120, 100, 255, 0.22),
+    inset 0 0 18px rgba(120, 100, 255, 0.08);
+  text-align: center;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s var(--ease-out),
+    top 0.5s var(--ease-out);
+}
+.globe-tip.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.globe-tip.out {
+  opacity: 0;
+  transform: translate(-50%, 18px);
+}
+.globe-tip .head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.22em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: #e2dcff;
+  text-shadow:
+    0 0 1px rgba(255, 255, 255, 0.7),
+    0 0 10px rgba(150, 120, 255, 0.7);
+}
+.globe-tip .dyk {
+  color: #9fd0ff;
+}
+.globe-tip .sep {
+  opacity: 0.6;
+}
+.globe-tip .dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.globe-tip .dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b9a8ff;
+  box-shadow: 0 0 6px rgba(170, 150, 255, 0.9);
+  animation: tip-dot 1.2s ease-in-out infinite;
+}
+.globe-tip .dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.globe-tip .dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes tip-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+.globe-tip .fact {
+  margin: 8px 0 0;
+  font-size: clamp(16px, 1.35vw, 20px);
+  line-height: 1.4;
+  font-weight: 400;
+  color: #f1eeff;
+  transition: opacity 0.35s ease;
+}
+.globe-tip .fact.swap {
+  opacity: 0;
+}
+/* A loading bar that never fills: it just keeps running. */
+.globe-tip .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(160, 140, 255, 0.95),
+    rgba(120, 190, 255, 0.95),
+    transparent
+  );
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: tip-bar 1.8s linear infinite;
+}
+@keyframes tip-bar {
+  from {
+    background-position: -70% 0;
+  }
+  to {
+    background-position: 170% 0;
+  }
+}
+@media (max-width: 520px) {
+  .globe-tip {
+    padding: 10px 14px 12px;
+  }
+  .globe-tip .head {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    gap: 0.45em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-tip {
+    transition: opacity 0.2s;
+  }
+  .globe-tip .dots i,
+  .globe-tip .bar {
+    animation-duration: 3s;
+  }
+}
+
+/* Picking a spot (globe.pick): a layer over the globe that takes the
+   drag, a hand that shows it, and Confirm under the globe once a dot on
+   land is chosen. Under the panel (25) and the box (30). */
+.globe-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.globe-pick.over-land {
+  cursor: pointer;
+}
+.globe-pick.grabbing {
+  cursor: grabbing;
+}
+.globe-pick.out {
+  pointer-events: none;
+}
+.globe-pick .hand {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  color: #efeaff;
+  filter: drop-shadow(0 0 14px rgba(150, 110, 255, 0.85))
+    drop-shadow(0 0 3px rgba(20, 10, 40, 0.9));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.globe-pick.on .hand {
+  opacity: 1;
+  animation: globe-pick-swipe 2.4s ease-in-out infinite;
+}
+.globe-pick.dragged .hand,
+.globe-pick.chosen .hand,
+.globe-pick.out .hand {
+  opacity: 0;
+  animation-play-state: paused;
+}
+.globe-pick .hand svg {
+  width: 100%;
+  height: 100%;
+}
+/* Grab, drag across, let go, back. */
+@keyframes globe-pick-swipe {
+  0%,
+  12% {
+    transform: translateX(-70px) scale(1);
+  }
+  20% {
+    transform: translateX(-70px) scale(0.86);
+  }
+  62% {
+    transform: translateX(70px) scale(0.86);
+  }
+  72%,
+  100% {
+    transform: translateX(70px) scale(1);
+  }
+}
+.globe-pick .confirm {
+  position: absolute;
+  transform: translate(-50%, 12px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s var(--ease-out);
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+}
+.globe-pick.chosen.on .confirm {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.globe-pick .confirm button {
+  font: inherit;
+  /* Big: it's all there is to do. */
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #f3efff;
+  padding: 18px 56px;
+  min-width: 240px;
+  border-radius: 999px;
+  border: 0;
+  cursor: pointer;
+  background: linear-gradient(135deg, #5b7cff, #9a5bff);
+  box-shadow:
+    0 0 22px rgba(130, 100, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.globe-pick .confirm button:hover,
+.globe-pick .confirm button:focus-visible {
+  outline: none;
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 30px rgba(150, 110, 255, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+/* The suggestions: a column right of the globe, in its dotted look.
+   One turns the globe to its place and chooses it. */
+.globe-pick .chips {
+  position: absolute;
+  transform: translate(-12px, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.6s ease 0.8s,
+    transform 0.6s var(--ease-out) 0.8s;
+  font-family: "Doto", ui-monospace, monospace;
+  font-weight: 800;
+}
+.globe-pick.on .chips {
+  opacity: 1;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+.globe-pick.out .chips {
+  transition-delay: 0s;
+}
+.globe-pick .chips .label {
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(200, 189, 255, 0.7);
+  margin: 0 0 2px 4px;
+}
+.globe-pick .chips button {
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: #c8bdff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: rgba(20, 12, 44, 0.6);
+  border: 1.5px dotted rgba(150, 130, 255, 0.6);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.globe-pick .chips button:hover,
+.globe-pick .chips button:focus-visible,
+.globe-pick .chips button.on {
+  color: #fff;
+  background: rgba(90, 70, 200, 0.45);
+  box-shadow: 0 0 14px rgba(140, 110, 255, 0.5);
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-pick.on .hand {
+    animation: none;
+  }
+}
+
+/* The globe's one big line ("Here is what I found!"): the one line set
+   like this. Big and bold, each word popping in with a bounce and a tilt,
+   white with the globe's violet glowing round it, and a shimmer of light
+   running across (caption.big, cleared with the line). */
+.room .caption.big,
+.room .caption.big[data-voice="globe"] {
+  top: 62%;
+  width: auto;
+  white-space: nowrap;
+  font-size: clamp(44px, 6.2vw, 84px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  text-shadow: none;
+}
+.caption.big .w,
+.caption.big[data-voice="globe"] .w {
+  color: transparent;
+  background:
+    linear-gradient(
+      105deg,
+      #fff 0 38%,
+      #f3eaff 44%,
+      #ffffff 50%,
+      #d9c8ff 56%,
+      #fff 62% 100%
+    )
+    0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 18px rgb(170 140 255 / 0.95))
+    drop-shadow(0 0 42px rgb(140 110 255 / 0.6))
+    drop-shadow(0 3px 10px rgb(0 0 0 / 0.5));
+  transform-origin: 50% 80%;
+  animation:
+    bigword 0.7s cubic-bezier(0.2, 1.7, 0.35, 1) forwards,
+    bigshine 1.4s ease-in-out 0.5s 2;
+}
+.caption.big[data-voice="globe"] .label {
+  font-size: 15px;
+}
+@keyframes bigword {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.4) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bigshine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+/* the burst of light out of the globe as it says it (globe.excite) */
+.globe-burst {
+  position: absolute;
+  z-index: 24;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 0.95) 0 18%,
+    rgb(220 205 255 / 0.65) 32%,
+    rgb(160 130 255 / 0.25) 52%,
+    transparent 70%
+  );
+  animation: globe-burst 1.3s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+}
+@keyframes globe-burst {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(140);
+  }
+}
+.globe-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at var(--fx, 40%) var(--fy, 50%),
+    rgb(255 255 255 / 0.85),
+    rgb(200 185 255 / 0.35) 40%,
+    transparent 80%
+  );
+  animation: globe-flash 1.6s ease-out forwards;
+}
+@keyframes globe-flash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

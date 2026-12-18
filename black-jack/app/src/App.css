@@ -1,0 +1,106 @@
+/* Reusable table surface. Everything is CSS and text: no texture images. */
+.casino-felt {
+  --felt-base: #12563e;
+  --felt-light: #28754f;
+  --felt-edge: #062b23;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  /* The intro's switch and rules stay above the host's bar. */
+  padding-bottom: var(--scene-safe-area-inset-bottom, 0px);
+  overflow: hidden;
+  background-color: var(--felt-base);
+  background-image:
+    radial-gradient(ellipse at 48% 32%, #5d956529, transparent 65%),
+    radial-gradient(ellipse at 50% 40%, transparent 22%, #001d1873 100%),
+    radial-gradient(
+      ellipse at 48% 42%,
+      var(--felt-light),
+      var(--felt-base) 58%,
+      var(--felt-edge)
+    );
+}
+
+/* Tonal suits sit under the fibers, like a pattern dyed into the cloth. */
+.felt-pattern {
+  position: absolute;
+  z-index: -2;
+  inset: -64px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-auto-rows: 112px;
+  overflow: hidden;
+  color: #032d21;
+  opacity: 0.19;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  user-select: none;
+  mask-image: radial-gradient(ellipse at center, #000 25%, #0006 100%);
+}
+
+.felt-pattern span {
+  display: grid;
+  place-items: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 27px;
+  transform: rotate(-18deg);
+}
+
+.felt-pattern span:nth-child(even) {
+  transform: translateY(28px) rotate(18deg);
+}
+
+/* Several small, mismatched repeats break up the grain into soft fibers. */
+.casino-felt::before,
+.casino-felt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* The same fibers cross both the suits and the wordmark. */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.casino-felt::before {
+  opacity: 0.36;
+  background-image:
+    repeating-linear-gradient(27deg, #c3df991c 0 0.7px, transparent 0.7px 3px),
+    repeating-linear-gradient(117deg, #001c2429 0 0.6px, transparent 0.6px 4px),
+    repeating-linear-gradient(
+      3deg,
+      transparent 0 2px,
+      #b8d69512 2px 3px,
+      transparent 3px 7px
+    );
+  background-size:
+    7px 11px,
+    11px 17px,
+    19px 23px;
+  mix-blend-mode: soft-light;
+}
+
+.casino-felt::after {
+  opacity: 0.3;
+  background-image:
+    radial-gradient(ellipse at 20% 30%, #dbebbb70 0 0.45px, transparent 0.85px),
+    radial-gradient(ellipse at 70% 60%, #00170f80 0 0.5px, transparent 1px),
+    radial-gradient(ellipse at 40% 80%, #d2e3ad40 0 0.4px, transparent 0.8px);
+  background-size:
+    3px 5px,
+    7px 9px,
+    11px 7px;
+  mix-blend-mode: soft-light;
+}
+
+.table-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  background: #171e1d;
+  color: #d8cba8;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}

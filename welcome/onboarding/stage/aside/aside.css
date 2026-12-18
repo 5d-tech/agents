@@ -1,0 +1,29 @@
+/* The aside's note (aside.js): one small line at the bottom of the scene,
+   just over the composer, on a soft dark pill so it reads over anything. */
+.aside-note {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 60;
+  transform: translate(-50%, 6px);
+  max-width: min(calc(100% - 32px), 420px);
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: rgb(20 16 12 / 62%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: rgb(246 242 236 / 86%);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transition:
+    opacity 0.35s var(--ease-out),
+    transform 0.35s var(--ease-out);
+}
+.aside-note.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

@@ -1,0 +1,34 @@
+{
+  "name": "croaker",
+  "displayName": "Croaker",
+  "version": "0.4.2",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A blobby green 3D frog who lives beside the chat.",
+    "description": "Croaker is a small, round, green creature in a live 3D scene. Tell him what to do: dance, jump, spin, put on a crown, turn blue, hop to the left. Poke him and he reacts. The panel beside him has buttons to move him yourself, and you can drag to look around his pond."
+  },
+  "visuals": {
+    "icon": "icon.png"
+  },
+  "files": ["dist/**", "vendor/three.iife.min.js", "icon.png"],
+  "runtime": {
+    "model": {
+      "recommended": ["anthropic/claude-haiku-4.5"],
+      "capabilities": ["tool_use"]
+    },
+    "memory": [],
+    "mcp": {},
+    "web": [],
+    "userSummary": [],
+    "pay": []
+  },
+  "network": "none",
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  },
+  "meta": {
+    "harness": "scene-loop",
+    "tags": ["Character", "3D", "three.js", "Fun"]
+  }
+}

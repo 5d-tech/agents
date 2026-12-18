@@ -1,0 +1,251 @@
+.scene {
+  --card-width: clamp(108px, min(24vw, 29svh), 208px);
+  --toss-duration: 940ms;
+  --second-deal: 380ms;
+  --reveal-delay: 1450ms;
+
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: max(
+    calc(100svh - var(--scene-safe-area-inset-bottom, 0px)),
+    380px
+  );
+}
+
+.hand {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  width: calc(var(--card-width) * 1.7);
+  height: calc(var(--card-width) * 1.6);
+  transform: translate(-50%, -50%);
+  perspective: 1100px;
+}
+
+/* The flight owns rotation; the inner layer handles hover and press independently. */
+.cardFlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card-width);
+  transform-origin: 45% 65%;
+  animation-duration: var(--toss-duration);
+  animation-fill-mode: both;
+  animation-timing-function: linear;
+}
+
+.ace {
+  z-index: 1;
+  transform: translate(2%, 2%) rotate(-13deg);
+  animation-name: toss-ace;
+  animation-delay: 160ms;
+}
+
+.jack {
+  z-index: 2;
+  left: 41%;
+  top: 8%;
+  transform: translate(0, 0) rotate(10deg);
+  animation-name: toss-jack;
+  animation-delay: var(--second-deal);
+}
+
+.cardLift {
+  border-radius: calc(var(--card-width) * 0.065);
+  box-shadow:
+    3px 9px 12px #00160d40,
+    0 2px 3px #00160d33;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.cardLift > button {
+  display: block;
+  width: 100%;
+  /* Keep the card component's default hover motion out of the flight. */
+  transform: none;
+}
+
+.cardLift > button:focus-visible {
+  outline: 3px solid #f2dfa6;
+  outline-offset: 6px;
+}
+
+.cardFlight:focus-within {
+  z-index: 3;
+}
+
+@media (hover: hover) {
+  .hand:has(button:hover) .cardLift {
+    transform: translateY(-7px);
+    box-shadow: 5px 18px 20px #00160d4d;
+  }
+}
+
+.cardLift:has(button:focus-visible) {
+  transform: translateY(-7px);
+}
+
+.hand:has(button:active) .cardLift {
+  transform: translateY(2px) scale(0.98);
+  box-shadow: 1px 3px 5px #00160d40;
+}
+
+.identity {
+  position: absolute;
+  top: calc(43% + var(--card-width) * 1.02);
+  left: 0;
+  width: 100%;
+  padding: 0 20px 24px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  animation: logo-reveal 560ms cubic-bezier(0.2, 0.8, 0.25, 1.2)
+    var(--reveal-delay) both;
+}
+
+.wordmark {
+  font-size: clamp(1.8rem, min(5.5vw, 7svh), 3.6rem);
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+  text-shadow:
+    0 2px 2px #001e2066,
+    0 8px 28px #001b1640;
+}
+
+.invitation,
+.hint {
+  animation: invitation-reveal 550ms ease calc(var(--reveal-delay) + 280ms) both;
+}
+
+.invitation {
+  margin: 14px 0 0;
+  color: #dfd6b9;
+  font-size: clamp(0.8rem, 2vw, 0.95rem);
+  font-style: italic;
+  letter-spacing: 0.045em;
+}
+
+.hint {
+  margin: 22px 0 0;
+  color: #bacaba;
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.extra {
+  margin-top: 22px;
+  animation: invitation-reveal 550ms ease calc(var(--reveal-delay) + 420ms) both;
+}
+
+.hint span {
+  margin-left: 6px;
+}
+
+/* Unequal throws: quick flight, a shallow impact, then a short friction slide.
+   The changing tilt and shadow sell height without a rubbery vertical bounce. */
+@keyframes toss-ace {
+  0% {
+    transform: translate(44%, calc(-65svh - 180%)) rotate(39deg) rotateX(38deg)
+      rotateY(-19deg) scale(0.94);
+    filter: drop-shadow(-28px 65px 22px #00170d26);
+    animation-timing-function: cubic-bezier(0.28, 0.48, 0.54, 1);
+  }
+  62% {
+    transform: translate(-8%, -13%) rotate(-19deg) rotateX(13deg) rotateY(5deg)
+      scale(1.035);
+    filter: drop-shadow(8px 20px 9px #00170d40);
+    animation-timing-function: cubic-bezier(0.18, 0.6, 0.35, 1);
+  }
+  79% {
+    transform: translate(4%, 5%) rotate(-11deg) rotateX(-3deg) rotateY(0)
+      scale(1);
+    filter: drop-shadow(2px 3px 2px #00170d33);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translate(2%, 2%) rotate(-13deg) rotateX(0) rotateY(0) scale(1);
+    filter: drop-shadow(1px 2px 1px #00170d1a);
+  }
+}
+
+@keyframes toss-jack {
+  0% {
+    transform: translate(-78%, calc(-65svh - 180%)) rotate(-48deg)
+      rotateX(48deg) rotateY(24deg) scale(0.9);
+    filter: drop-shadow(32px 75px 25px #00170d26);
+    animation-timing-function: cubic-bezier(0.23, 0.42, 0.5, 1);
+  }
+  59% {
+    transform: translate(7%, -19%) rotate(17deg) rotateX(17deg) rotateY(-8deg)
+      scale(1.045);
+    filter: drop-shadow(-9px 24px 10px #00170d40);
+    animation-timing-function: cubic-bezier(0.17, 0.6, 0.32, 1);
+  }
+  78% {
+    transform: translate(-3%, 4%) rotate(8deg) rotateX(-4deg) rotateY(2deg)
+      scale(1);
+    filter: drop-shadow(2px 4px 2px #00170d33);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translate(0, 0) rotate(10deg) rotateX(0) rotateY(0) scale(1);
+    filter: drop-shadow(1px 2px 1px #00170d1a);
+  }
+}
+
+@keyframes logo-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes invitation-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-height: 520px) {
+  .hand {
+    top: 37%;
+  }
+  .identity {
+    top: calc(37% + var(--card-width) * 0.98);
+  }
+  .invitation {
+    margin-top: 8px;
+  }
+  .hint {
+    margin-top: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardFlight,
+  .title,
+  .invitation,
+  .hint {
+    animation: none;
+  }
+
+  .cardLift {
+    transition: none;
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "title": "Cohesion Report",
+  "pages": [
+    {
+      "title": "Verdict",
+      "body": "**Strained.** Two volumes read: The Iron League and The Southern Crowns. No two statements contradict each other, but the world holds only on an unstated assumption: the Crowns ride in steel barding (The Southern Crowns, p. 1), yet the League holds the only iron (The Iron League, p. 1), so the Crowns must buy their steel from the League. The smallest repair is one sentence that says so, or that names another source."
+    },
+    {
+      "title": "Canon examined",
+      "body": "Book 1, The Iron League: the League holds the only iron south of the ice (The Iron League, p. 1) and tolls every barge at Kessel Ford (The Iron League, p. 2).\n\nBook 2, The Southern Crowns: three kingdoms field heavy cavalry in steel barding (The Southern Crowns, p. 1)."
+    },
+    {
+      "title": "Repercussions",
+      "body": "If the Crowns buy League steel, then every Crown army depends on the League's goodwill, and the uncontested toll is not peace but leverage."
+    },
+    {
+      "title": "Gaps",
+      "body": "- Where does Crown steel come from?\n- Who enforces the toll at Kessel Ford?"
+    },
+    {
+      "title": "Openings",
+      "body": "A smuggling route around Kessel Ford. A Crown that has quietly found its own ore."
+    }
+  ],
+  "cue": {
+    "id": "cue-9",
+    "cues": [
+      {
+        "thought": false,
+        "motes": true,
+        "pose": "auto",
+        "expression": "neutral",
+        "say": "I have read all of it. The report is in the Lore Library."
+      },
+      {
+        "shelf": "lore"
+      },
+      {
+        "gesture": "right"
+      },
+      {
+        "open": {
+          "shelf": "lore",
+          "book": 1
+        }
+      },
+      {
+        "expression": "concerned",
+        "say": "Strained. The Crowns ride in steel, and the canon gives them no iron."
+      },
+      {
+        "say": "Either they buy it from the League, and the toll is leverage, or the canon owes us another source."
+      },
+      {
+        "expression": "neutral",
+        "pose": "auto"
+      }
+    ]
+  }
+}

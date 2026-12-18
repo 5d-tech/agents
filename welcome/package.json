@@ -1,0 +1,31 @@
+{
+  "name": "@agency/welcome",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "bun run build:all && bun test ./engine ./onboarding ./agents ./scripts",
+    "build:all": "bun scripts/build.ts welcome welcome-scene welcome-reel welcome-push welcome-finale"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.0.4",
+    "@earendil-works/pi-coding-agent": "1.0.4",
+    "@earendil-works/pi-mcp": "1.0.4",
+    "acorn": "8.16.0",
+    "@5d-tech/agent-core": "0.1.0",
+    "@portal-protocol/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@types/bun": "1.3.3",
+    "fflate": "0.8.3",
+    "matter-js": "0.20.0",
+    "playwright-core": "1.64.1",
+    "postprocessing": "6.39.6",
+    "three": "0.186.1",
+    "topojson-client": "3.1.0",
+    "typescript": "6.0.3",
+    "world-atlas": "2.0.2"
+  }
+}

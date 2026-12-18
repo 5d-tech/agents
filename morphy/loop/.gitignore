@@ -1,0 +1,4 @@
+# Written by `bun run build:loop`.
+dist/
+SYSTEM.md
+DESIGN.md

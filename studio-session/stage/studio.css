@@ -1,0 +1,1499 @@
+/* The studio's layout: transport on top, the arrangement below it. The chat
+   is Agency's own, beside the scene. Every component uses the one --pad token, equal on all sides. */
+* {
+  box-sizing: border-box;
+}
+/* `hidden` always hides, even on elements whose class sets a display. */
+[hidden][hidden][hidden] {
+  display: none;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px / 1.4 var(--font);
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Agency's chat bar can sit over the scene's bottom edge (about 21px on a
+   wide window). The host says how much as a safe-area inset
+   (Portal.md "Safe area"); the studio's content stops above it, so the
+   answer bar's buttons and the last track stay clickable. The answer bar
+   and the working strip run their panel under the bar to the scene's
+   bottom edge (decided 2026-11-18); with neither showing, the studio itself
+   keeps the space. 0px on a host that sends none. */
+.studio {
+  display: grid;
+  grid-template: "top" auto "main" minmax(0, 1fr) "answers" auto / minmax(
+      0,
+      1fr
+    );
+  height: 100vh;
+  padding-bottom: var(--scene-safe-area-inset-bottom, 0px);
+}
+.studio:has(> .answers:not([hidden])),
+.studio:has(> .working:not([hidden])) {
+  padding-bottom: 0;
+}
+
+.transport {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  padding: var(--pad);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-2);
+}
+.artist {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: calc(var(--header-w) - var(--pad));
+  font-weight: 600;
+}
+.artist .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+}
+.controls button {
+  min-width: 40px;
+  height: 32px;
+  padding: 0 var(--pad);
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+}
+/* Export sits at the header's right end. */
+.controls.end {
+  margin-left: auto;
+}
+.export:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.controls button[aria-pressed="true"],
+.controls button.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent, #fff);
+}
+/* The play button shows play while stopped and stop while playing. */
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.play .i-stop,
+.play.on .i-play {
+  display: none;
+}
+.play.on .i-stop {
+  display: block;
+}
+.tempo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tempo input {
+  width: 140px;
+  accent-color: var(--accent);
+}
+.bpm,
+.key {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bpm b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ── The arrangement ── one row per track; the lane under the ruler is
+   --bars wide. Track headers stick to the left while the bars scroll. */
+.arrange {
+  grid-area: main;
+  overflow: auto;
+  position: relative;
+  container-type: inline-size; /* editors are as wide as the visible area (cqw) */
+  --cell: 22px;
+  --key-h: 16px;
+  --strip-h: 24px;
+}
+.ruler {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  min-width: 100%;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-2);
+}
+.ruler .corner {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  flex: 0 0 var(--header-w);
+  display: flex;
+  align-items: center;
+  padding: var(--pad);
+  background: var(--panel);
+  border-right: 1px solid var(--line-2);
+}
+.bar-no {
+  cursor: pointer;
+  flex: 0 0 var(--bar-w);
+  text-indent: 6px;
+  color: var(--muted);
+  font: 11px / 28px var(--mono);
+  border-left: 1px solid var(--line);
+}
+.add-bar {
+  align-self: center;
+  margin-left: var(--pad);
+  white-space: nowrap;
+}
+.plus-bar {
+  margin-right: var(--pad);
+}
+.tracks {
+  position: relative;
+  min-width: calc(var(--header-w) + var(--bars) * var(--bar-w));
+}
+.empty {
+  padding: var(--pad);
+  color: var(--muted);
+  position: sticky;
+  left: 0;
+}
+
+.row {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  min-height: var(--row-h);
+}
+.row .head {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  flex: 0 0 var(--header-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--pad);
+  background: var(--panel);
+  border-right: 1px solid var(--line-2);
+  box-shadow: inset 4px 0 0 var(--c);
+}
+.row .name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.row .btns {
+  display: flex;
+  gap: 4px;
+}
+.row .head.foldable {
+  cursor: pointer;
+}
+.row .fx-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lane {
+  position: relative;
+  flex: 0 0 calc(var(--bars) * var(--bar-w));
+  display: flex;
+  align-items: center;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--line) 0 1px,
+    transparent 1px var(--bar-w)
+  );
+}
+.hint {
+  position: sticky;
+  left: var(--header-w);
+  padding: var(--pad);
+  color: var(--muted);
+  font-size: 12px;
+}
+.mini-btn {
+  min-width: 24px;
+  padding: 4px;
+  line-height: 16px;
+  font-size: 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+}
+.mini-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mini-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent, #fff);
+}
+
+.track {
+  cursor: pointer;
+}
+.track:hover .head,
+.track.open .head {
+  background: var(--panel-2);
+}
+.track.muted .lane,
+.track.muted .name {
+  opacity: 0.45;
+}
+.region {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: calc(var(--from) * var(--bar-w));
+  width: calc(var(--len) * var(--bar-w));
+  background: color-mix(in srgb, var(--c) 28%, var(--panel));
+  border: 1px solid var(--c);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mini {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mini rect {
+  fill: var(--c);
+}
+
+.lever .head {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  box-shadow: inset 4px 0 0 var(--line-2);
+}
+.lever .name {
+  flex: 0 0 auto;
+  min-width: 48px;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--body);
+  font-size: 12px;
+}
+.lever input {
+  flex: 1 1 0;
+  min-width: 0;
+  accent-color: var(--c);
+}
+/* Every row's header is exactly --header-w wide, so the lanes' bar lines align. */
+.row .head {
+  width: var(--header-w);
+  min-width: var(--header-w);
+  max-width: var(--header-w);
+}
+
+/* ── Editors, open under a track ── */
+.editor {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 100cqw;
+  display: flex;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-2);
+}
+.ed-side {
+  flex: 0 0 var(--header-w);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--pad);
+  background: var(--panel);
+  border-right: 1px solid var(--line-2);
+}
+.ed-side .hint {
+  position: static;
+  padding: 0;
+}
+.ed-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ed-tools b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ed-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ed-help {
+  padding: var(--pad);
+  color: var(--body);
+  font-size: 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ed-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+.ed-stage {
+  position: relative;
+}
+.ed-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  z-index: 3;
+  pointer-events: none;
+  left: calc(var(--step, 0) * var(--cell));
+  background: var(--accent);
+}
+.ed-playhead[hidden] {
+  display: none;
+}
+.ghost-cell,
+.ghost-note {
+  pointer-events: none;
+  z-index: 2;
+  border: 2px dashed var(--c);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 25%, transparent);
+}
+.ghost-cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--x, 0) * var(--cell));
+  width: var(--cell);
+}
+.ghost-note {
+  position: absolute;
+  left: calc(var(--x, 0) * var(--cell));
+  width: calc(var(--w, 4) * var(--cell));
+  top: calc(var(--y, 0) * var(--key-h));
+  height: var(--key-h);
+}
+.ghost-cell[hidden],
+.ghost-note[hidden],
+.readout[hidden] {
+  display: none;
+}
+.readout {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  transform: translateY(-120%);
+  left: calc(var(--x, 0) * var(--cell));
+  top: calc(var(--y, 0) * var(--key-h));
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 11px / 1 var(--mono);
+  white-space: nowrap;
+}
+.ed-inner {
+  display: flex;
+  width: max-content;
+}
+.ed-bars {
+  display: flex;
+  height: var(--strip-h);
+}
+.ed-bars span {
+  flex: 0 0 calc(16 * var(--cell));
+  font: 11px / var(--strip-h) var(--mono);
+  text-indent: 6px;
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--cell));
+}
+.cell {
+  position: relative;
+  height: 44px;
+  background: var(--panel);
+  box-shadow: inset -1px 0 var(--line);
+  cursor: pointer;
+}
+.cell[data-roll]::after {
+  content: attr(data-roll) "×";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 11px var(--mono);
+  color: #111;
+}
+.cell.beat {
+  box-shadow: inset 1px 0 var(--line-2);
+}
+.cell.bar {
+  box-shadow: inset 2px 0 var(--muted);
+}
+.cell.on {
+  background: var(--c);
+  opacity: calc(0.5 + 0.5 * var(--v, 0.8));
+}
+
+.keys {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 48px;
+  margin-top: var(--strip-h);
+  background: var(--panel);
+  border-right: 1px solid var(--line-2);
+}
+.key {
+  height: var(--key-h);
+  font: 10px / var(--key-h) var(--mono);
+  text-align: right;
+  color: var(--muted);
+}
+.key.blk {
+  background: var(--bg);
+}
+.key.tonic {
+  color: var(--ink);
+  font-weight: 700;
+}
+.roll-grid {
+  position: relative;
+  width: calc(var(--n) * var(--cell));
+  height: calc(var(--rows) * var(--key-h));
+  cursor: crosshair;
+}
+.roll-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--muted) 1px, transparent 1px) 0 0 /
+    calc(16 * var(--cell)) 100%,
+    linear-gradient(90deg, var(--line-2) 1px, transparent 1px) 0 0 /
+    calc(4 * var(--cell)) 100%,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / var(--cell)
+    100%;
+}
+/* Rows in the song's key are lighter than the rest; the root is lighter still. */
+.lane-row {
+  height: var(--key-h);
+  background: color-mix(in srgb, var(--bg) 70%, black);
+  box-shadow: inset 0 -1px var(--line);
+}
+.lane-row.in {
+  background: var(--panel-2);
+}
+.lane-row.tonic {
+  background: color-mix(in srgb, var(--panel-2) 80%, var(--c));
+}
+.key.in {
+  color: var(--body);
+}
+.note {
+  position: absolute;
+  z-index: 1;
+  cursor: grab;
+  left: calc(var(--x) * var(--cell));
+  width: calc(var(--w) * var(--cell));
+  top: calc(var(--y) * var(--key-h));
+  height: var(--key-h);
+  background: var(--c);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  border-radius: 3px;
+}
+.note:hover {
+  filter: brightness(1.15);
+}
+.note.sel {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.roll-grid:focus {
+  outline: none;
+}
+.grip {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 0 3px 3px 0;
+}
+.roll-grid[data-drag="move"],
+.roll-grid[data-drag="move"] * {
+  cursor: grabbing;
+}
+.roll-grid[data-drag="resize"],
+.roll-grid[data-drag="resize"] * {
+  cursor: ew-resize;
+}
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  z-index: 2;
+  pointer-events: none;
+  left: calc(var(--header-w) + var(--step, 0) * var(--bar-w) / 16);
+  background: var(--accent);
+}
+.playhead[hidden] {
+  display: none;
+}
+
+/* The answer bar (scene.js): the agent's question and its answer buttons,
+   docked under the arrangement so it never covers a track. Every button looks
+   the same: a filled one read as already selected (decided 2026-11-16). */
+.answers {
+  grid-area: answers;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--pad);
+  padding-bottom: calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  border-top: 1px solid var(--line-2);
+}
+.answers-q {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.answers-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pad);
+}
+.answers-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.answers-opts button {
+  min-height: 36px;
+  padding: 0 var(--pad);
+  border-radius: 999px;
+  font-size: 15px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--accent);
+}
+.answers-opts button:hover,
+.answers-opts button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.answers-hint {
+  color: var(--body);
+  font-size: 14px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .answers:not([hidden]) {
+    animation: tip-in 160ms ease-out;
+  }
+}
+
+/* The working strip (ui/working.js): in the answer bar's place while the
+   artist works. The artist's dot breathes. */
+.working {
+  grid-area: answers;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--pad);
+  padding-bottom: calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  border-top: 1px solid var(--line-2);
+  color: var(--muted);
+  font-size: 15px;
+  font-style: italic;
+}
+.working-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.working-line {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .working-dot {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+  .working-line {
+    animation: tip-in 200ms ease-out;
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+}
+
+/* A short note over the studio (scene.js S.notice), bottom centre; above the
+   answer bar while one shows. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(480px, calc(100vw - 2 * var(--pad)));
+  padding: var(--pad);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+}
+
+/* A narrow window with a mouse sees a note instead of the studio (D8). A
+   touch screen gets the studio: the iPhone layout is being built */
+.small-screen {
+  display: none;
+  padding: 24px;
+  text-align: center;
+  color: var(--body);
+}
+@media (max-width: 767px) and (pointer: fine) {
+  .studio {
+    display: none;
+  }
+  .small-screen {
+    display: block;
+  }
+}
+
+/* ── Guidance: glow, coach marks, "Hear this" ── */
+.row.glow .head {
+  animation: glow-head 2.5s ease-out var(--age, 0s) both;
+}
+.row.glow .lane {
+  animation: glow-lane 2.5s ease-out var(--age, 0s) both;
+}
+@keyframes glow-head {
+  from {
+    background-color: color-mix(
+      in srgb,
+      var(--glow, var(--accent)) 45%,
+      var(--panel)
+    );
+  }
+  to {
+    background-color: var(--panel);
+  }
+}
+@keyframes glow-lane {
+  from {
+    background-color: color-mix(
+      in srgb,
+      var(--glow, var(--accent)) 30%,
+      transparent
+    );
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.tag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font: 600 10px / 1 var(--font);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  animation: tag-out 2.5s ease-in var(--age, 0s) both;
+}
+@keyframes tag-out {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row.glow .head,
+  .row.glow .lane {
+    animation: none;
+  }
+  .tag {
+    animation: none;
+  }
+}
+
+.coach-spot {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  border-radius: var(--r);
+  box-shadow:
+    0 0 0 9999px rgba(0, 0, 0, 0.5),
+    0 0 0 2px var(--accent);
+}
+.coach-bubble {
+  position: fixed;
+  z-index: 51;
+  width: max-content;
+  max-width: 260px;
+  padding: var(--pad);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  border-radius: var(--r);
+  line-height: 1.4;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+.coach-bubble .arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+.coach-bubble[data-side="below"] .arrow {
+  top: -6px;
+  left: calc(var(--arrow) - 6px);
+}
+.coach-bubble[data-side="above"] .arrow {
+  bottom: -6px;
+  left: calc(var(--arrow) - 6px);
+}
+.coach-bubble[data-side="right"] .arrow {
+  left: -6px;
+  top: calc(var(--arrow) - 6px);
+}
+.coach-bubble[data-side="left"] .arrow {
+  right: -6px;
+  top: calc(var(--arrow) - 6px);
+}
+
+.coach-spot[hidden],
+.coach-bubble[hidden],
+.coach-dot[hidden] {
+  display: none;
+}
+.coach-dot {
+  position: fixed;
+  z-index: 51;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: dot-pulse 1.8s ease-in-out infinite;
+}
+@keyframes dot-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 7px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-dot {
+    animation: none;
+  }
+}
+.bar-no.listen {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--ink);
+}
+.listen-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  left: calc(var(--header-w) + var(--from) * var(--bar-w));
+  width: calc(var(--len) * var(--bar-w));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: solid var(--accent);
+  border-width: 0 2px;
+}
+.listen-chip {
+  position: sticky;
+  right: var(--pad);
+  margin-left: auto;
+  align-self: center;
+  display: flex;
+  gap: 4px;
+  z-index: 6;
+}
+
+.undo-redo {
+  display: flex;
+  gap: 4px;
+}
+.undo-redo .mini-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.undo-redo .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Captions on rows and editor tips (ui/tips.js): never dim, never block. */
+.tip {
+  position: fixed;
+  z-index: 50;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--pad);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pad);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  border-radius: var(--r);
+  line-height: 1.4;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  animation: tip-in 0.2s ease-out;
+}
+.tip[hidden] {
+  display: none;
+}
+.tip .arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+.tip[data-side="right"] .arrow {
+  left: -6px;
+  top: calc(50% - 6px);
+}
+.tip[data-side="above"] .arrow {
+  bottom: -6px;
+  left: 18px;
+}
+.tip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tip.answering {
+  max-width: 360px;
+}
+.tip-answer {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  overflow-wrap: anywhere;
+}
+.tip-answer.waiting {
+  font-style: italic;
+  opacity: 0.8;
+}
+.tip-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.tip button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.tip-why {
+  border-radius: 999px;
+  font-size: 0.9em;
+}
+.tip .tip-why {
+  border: 1px solid currentColor;
+  padding: 0 8px;
+}
+.tip-why:hover {
+  opacity: 1;
+}
+.tip-x {
+  opacity: 0.7;
+  font-size: 1.1em;
+  line-height: 1;
+}
+.tip-x:hover {
+  opacity: 1;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation: none;
+  }
+}
+
+/* The expanded instrument (timeline.js): one tinted card holding its row,
+ * its editor and its effects, with the effects indented on its colour. */
+.card {
+  margin: 6px 0;
+  outline: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  outline-offset: -1px;
+  border-radius: var(--r);
+  overflow: clip;
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+}
+.card .row:last-child {
+  border-bottom: 0;
+}
+.card .row .head {
+  background: color-mix(in srgb, var(--c) 14%, var(--panel));
+}
+.card .lever .head {
+  padding-left: calc(var(--pad) + 14px);
+  box-shadow:
+    inset 4px 0 0 var(--c),
+    inset 18px 0 0 color-mix(in srgb, var(--c) 14%, var(--panel));
+}
+.card .lever .head::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--c) 60%, transparent);
+}
+.card .editor .ed-side {
+  background: color-mix(in srgb, var(--c) 10%, var(--panel));
+}
+
+/* Every instrument's volume, in its header (timeline.js). */
+.vol-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+.vol-icon {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.vol {
+  flex: 1 1 0;
+  min-width: 0;
+  accent-color: var(--c);
+}
+
+/* Play waits while a sound is still arriving (transport.js). */
+.play[aria-busy="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.ph-sheet .credit {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+/* A downloaded sound's credit under the track name (timeline.js). */
+.row .head .credit {
+  font-size: 11px;
+  opacity: 0.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.asking .toast {
+  bottom: calc(var(--pad) * 8 + var(--scene-safe-area-inset-bottom, 0px));
+}
+
+/* ── The phone layout ──
+   util.js sets html.phone for a touch screen whose shorter side is under
+   768px; every rule below is scoped to it, so the desktop studio does not
+   change. Tap targets are at least 40px. */
+html.phone {
+  --header-w: 92px;
+  --cell: 36px;
+  --key-h: 34px;
+  --strip-h: 28px;
+}
+.phone .arrange {
+  --cell: 36px;
+  --key-h: 34px;
+  --strip-h: 28px;
+}
+
+/* The top bar: Play, Undo, Redo, the artist with the tempo and key, ⋯. */
+.phone .controls {
+  display: contents;
+}
+.phone .controls.end,
+.phone .transport .key {
+  display: none;
+}
+.phone .transport {
+  gap: 8px;
+}
+.phone .transport .play {
+  order: 0;
+}
+.phone .undo-redo {
+  order: 1;
+}
+.phone .artist {
+  order: 2;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+}
+.phone .artist .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-sub {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone .ph-more {
+  order: 3;
+  font-size: 18px;
+  line-height: 1;
+}
+.phone .transport button {
+  min-width: 40px;
+  height: 40px;
+}
+.phone .undo-redo .mini-btn {
+  width: 40px;
+  height: 40px;
+}
+
+/* The ⋯ menu (phone.js), under the top bar's right end. */
+.ph-menu {
+  position: fixed;
+  right: var(--pad);
+  z-index: 45;
+  width: min(300px, calc(100vw - 2 * var(--pad)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--pad);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+.ph-menu-dyn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ph-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.ph-menu #metro,
+.ph-menu #export,
+.ph-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--pad);
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  text-align: left;
+}
+.ph-menu button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent, #fff);
+}
+.ph-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ph-menu .tempo {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ph-menu .tempo input {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  height: 40px;
+}
+.ph-menu-row .mini-btn {
+  min-width: 64px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.ph-label {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--body);
+}
+
+/* The ruler: Paste track and the bar buttons are in the ⋯ menu. */
+.phone .ruler .corner .mini-btn,
+.phone .add-bar {
+  display: none;
+}
+.phone .bar-no {
+  font: 11px / 40px var(--mono);
+}
+.phone .listen-chip .mini-btn {
+  min-height: 40px;
+  min-width: 40px;
+}
+
+/* Track rows: the name and its state; a tap opens the track's panel. */
+.phone .row .head {
+  gap: 2px;
+}
+.phone .row .name {
+  font-size: 13px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ph-state {
+  color: var(--muted);
+  font-size: 11px;
+}
+.phone .track:hover .head {
+  background: var(--panel);
+}
+.phone .track.open .head {
+  background: var(--panel-2);
+}
+
+/* The answer bar: the buttons wrap, the hint has its own line. */
+.phone .answers-opts button {
+  min-height: 40px;
+}
+.phone .answers-hint {
+  flex-basis: 100%;
+  white-space: normal;
+}
+
+/* Notes and bubbles stay inside the screen, above the overlay. */
+/* A note shows at the top on a phone, clear of the answer bar and the
+   editor tips along the bottom; taps pass through it. */
+.phone .toast,
+.phone .asking .toast {
+  z-index: 40;
+  top: var(--pad);
+  bottom: auto;
+  pointer-events: none;
+}
+.phone .tip,
+.phone .tip.answering {
+  max-width: calc(100vw - 2 * var(--pad));
+}
+.phone .tip button {
+  min-width: 40px;
+  min-height: 40px;
+}
+.tip[data-side="pinned"] .arrow {
+  display: none;
+}
+.tip[data-side="below"] .arrow {
+  top: -6px;
+  left: 28px;
+}
+.phone .tip[data-side="above"] .arrow {
+  left: 28px;
+}
+.phone .coach-dot::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
+
+/* A track's panel (timeline.js): a sheet over the studio's lower part. */
+.ph-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.5);
+}
+.ph-sheet {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pad);
+  padding: var(--pad);
+  padding-bottom: calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  border-radius: var(--r) var(--r) 0 0;
+  box-shadow: inset 0 4px 0 var(--c);
+}
+.ph-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+}
+.ph-sheet .ph-title {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.ph-done {
+  flex: none;
+  min-height: 40px;
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--r);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-weight: 600;
+}
+.ph-primary {
+  min-height: 44px;
+  border-radius: var(--r);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--c) 25%, var(--panel-2));
+  border: 1px solid var(--c);
+}
+.ph-sheet .btns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ph-sheet .btns .mini-btn {
+  min-height: 40px;
+  font-size: 14px;
+}
+.ph-lever {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.ph-lever .ph-label {
+  flex: 0 0 64px;
+}
+.ph-lever > input[type="range"],
+.ph-lever .vol-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ph-lever input[type="range"] {
+  height: 40px;
+  accent-color: var(--c);
+}
+.ph-lever .mini-btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+.ph-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ph-sub-head {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The editor, full screen: its head (Play, the part, Undo, Redo, Done), the
+   help line, and the grid. One finger edits on the grid; a swipe on the bar
+   numbers moves along the song and one on the keys moves up and down. */
+.phone .editor {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: auto;
+  /* It stops above Agency's bar, and above the answer bar or the working
+     strip, which stay on top while it is open (--ph-bar-h, phone.js). */
+  bottom: max(var(--ph-bar-h, 0px), var(--scene-safe-area-inset-bottom, 0px));
+  flex-direction: column;
+  background: var(--bg);
+  border: 0;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ph-editing .answers,
+.ph-editing .working {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+}
+.phone .ed-side {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  border-right: 0;
+  border-bottom: 1px solid var(--line-2);
+  box-shadow: inset 4px 0 0 var(--c);
+}
+.phone .ed-side .ph-title {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.phone .ed-side .ph-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+}
+.ph-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ph-btn.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent, #fff);
+}
+.phone .ed-main {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.phone .ed-help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.phone .ed-help > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.phone .ed-help .mini-btn {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+}
+.phone .ed-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+.phone .ed-bars {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--panel);
+  touch-action: pan-x;
+}
+.phone .keys {
+  touch-action: pan-y;
+}
+.phone .steps,
+.phone .roll-grid {
+  touch-action: none;
+}
+.phone .cell {
+  height: 64px;
+}
+.phone .grip {
+  width: 16px;
+}
+/* The corner above the keys covers the bar numbers scrolled under it. */
+.phone .keys {
+  z-index: 6;
+}
+.phone .keys::before {
+  content: "";
+  display: block;
+  position: sticky;
+  top: 0;
+  height: var(--strip-h);
+  margin-top: calc(-1 * var(--strip-h));
+  background: var(--panel);
+}

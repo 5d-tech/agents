@@ -1,0 +1,2 @@
+# Personal desktop data belongs to the runtime, not the source bundle.
+.desktop-state/

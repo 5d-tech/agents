@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>morphy</title>
+    <style>
+      /*CANVAS_CSS*/
+    </style>
+  </head>
+  <body>
+    <div class="shell" id="shell">
+      <header class="titlebar">
+        <nav class="crumbs" id="crumbs" aria-label="Screens"></nav>
+        <span class="working" id="working" aria-live="polite">Thinking…</span>
+        <button class="btn ghost rail-toggle" id="rail-toggle" type="button">Chat</button>
+      </header>
+      <div class="stage-wrap" id="stage-wrap">
+        <div class="earlier">
+          You are looking at an earlier screen.
+          <button class="btn ghost" id="back-to-now" type="button">Back to the latest</button>
+        </div>
+        <main id="stage"></main>
+      </div>
+      <aside class="rail" aria-label="Conversation">
+        <div class="orb" id="orb"></div>
+        <div class="messages" id="messages"></div>
+      </aside>
+    </div>
+    <div class="script-error" id="script-error" role="alert" hidden>
+      <span id="script-error-text"></span>
+      <button class="btn" id="script-error-fix" type="button">Fix it</button>
+      <button class="btn ghost" id="script-error-close" type="button">Dismiss</button>
+    </div>
+    <div class="toasts" id="toasts"></div>
+    <script>
+      /*CANVAS_JS*/
+    </script>
+  </body>
+</html>

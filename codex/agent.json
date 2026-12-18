@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 1,
+  "name": "codex",
+  "displayName": "Codex",
+  "version": "0.1.1",
+  "entrypoint": "bun dist/agent.js --axe",
+  "files": ["dist/agent.js", "dist/codex/**"],
+  "env": { "requires": ["bun"] },
+  "runtime": {
+    "model": { "capabilities": ["tool_use"] }
+  }
+}

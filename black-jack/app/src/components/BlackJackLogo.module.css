@@ -1,0 +1,29 @@
+.logo {
+  display: inline-block;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Preserve the original gold wordmark for use outside the table surface. */
+.classic {
+  color: #e7dcac;
+  text-shadow: 0 2px 2px #001e2066;
+}
+
+/* Tonal dye, with tiny gaps that let the cloth show through the lettering. */
+.felt {
+  color: #032d21;
+  opacity: 0.38;
+  mix-blend-mode: multiply;
+  mask-image: repeating-linear-gradient(
+    117deg,
+    #000 0 1px,
+    #0009 1px 1.6px,
+    #000 1.6px 3px
+  );
+}

@@ -1,0 +1,7 @@
+node_modules/
+# Built by `bun run build`: the scene by `pnpm build` in app/, the agent by scripts/build.ts.
+/scene/
+/dist/
+*.axe
+# Written by Agency when the agent is published.
+/ai.lock.json

@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "name": "pi",
+  "displayName": "Pi",
+  "version": "0.1.1",
+  "about": {
+    "summary": "The Pi coding harness proxied over Portal with axe runtime tokens and tools.",
+    "description": "Runs the Pi coding agent (read, bash, edit, write, compaction) over Portal, using the axe model broker for tokens and exposing the axe runtime's tools (memory, web search/fetch, connectors, scheduled resumes)."
+  },
+  "files": ["dist/**"],
+  "runtime": {
+    "model": {
+      "capabilities": ["tool_use"]
+    },
+    "memory": ["owned"],
+    "web": ["search", "fetch"],
+    "mcp": {},
+    "schedule": ["resume"]
+  },
+  "entrypoint": "bun dist/agent.js",
+  "env": {
+    "requires": ["bun"]
+  },
+  "meta": {
+    "harness": "pi",
+    "tags": ["coding", "pi"]
+  }
+}

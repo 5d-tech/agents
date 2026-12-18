@@ -1,0 +1,27 @@
+/* The onboarding's look receding, a step at each interactive agent
+   (look.js): the waves dim at the globe, and go at the beatmaker. */
+.room[data-look="2"] #world {
+  opacity: 0.45;
+}
+.room[data-look="3"] #world {
+  opacity: 0;
+}
+
+/* The blob's particles, going into the globe and coming back out (look.js):
+   over the globe, under the blob, only while they fly. */
+.look-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 19;
+}
+
+/* Under a reel scene that fills the room (reel/engine.js): the layers below
+   stop drawing and leave the compositor. */
+.room.covered #world,
+.room.covered #stars,
+.room.covered #field {
+  visibility: hidden;
+}

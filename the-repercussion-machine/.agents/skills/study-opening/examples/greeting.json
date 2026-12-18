@@ -1,0 +1,10 @@
+{
+  "id": "cue-1",
+  "cues": [
+    {
+      "expression": "neutral",
+      "pose": "auto",
+      "say": "Two volumes stand on the red shelf and none in the Lore Library. Tell me what you would add, or ask me what the canon already demands."
+    }
+  ]
+}

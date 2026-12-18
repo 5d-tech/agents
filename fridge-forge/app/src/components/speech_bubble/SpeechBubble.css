@@ -1,0 +1,209 @@
+/* Positioned by its bottom edge just above her head: SpeechBubble.tsx
+   translates it to that point, then translateY(-100%) lifts it so its
+   bottom (the tail tip) lands there whatever the text length. */
+.speech {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  width: max-content;
+  min-width: 120px;
+  z-index: 20000;
+  pointer-events: auto;
+  --ink: #5a3a10;
+  --paper: #fffaf0;
+  --spice: #b4471c;
+}
+
+.speech__wobble {
+  position: relative;
+  transform-origin: var(--tail-x) 100%;
+  animation:
+    speech-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+    speech-bob 3.2s ease-in-out 420ms infinite;
+}
+
+.speech__card {
+  position: relative;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 22px 22px 22px 22px;
+  box-shadow: 0 4px 0 rgba(90, 58, 16, 0.22);
+  padding: 16px 18px 12px;
+  color: #2b1d0c;
+  font-family:
+    ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui,
+    sans-serif;
+  /* Big enough to read at a glance while she bustles about. */
+  font-size: clamp(17px, 1.4vw + 9px, 22px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.speech__name {
+  position: absolute;
+  top: -11px;
+  left: 14px;
+  padding: 1px 10px 2px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: #ffd478;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  transform: rotate(-3deg);
+  white-space: nowrap;
+}
+
+.speech__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  word-wrap: break-word;
+}
+
+.speech__body > :first-child {
+  margin-top: 0;
+}
+
+.speech__body > :last-child {
+  margin-bottom: 0;
+}
+
+.speech__body p,
+.speech__body ul,
+.speech__body ol {
+  margin: 0 0 6px;
+}
+
+.speech__body ul,
+.speech__body ol {
+  padding-left: 20px;
+}
+
+.speech__body li {
+  margin: 1px 0;
+}
+
+.speech__body strong {
+  color: var(--spice);
+  font-weight: 800;
+}
+
+.speech__body em {
+  font-style: italic;
+}
+
+.speech__body code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.9em;
+  background: #f6e7c8;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+
+.speech__body hr {
+  border: 0;
+  border-top: 2px dashed rgba(90, 58, 16, 0.25);
+  margin: 8px 0;
+}
+
+.speech__body .md-h {
+  font-weight: 800;
+  font-size: 1.05em;
+  color: var(--ink);
+  margin-top: 4px;
+}
+
+/* Gossip: a whispered aside, so it never reads as news about the recipe.
+   Lavender paper, a dashed edge, italics and a conspiratorial tilt. */
+.speech--gossip {
+  --ink: #5b3a7a;
+  --paper: #f7f0ff;
+  --spice: #8a3fb8;
+  animation:
+    speech-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+    speech-whisper 3.6s ease-in-out 420ms infinite;
+}
+
+.speech--gossip .speech__card {
+  border-style: dashed;
+  box-shadow: 0 4px 0 rgba(91, 58, 122, 0.2);
+  font-style: italic;
+}
+
+.speech--gossip .speech__name {
+  background: #e7d6ff;
+  transform: rotate(3deg);
+}
+
+@keyframes speech-whisper {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-0.5deg);
+  }
+}
+
+/* The tail: a curved spike drawn over the card's bottom border. */
+.speech__tail {
+  position: absolute;
+  top: calc(100% - 3px);
+  left: calc(var(--tail-x) - 18px);
+  overflow: visible;
+}
+
+.speech__tail path {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.speech__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--ink);
+  animation: speech-blink 0.9s steps(2) infinite;
+}
+
+@keyframes speech-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes speech-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-0.6deg);
+  }
+}
+
+@keyframes speech-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speech__wobble,
+  .speech__caret {
+    animation: none;
+  }
+}
+
+/* Keep the streaming caret on the same line as the last words. */
+.speech__body > p:has(+ .speech__caret) {
+  display: inline;
+}

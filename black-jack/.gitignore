@@ -1,0 +1,7 @@
+# Built by `bun run build`: the agent bundle and the scene (dist/, ignored
+# at the repository root) and packed agents.
+*.ai
+# Written by the end-to-end tests.
+tests/e2e/shots/
+# Written by Agency when the agent is published.
+ai.lock.json

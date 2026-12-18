@@ -1,0 +1,22 @@
+{
+  "name": "@agency/mayday",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run build:cockpit && bun build src/server.ts --target bun --outfile dist/agent.js",
+    "build:cockpit": "bun scripts/build-cockpit.ts",
+    "start": "bun src/server.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@portal-protocol/core": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.2.0",
+    "typescript": "^6.0.3"
+  }
+}

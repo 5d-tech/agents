@@ -1,0 +1,5 @@
+# PenGPT's weights: fetched by `bun run weights`, shipped in the agent file.
+weights/
+# Packed agents and the lock written on publish.
+*.axe
+ai.lock.json

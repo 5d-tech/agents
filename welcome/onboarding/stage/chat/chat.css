@@ -1,0 +1,489 @@
+/* The scene's own chat, in Agency's look (Agency's tokens, light and dark), and
+   Welcome's "dressed" look once the scene has it (.scened), scoped to the
+   chat. Agency's composer stays under the scene, so
+   there's none here. */
+/* Agency's tokens (its design system, "Lines", 19 Nov), light theme. */
+.chat {
+  --background: #f4f1ea;
+  --foreground: #1a1714;
+  --card: #fbf9f4;
+  --primary: #1a1714;
+  --primary-hover: #3a352f;
+  --primary-fg: #ffffff;
+  --muted: rgb(120 96 48 / 10%);
+  --muted-fg: #4a443b;
+  --subtle-fg: #675f53;
+  --faint-fg: #787064;
+  --accent: rgb(120 96 48 / 10%);
+  --border: rgb(26 23 20 / 12%);
+  --chat-bubble: #eae5da;
+  --elev1: 0 1px 1px 0 rgb(26 23 20 / 5%), 0 1px 3px 0 rgb(26 23 20 / 8%);
+  --elev2: 0 1px 2px 0 rgb(26 23 20 / 5%), 0 8px 20px -12px rgb(26 23 20 / 16%);
+  --elev3:
+    0 1px 3px 0 rgb(26 23 20 / 8%), 0 12px 28px -14px rgb(26 23 20 / 16%);
+  --btn-lift: 0 1px 2px 0 rgb(26 23 20 / 8%);
+  --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-loop: cubic-bezier(0.45, 0, 0.55, 1);
+  --font:
+    "Rubik Variable", Rubik, "Inter Variable", Inter, ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+
+/* The chat fills the scene, as Agency's timeline does. */
+.chat {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Agency's chat background for this agent, which Agency derives from
+       agent.json visuals.creatorColor, so the scene opens looking like
+       Agency's chat. */
+  font: 14px / 24px var(--font);
+  color: var(--foreground);
+  background: rgb(243 228 214);
+  -webkit-font-smoothing: antialiased;
+  transition: opacity 0.6s ease;
+}
+/* Gone once the other side is open (the break hands over to the room). */
+.chat.gone {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s 0.6s;
+}
+.chat .scroll {
+  flex: 1;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+.chat .column {
+  width: 100%;
+  max-width: 75vw;
+  margin: 0 auto;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.chat .column > .spacer {
+  flex: none;
+  height: 8px;
+}
+
+/* ── Messages (ChatContentBlocks, TranscriptItem, TypingDots) ── */
+.chat .turn {
+  display: flex;
+  flex-direction: column;
+  max-width: 72%;
+}
+.chat .turn.agent {
+  align-self: flex-start;
+}
+.chat .turn.user {
+  align-self: flex-end;
+}
+.chat .turn.wide {
+  width: min(100%, 560px);
+  max-width: 100%;
+}
+.chat .row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+.chat .avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  flex: none;
+  object-fit: cover;
+}
+.chat .stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.chat .bubble {
+  max-width: 100%;
+  padding: 12px 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+  border-radius: 12px;
+  box-shadow: var(--elev1);
+  animation: chat-enter 200ms var(--ease-enter);
+  transform-origin: left bottom;
+}
+/* Welcome's own bubble colours, as Agency derives them from its manifest's
+   visuals.creatorColor. */
+.chat .bubble.agent {
+  border-bottom-left-radius: 2px;
+  background: rgb(240 196 168);
+  color: rgb(26 23 20);
+}
+.chat .bubble.user {
+  border-bottom-right-radius: 2px;
+  white-space: pre-wrap;
+  color: var(--primary-fg);
+  transform-origin: right bottom;
+  background-image: linear-gradient(
+    in oklab 135deg,
+    var(--primary) 0%,
+    var(--primary-hover) 100%
+  );
+}
+.chat .dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 12px 12px 12px 6px;
+  background: var(--chat-bubble);
+  animation: chat-enter 200ms var(--ease-enter);
+  transform-origin: left bottom;
+}
+.chat .dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted-fg);
+  opacity: 0.4;
+  animation: chat-rise 1.4s var(--ease-loop) infinite;
+}
+.chat .dots i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+@keyframes chat-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  28% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+  56%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+}
+@keyframes chat-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* The HTML snippet card (HtmlSnippetCard): chrome bar, then the sandboxed frame. */
+.chat .snippet {
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  animation: chat-enter 260ms var(--ease-enter);
+}
+.chat .snippet .chrome {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent);
+  font-size: 12px;
+  line-height: 16px;
+}
+.chat .snippet .chrome .t {
+  flex: 1;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat .snippet .chrome .src {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: 12px;
+}
+.chat .snippet .chrome .src:hover {
+  text-decoration: none;
+}
+.chat .snippet .chrome .x {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--subtle-fg);
+}
+.chat .snippet iframe {
+  display: block;
+  border: 0;
+  width: 500px;
+  max-width: 100%;
+}
+.chat .snippet pre {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--border);
+  background: var(--accent);
+  font:
+    12px / 16px ui-monospace,
+    Menlo,
+    monospace;
+}
+
+.chat .column.inscene:not(.now) {
+  animation: chat-fadein 500ms ease both;
+}
+/* Welcome's "dressed" look, as welcome-1-2's scene draws it (engine/stage/chat/chat.css). */
+.chat {
+  --c-glass: rgb(255 255 255 / 86%);
+  --c-glass-edge: rgb(255 255 255 / 80%);
+  --c-ink: #1a1714;
+  --c-halo: #ffffff99;
+  --c-accent: #c93c22;
+  --c-g-a: #f8e6d8;
+  --c-g-b: #f4f1ea;
+  --c-g-c: #f1e8db;
+  --c-blob-1: #f7b89a;
+  --c-blob-2: #f6d6a8;
+  --c-blob-3: #eec5c0;
+  --c-grain: #1a171410;
+}
+/* The same, in the dark (Agency's dark theme; a scene can't read the
+   host's theme, so it follows the device). */
+@media (prefers-color-scheme: dark) {
+  .chat {
+    --background: #121110;
+    --foreground: #f4f1ea;
+    --card: #1c1a18;
+    --primary: #f4f1ea;
+    --primary-hover: #ddd8ce;
+    --primary-fg: #121110;
+    --muted: rgb(244 241 234 / 9%);
+    --muted-fg: #d9d3c7;
+    --subtle-fg: #a39b8d;
+    --faint-fg: #8e8678;
+    --accent: rgb(244 241 234 / 9%);
+    --border: rgb(244 241 234 / 12%);
+    --chat-bubble: #2b2825;
+    --c-glass: rgb(36 32 28 / 82%);
+    --c-glass-edge: rgb(255 255 255 / 9%);
+    --c-ink: #f4f1ea;
+    --c-halo: #ffffff22;
+    --c-accent: #e2482c;
+    --c-g-a: #1d1511;
+    --c-g-b: #121110;
+    --c-g-c: #1a1412;
+    --c-blob-1: #5a2a18;
+    --c-blob-2: #4d3a1c;
+    --c-blob-3: #3e2226;
+    --c-grain: #ffffff0a;
+  }
+}
+.chat .ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    165deg,
+    var(--c-g-a) 0%,
+    var(--c-g-b) 55%,
+    var(--c-g-c) 100%
+  );
+}
+/* Until the scene's own chat starts (chat.fresh), the conversation from
+     before it, replayed, isn't shown: chat.fresh clears it. */
+.chat .column:not(.inscene) {
+  visibility: hidden;
+}
+.chat .ground .g {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.7;
+  animation: chat-drift 18s var(--ease-loop) infinite alternate;
+}
+.chat .ground .g1 {
+  width: 520px;
+  height: 420px;
+  left: -80px;
+  top: 10%;
+  background: radial-gradient(closest-side, var(--c-blob-1) 30%, transparent);
+  scale: 1.5;
+}
+.chat .ground .g2 {
+  width: 460px;
+  height: 380px;
+  right: -60px;
+  top: -60px;
+  background: radial-gradient(closest-side, var(--c-blob-2) 30%, transparent);
+  scale: 1.5;
+  animation-duration: 22s;
+  animation-delay: -6s;
+}
+.chat .ground .g3 {
+  width: 520px;
+  height: 380px;
+  right: 18%;
+  bottom: -160px;
+  background: radial-gradient(closest-side, var(--c-blob-3) 30%, transparent);
+  scale: 1.5;
+  animation-duration: 26s;
+  animation-delay: -11s;
+}
+.chat .ground .grain {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--c-grain) 1px, transparent 1.2px);
+  background-size: 6px 6px;
+  opacity: 0.35;
+}
+@keyframes chat-drift {
+  to {
+    transform: translate(60px, -40px) scale(1.12);
+  }
+}
+.chat .scroll {
+  position: relative;
+  z-index: 1;
+}
+/* As Agency's own chat: a centred column, top down; a little narrower than its 75vw. */
+.chat.scened .column {
+  max-width: max(58vw, 680px);
+  padding: 24px 32px 44px;
+}
+.chat.scened .turn.agent {
+  width: 100%;
+  max-width: 100%;
+}
+.chat.scened .turn.agent .bubble {
+  max-width: 72%;
+}
+.chat.scened .turn.user {
+  max-width: 72%;
+}
+.chat.scened .bubble {
+  font-size: 17px;
+  line-height: 27px;
+  padding: 14px 20px;
+}
+.chat.scened .bubble.agent {
+  background: var(--c-glass);
+  border: 1px solid var(--c-glass-edge);
+  color: var(--c-ink);
+  border-radius: 20px 20px 20px 6px;
+  box-shadow:
+    0 1px 1px #1a171408,
+    0 10px 30px -14px #5a2a1855;
+}
+.chat.scened .bubble.user {
+  background: var(--primary);
+  border: 1px solid #ffffff22;
+  color: var(--primary-fg);
+  border-radius: 20px 20px 6px 20px;
+}
+.chat.scened .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 4px var(--c-halo),
+    0 8px 22px -8px #5a2a1888;
+}
+.chat.scened .dots {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 16px 16px 16px 6px;
+  background: var(--c-glass);
+}
+.chat.scened .dots i {
+  background: var(--c-accent);
+}
+/* The bubbles fidget, asking to be tapped; then they fall (fall() in the script). */
+.chat .fidget .bubble,
+.chat .fidget .avatar {
+  cursor: pointer;
+  animation: chat-fidget 520ms ease-in-out infinite;
+}
+.chat .fidget .turn:nth-child(odd) .bubble,
+.chat .fidget .bubble:nth-child(2) {
+  animation-delay: -170ms;
+  animation-duration: 470ms;
+}
+.chat .fidget .bubble:nth-child(3),
+.chat .fidget .turn:nth-child(3n) .avatar {
+  animation-delay: -330ms;
+  animation-duration: 560ms;
+}
+@keyframes chat-fidget {
+  0%,
+  100% {
+    transform: rotate(0) translate(0, 0);
+  }
+  25% {
+    transform: rotate(-1.1deg) translate(-1px, 0);
+  }
+  75% {
+    transform: rotate(1.1deg) translate(1px, -1px);
+  }
+}
+.chat .column.still .bubble,
+.chat .column.still .avatar,
+.chat .column.still .turn {
+  animation: none;
+}
+/* Under the chat (.scroll), over the ground: what is said reads clean over them. */
+.chat .falls {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.chat .falls > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  will-change: transform;
+  animation: none;
+  transform-origin: 50% 50%;
+}
+
+@keyframes chat-fadein {
+  from {
+    opacity: 0;
+  }
+}

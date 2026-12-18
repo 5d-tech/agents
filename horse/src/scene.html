@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horse</title>
+<style>
+  :root {
+    --ink: #2b2620; --muted: #7a7064; --line: #e4dccf; --panel: #faf6ef; --card: #fff;
+    --accent: #b5532e;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 Georgia, "Source Serif 4", serif; color: var(--ink); background: var(--panel); display: flex; flex-direction: column; }
+  #stage { position: relative; flex: 1 1 62%; min-height: 260px; overflow: hidden; background: #2f3b26; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel { flex: 1 1 38%; min-height: 190px; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+
+  /* Over the map */
+  #zoom { position: absolute; right: 10px; top: 128px; display: flex; gap: 4px; }
+  #zoom button { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: none; background: #1d2418cc; color: #f5ecd7; font-size: 18px; line-height: 1; }
+  #zoom button:disabled { opacity: .35; }
+  #minimap { position: absolute; right: 10px; top: 10px; width: 150px; height: 110px; border-radius: 8px; background: #1d2418cc; box-shadow: 0 2px 8px #0005; }
+  #banner { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 6px 18px; border-radius: 6px; background: #1d2418d9; color: #f5ecd7; font-size: 18px; letter-spacing: .04em; text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s; white-space: nowrap; }
+  #banner small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #cbbd9a; }
+  #banner.show { opacity: 1; }
+  #where { position: absolute; left: 10px; top: 10px; padding: 3px 10px; border-radius: 6px; background: #1d2418cc; color: #f5ecd7; font-size: 13px; pointer-events: none; }
+  #journey { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: #1d2418d9; color: #f5ecd7; font-style: italic; pointer-events: none; }
+  #journey::after { content: "…"; animation: dots 1.4s steps(3) infinite; display: inline-block; width: 1em; overflow: hidden; vertical-align: bottom; }
+  #tip { position: absolute; max-width: 260px; padding: 7px 10px; border-radius: 8px; background: #fffdf8; box-shadow: 0 2px 10px #0004; font-size: 13px; pointer-events: none; }
+  #tip b { display: block; }
+  #bubble { position: absolute; max-width: min(320px, 70%); padding: 7px 11px; border-radius: 14px; background: #fffdf8; box-shadow: 0 2px 8px #0003; font-size: 13px; transform: translate(-50%, -100%); pointer-events: none; }
+  #cbubble { position: absolute; max-width: min(280px, 60%); padding: 6px 10px; border-radius: 12px; background: #eef4e6; border: 1px solid #b9c9a3; box-shadow: 0 2px 8px #0003; font-size: 13px; transform: translate(-50%, -100%); pointer-events: none; }
+  #cbubble b { display: block; font-size: 11px; color: #5b6b47; }
+  #name { font-weight: bold; font-size: 15px; }
+  #mood { color: #6a4c8a; font-style: italic; }
+  #needs { display: inline-flex; gap: 3px; align-items: flex-end; height: 16px; }
+  #needs i { display: block; width: 7px; border-radius: 2px; background: #e4dccf; position: relative; height: 16px; overflow: hidden; }
+  #needs i b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 2px; }
+  #letters-badge { border-color: #c9a227; background: #fff6d6; }
+  #summon { display: flex; gap: 6px; margin: 8px 14px 0; }
+  #summon input { flex: 1; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  #dreams article, #letters article { padding: 6px 0 10px; border-bottom: 1px dashed var(--line); }
+  #dreams h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  #dreams p { margin: 0; font-style: italic; color: #4c4466; }
+  #letters p { margin: 4px 0 0; white-space: pre-wrap; }
+  #letters .unread { border-left: 3px solid #c9a227; padding-left: 8px; }
+  /* A thought: a pale cloud, dashed, trailing two dots down to its head. */
+  #bubble.thought { margin-top: -18px; background: #eef1f5ee; color: #4f5866; font-style: italic; border: 1.5px dashed #a3adbb; border-radius: 22px; box-shadow: 0 1px 4px #0002; }
+  #bubble.thought::before, #bubble.thought::after { content: ""; position: absolute; left: 50%; border-radius: 50%; background: #eef1f5ee; border: 1.5px dashed #a3adbb; }
+  #bubble.thought::before { width: 11px; height: 9px; bottom: -15px; transform: translateX(-60%); }
+  #bubble.thought::after { width: 6px; height: 5px; bottom: -24px; transform: translateX(-120%); }
+  /* Said out loud: solid, outlined, a pointed tail, in quotes. */
+  #bubble.said { margin-top: -12px; background: #fffdf8; color: #2a1d14; font-weight: 600; border: 2px solid #3a2213; border-radius: 10px; }
+  #bubble.said::before { content: "says"; position: absolute; top: -9px; left: 10px; padding: 0 5px; border-radius: 6px; background: #3a2213; color: #fffdf8; font-size: 10px; font-weight: 600; font-style: normal; letter-spacing: .04em; }
+  #bubble.said::after { content: ""; position: absolute; left: 50%; bottom: -9px; border: 9px solid transparent; border-bottom: none; border-top-color: #3a2213; transform: translateX(-50%); }
+  [hidden] { display: none !important; }
+
+  /* Status and controls */
+  #status { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--card); }
+  #when { font-weight: bold; font-variant-numeric: tabular-nums; }
+  #left, #next-hour { color: var(--muted); }
+  #next-hour { font-style: italic; font-variant-numeric: tabular-nums; }
+  #thinking { color: var(--accent); font-style: italic; }
+  #thinking::after { content: "…"; animation: dots 1.4s steps(3) infinite; display: inline-block; width: 1em; overflow: hidden; vertical-align: bottom; }
+  @keyframes dots { from { width: 0 } to { width: 1em } }
+  .spacer { flex: 1; }
+  button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  #next { border-color: var(--accent); color: var(--accent); }
+  #question { margin: 8px 14px 0; padding: 8px 12px; border-radius: 10px; background: #fff3c9; border: 1px solid #ecd27c; }
+  #question small { color: var(--muted); display: block; }
+
+  /* Tabs */
+  #tabs { display: flex; gap: 2px; padding: 8px 14px 0; }
+  #tabs button { border-radius: 8px 8px 0 0; border-bottom: none; background: transparent; }
+  #tabs button[aria-selected="true"] { background: var(--card); border-color: var(--line); font-weight: bold; }
+  .pane { flex: 1; overflow: auto; margin: 0 14px 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 0 8px 8px 8px; }
+  .empty { color: var(--muted); font-style: italic; }
+  ol, ul { list-style: none; margin: 0; padding: 0; }
+  #today li { display: grid; grid-template-columns: 3.4em 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  #today time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #today .thought span { font-style: italic; white-space: pre-wrap; color: #5d6673; border-left: 2px dotted #a3adbb; padding-left: 8px; }
+  #today .said span, #today .asked span { font-weight: 600; color: #2a1d14; border-left: 3px solid #3a2213; padding-left: 8px; }
+  #today .said span::before, #today .asked span::before { content: "“"; }
+  #today .said span::after, #today .asked span::after { content: "”"; }
+  #today .human span { color: #2d6a8e; }
+  #today .world span, #today .travel span { color: var(--muted); }
+  #today .found span::before { content: "found: "; color: var(--muted); }
+  #today .diary span::before { content: "wrote in the diary: "; color: var(--muted); }
+  #today .identity span::before { content: "decided: "; color: var(--muted); }
+  #today .search span::before { content: "searched the web for: "; color: var(--muted); }
+  #diary article { padding: 6px 0 10px; border-bottom: 1px dashed var(--line); }
+  #diary h3 { margin: 0; font-size: 15px; }
+  #diary small { color: var(--muted); }
+  #diary p { margin: 4px 0 0; white-space: pre-wrap; }
+  #identity li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  #identity li::before { content: "— "; color: var(--accent); }
+  #mysteries li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  #mysteries .q { font-style: italic; }
+  #mysteries .q::before { content: "? "; color: var(--accent); font-style: normal; font-weight: bold; }
+  #mysteries .theory { display: block; color: var(--muted); margin-top: 2px; }
+  #mysteries .theory::before { content: "Theory: "; font-weight: bold; }
+  #mysteries small { color: var(--muted); }
+  #today .wonder span { font-style: italic; color: #6a4c8a; }
+  #today .wonder span::before { content: "wondered: "; color: var(--muted); font-style: normal; }
+  #atlas li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  #atlas small { color: var(--muted); }
+  #tasks { padding: 0 14px 8px; color: var(--muted); font-size: 13px; }
+  #tasks li { display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="map" aria-label="The horse's world"></canvas>
+  <canvas id="minimap" width="150" height="110" aria-label="Map of explored land"></canvas>
+  <div id="zoom"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="zoom-in" aria-label="Zoom in">+</button></div>
+  <div id="where"></div>
+  <div id="banner"></div>
+  <div id="journey" hidden></div>
+  <div id="bubble" hidden></div>
+  <div id="cbubble" hidden></div>
+  <div id="tip" hidden></div>
+</div>
+
+<div id="panel">
+  <div id="status">
+    <span id="name"></span>
+    <span id="mood"></span>
+    <span id="needs" title="food · water · rest · wonder"></span>
+    <button type="button" id="letters-badge" hidden></button>
+    <span id="when">Asleep</span>
+    <span id="left"></span>
+    <span id="thinking" hidden>thinking</span>
+    <span id="next-hour" hidden></span>
+    <span class="spacer"></span>
+    <span>Leave on the fence post at home:</span>
+    <button type="button" data-treat="apple">an apple</button>
+    <button type="button" data-treat="carrot">a carrot</button>
+    <button type="button" data-treat="sugar cube">a sugar cube</button>
+    <button type="button" id="next">Next day ▸</button>
+  </div>
+  <div id="question" hidden></div>
+  <div id="summon">
+    <input id="summon-text" placeholder="Describe a creature to bring into the world…" maxlength="600">
+    <button type="button" id="summon-go" disabled>Bring it</button>
+  </div>
+  <div id="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="today" aria-selected="true">Today</button>
+    <button type="button" role="tab" data-tab="mysteries" aria-selected="false">Mysteries</button>
+    <button type="button" role="tab" data-tab="atlas" aria-selected="false">Atlas</button>
+    <button type="button" role="tab" data-tab="diary" aria-selected="false">Diary</button>
+    <button type="button" role="tab" data-tab="identity" aria-selected="false">Who I am</button>
+    <button type="button" role="tab" data-tab="letters" aria-selected="false">Letters</button>
+  </div>
+  <div class="pane" id="pane-today"><ol id="today"></ol></div>
+  <div class="pane" id="pane-mysteries" hidden><ul id="mysteries"></ul></div>
+  <div class="pane" id="pane-atlas" hidden><ul id="atlas"></ul></div>
+  <div class="pane" id="pane-diary" hidden><div id="dreams"></div><div id="diary"></div></div>
+  <div class="pane" id="pane-identity" hidden><ul id="identity"></ul></div>
+  <div class="pane" id="pane-letters" hidden><div id="letters"></div></div>
+  <ul id="tasks"></ul>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const el = (name, text, className) => {
+    const node = document.createElement(name);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+
+  // ── The map's geometry ─────────────────────────────────────────────────
+  const W = 20, H = 12, T = 48;              // tiles across, down; tile size
+  const VW = W * T, VH = H * T;              // the map in its own pixels
+  const BLOCKED = new Set(["~", "T", "P", "^"]);
+  const EXITS = { north: [10, 0], east: [W - 1, 6], south: [10, H - 1], west: [0, 6] };
+  const STEP = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
+
+  /** A seeded random number, the same for the same tile. */
+  const hashOf = (...values) => {
+    let h = 2166136261;
+    for (const v of values) { h = Math.imul(h ^ (v | 0), 16777619); h ^= h >>> 13; }
+    return (h >>> 0) / 4294967296;
+  };
+  const randFor = (seed) => {
+    let s = Math.floor(seed * 4294967296) >>> 0;
+    return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  };
+
+  const GRASS = {
+    home: "#8fbf5a", meadow: "#97c562", forest: "#76a94e", "deep forest": "#557f40", hills: "#9dbf68",
+    rocky: "#9fa07c", lake: "#8fbf5a", river: "#8cc05c", marsh: "#6f8f4f", heath: "#a59a6c",
+    orchard: "#93c25c", snowfield: "#dfe8ec", village: "#95c05e", glade: "#7dc77a", beach: "#a9c96b",
+  };
+  const BIOME_COLOR = { ...GRASS, lake: "#6fa9cc", river: "#79b4c8", snowfield: "#e8eef2", rocky: "#a8a08a", beach: "#e3d39c" };
+  const shade = (hex, k) => {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))));
+    return `rgb(${c.join(",")})`;
+  };
+
+  /** A colour as the season turns it: golden in autumn, pale in winter,
+   * brighter in spring. */
+  const seasonal = (hex) => {
+    const season = clock && clock.season;
+    if (season === "autumn") return mix(hex, "#c2a64e", .38);
+    if (season === "winter") return mix(hex, "#dfe6e2", .55);
+    if (season === "spring") return mix(hex, "#9fd16a", .2);
+    return hex;
+  };
+  const toHex = (rgb) => rgb.startsWith("#") ? rgb : `#${rgb.match(/\d+/g).map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
+  const mix = (a, b, k) => {
+    const p = (c) => [1, 3, 5].map((i) => parseInt(toHex(c).slice(i, i + 2), 16));
+    const [x, y] = [p(a), p(b)];
+    return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("")}`;
+  };
+
+  // ── State drawn from views ─────────────────────────────────────────────
+  let area = null;          // the area view
+  let horse = null;         // the horse view
+  let clock = null;
+  let treats = [];
+  let mapView = null;
+  let terrain = null;       // the area's ground, drawn once
+  let scale = 1, ox = 0, oy = 0, dpr = 1;
+  // The camera: how far in (a multiple of the whole area fitting the
+  // stage), and the map point it centres on, which follows the horse.
+  const ZOOMS = [1, 1.5, 2, 2.75];
+  let zoomAt = 2;
+  let stageW = 0, stageH = 0;
+  const camera = { x: VW / 2, y: VH / 2, snap: true };
+
+  // The horse as it is drawn: where it is now, and the path it walks.
+  const shown = { x: 3, y: 6, path: [], facing: 1, area: null, fade: 1, leaving: null };
+
+  const canvas = $("map");
+  const ctx = canvas.getContext("2d");
+
+  /** Fits the map in the stage, keeping its shape. */
+  const resize = () => {
+    const box = $("stage").getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(box.width * dpr);
+    canvas.height = Math.round(box.height * dpr);
+    stageW = box.width; stageH = box.height;
+    scale = Math.min(box.width / VW, box.height / VH) * ZOOMS[zoomAt];
+    terrain = null;
+    camera.snap = true;
+  };
+  /** Centres the stage on the camera's point, keeping the map's edges at
+   * the stage's edges once the map is bigger than the stage. */
+  const placeCamera = (dt) => {
+    const pointing = pointAt && performance.now() < pointAt.until;
+    const tx = pointing ? pointAt.x * T + T / 2 : shown.x * T + T / 2, ty = pointing ? pointAt.y * T + T / 2 : shown.y * T + T / 2;
+    if (camera.snap) { camera.x = tx; camera.y = ty; camera.snap = false; }
+    else { const k = Math.min(1, dt / 350); camera.x += (tx - camera.x) * k; camera.y += (ty - camera.y) * k; }
+    const fit = (view, size, at) => size * scale <= view ? (view - size * scale) / 2 : Math.min(0, Math.max(view - size * scale, view / 2 - at * scale));
+    ox = fit(stageW, VW, camera.x);
+    oy = fit(stageH, VH, camera.y);
+  };
+  /** Zooms in (+1) or out (-1). */
+  const zoomBy = (step) => {
+    const next = Math.max(0, Math.min(ZOOMS.length - 1, zoomAt + step));
+    if (next === zoomAt) return;
+    zoomAt = next;
+    resize();
+  };
+  new ResizeObserver(resize).observe($("stage"));
+
+  const tileAt = (x, y) => (area && area.tiles[y] ? area.tiles[y][x] : undefined);
+  const open = (x, y) => { const t = tileAt(x, y); return t !== undefined && !BLOCKED.has(t); };
+
+  /** The tiles from one tile to another, by the shortest open way. */
+  const route = (from, to) => {
+    const key = (x, y) => y * W + x;
+    const prev = new Map([[key(from.x, from.y), -1]]);
+    const queue = [[from.x, from.y]];
+    while (queue.length) {
+      const [x, y] = queue.shift();
+      if (x === to.x && y === to.y) break;
+      for (const [dx, dy] of Object.values(STEP)) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev.has(key(nx, ny))) continue;
+        if (!open(nx, ny) && !(nx === to.x && ny === to.y)) continue;
+        prev.set(key(nx, ny), key(x, y));
+        queue.push([nx, ny]);
+      }
+    }
+    if (!prev.has(key(to.x, to.y))) return [to];
+    const path = [];
+    for (let at = key(to.x, to.y); at !== -1 && at !== key(from.x, from.y); at = prev.get(at)) path.unshift({ x: at % W, y: Math.floor(at / W) });
+    return path;
+  };
+
+  // ── Ground ─────────────────────────────────────────────────────────────
+  /** Draws the area's ground once into an offscreen canvas. */
+  const drawTerrain = () => {
+    const off = document.createElement("canvas");
+    off.width = Math.ceil(VW * scale * dpr);
+    off.height = Math.ceil(VH * scale * dpr);
+    const g = off.getContext("2d");
+    g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    const grass = seasonal(GRASS[area.biome] || GRASS.meadow);
+    g.fillStyle = grass;
+    g.fillRect(0, 0, VW, VH);
+    const isTrail = (x, y) => { const t = tileAt(x, y); return t === "." || t === "="; };
+    for (let y = 0; y < H; y += 1)
+      for (let x = 0; x < W; x += 1) {
+        const tile = tileAt(x, y);
+        const r = randFor(hashOf(area.x, area.y, x, y));
+        const px = x * T, py = y * T;
+        // Grass texture under everything that is not water.
+        if (tile !== "~" && tile !== "=") {
+          g.fillStyle = shade(grass, (r() - .5) * .08);
+          g.fillRect(px, py, T, T);
+          g.strokeStyle = shade(grass, -.18);
+          g.lineWidth = 1.5;
+          for (let i = 0; i < 4; i += 1) {
+            const gx = px + r() * T, gy = py + r() * T;
+            g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + 2, gy - 5); g.stroke();
+          }
+        }
+        if (tile === "*") {
+          for (let i = 0; i < 6; i += 1) {
+            g.fillStyle = ["#fff", "#ffe066", "#f4a6c1", "#c9a0ff", "#ff9d6e"][Math.floor(r() * 5)];
+            g.beginPath(); g.arc(px + 4 + r() * (T - 8), py + 4 + r() * (T - 8), 2.6, 0, 7); g.fill();
+          }
+        } else if (tile === '"') {
+          g.strokeStyle = shade(grass, -.3);
+          g.lineWidth = 2;
+          for (let i = 0; i < 9; i += 1) {
+            const gx = px + r() * T, gy = py + 8 + r() * (T - 8);
+            g.beginPath(); g.moveTo(gx, gy); g.quadraticCurveTo(gx + 2, gy - 8, gx + (r() - .5) * 6, gy - 14); g.stroke();
+          }
+        } else if (tile === ":" || tile === "d" || tile === "s" || tile === "h" || tile === "m") {
+          const base = { ":": "#e5d49e", d: "#b49a6e", s: "#eef3f6", h: "#9c7fa0", m: "#6c8a55" }[tile];
+          g.fillStyle = base;
+          g.fillRect(px, py, T, T);
+          for (let i = 0; i < 7; i += 1) {
+            g.fillStyle = tile === "s" ? "#ffffff" : tile === "h" ? "#c39bc7" : tile === "m" ? "#5a7cae66" : shade(base, -.15);
+            g.beginPath(); g.ellipse(px + r() * T, py + r() * T, tile === "m" ? 7 : 2, tile === "m" ? 3 : 2, 0, 0, 7); g.fill();
+          }
+        } else if (tile === "~" || tile === "=") {
+          g.fillStyle = "#5f9fcf";
+          g.fillRect(px, py, T, T);
+          // A light edge where water meets land.
+          g.fillStyle = "#cfe7f2";
+          for (const [dx, dy] of Object.values(STEP)) {
+            const n = tileAt(x + dx, y + dy);
+            if (n === undefined || n === "~" || n === "=") continue;
+            if (dx) g.fillRect(dx > 0 ? px + T - 3 : px, py, 3, T); else g.fillRect(px, dy > 0 ? py + T - 3 : py, T, 3);
+          }
+          if (tile === "=") {
+            g.fillStyle = "#a9a59a";
+            for (const [sx, sy] of [[.25, .3], [.7, .45], [.35, .75], [.75, .85]]) {
+              g.beginPath(); g.ellipse(px + sx * T, py + sy * T, 7, 5, 0, 0, 7); g.fill();
+            }
+          }
+        }
+        if (tile === ".") {
+          // A worn trail, joined to its neighbours.
+          g.fillStyle = "#d6bf8e";
+          const inset = 9;
+          g.beginPath(); g.roundRect(px + inset, py + inset, T - inset * 2, T - inset * 2, 8); g.fill();
+          if (isTrail(x - 1, y) || x === 0) g.fillRect(px, py + inset, inset + 2, T - inset * 2);
+          if (isTrail(x + 1, y) || x === W - 1) g.fillRect(px + T - inset - 2, py + inset, inset + 2, T - inset * 2);
+          if (isTrail(x, y - 1) || y === 0) g.fillRect(px + inset, py, T - inset * 2, inset + 2);
+          if (isTrail(x, y + 1) || y === H - 1) g.fillRect(px + inset, py + T - inset - 2, T - inset * 2, inset + 2);
+          g.fillStyle = "#bfa676";
+          for (let i = 0; i < 3; i += 1) { g.beginPath(); g.arc(px + inset + r() * (T - inset * 2), py + inset + r() * (T - inset * 2), 1.6, 0, 7); g.fill(); }
+        }
+      }
+    // Hoofprints where the horse walks often; a worn track where it walks
+    // most. Snow on the open ground in winter.
+    const winter = clock && clock.season === "winter";
+    for (let y = 0; y < H; y += 1)
+      for (let x = 0; x < W; x += 1) {
+        const tile = tileAt(x, y);
+        if (tile === "~" || tile === "?") continue;
+        const r = randFor(hashOf(area.x, area.y, x, y, 7));
+        const worn = Number((area.wear && area.wear[y] && area.wear[y][x]) || 0);
+        if (worn >= 5) { g.fillStyle = "#8a6a4433"; g.fillRect(x * T + 6, y * T + 6, T - 12, T - 12); }
+        for (let i = 0; i < Math.min(worn, 4); i += 1) {
+          const hx = x * T + 10 + r() * (T - 20), hy = y * T + 10 + r() * (T - 20);
+          g.fillStyle = "#4a352255";
+          g.beginPath(); g.ellipse(hx, hy, 3, 4, 0, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse(hx + 6, hy - 3, 3, 4, 0, 0, Math.PI * 2); g.fill();
+        }
+        if (winter && tile !== "=") {
+          // Soft drifts, thicker away from trails.
+          const drift = tile === "." ? .35 : .7;
+          for (let i = 0; i < 2; i += 1) {
+            const dx = x * T + r() * T, dy = y * T + r() * T, rad = 16 + r() * 14;
+            const snow = g.createRadialGradient(dx, dy, 2, dx, dy, rad);
+            snow.addColorStop(0, `rgba(250,252,255,${drift})`); snow.addColorStop(1, "rgba(250,252,255,0)");
+            g.fillStyle = snow; g.fillRect(dx - rad, dy - rad, rad * 2, rad * 2);
+          }
+        }
+      }
+    terrain = off;
+  };
+
+  // ── Things standing on the ground ──────────────────────────────────────
+  const TREE = (g, cx, by, r, color) => {
+    g.fillStyle = "#0002"; g.beginPath(); g.ellipse(cx, by - 2, T * .38, T * .12, 0, 0, 7); g.fill();
+    g.fillStyle = "#6e4a2e"; g.fillRect(cx - 4, by - T * .45, 8, T * .45);
+    g.fillStyle = color;
+    for (const [dx, dy, k] of [[0, -.75, .42], [-.25, -.58, .3], [.25, -.58, .32], [.05, -.98, .26]]) {
+      g.beginPath(); g.arc(cx + dx * T * r, by + dy * T * r, T * k * r, 0, 7); g.fill();
+    }
+    g.fillStyle = "#ffffff22"; g.beginPath(); g.arc(cx - T * .12 * r, by - T * .92 * r, T * .14 * r, 0, 7); g.fill();
+  };
+  const PINE = (g, cx, by, r, color) => {
+    g.fillStyle = "#0002"; g.beginPath(); g.ellipse(cx, by - 2, T * .3, T * .1, 0, 0, 7); g.fill();
+    g.fillStyle = "#5b3d25"; g.fillRect(cx - 3, by - T * .25, 6, T * .25);
+    for (const [w, top, bottom, k] of [[.42, .95, .2, 0], [.34, 1.2, .5, .08], [.24, 1.42, .82, .16]]) {
+      g.fillStyle = shade(color, k);
+      g.beginPath(); g.moveTo(cx - T * w * r, by - T * bottom * r); g.lineTo(cx, by - T * top * r * 1.05); g.lineTo(cx + T * w * r, by - T * bottom * r); g.closePath(); g.fill();
+    }
+  };
+  const ROCK = (g, cx, by, r) => {
+    g.fillStyle = "#0002"; g.beginPath(); g.ellipse(cx, by - 3, T * .36 * r, T * .1, 0, 0, 7); g.fill();
+    g.fillStyle = "#8d8a80"; g.beginPath(); g.ellipse(cx, by - T * .2 * r, T * .34 * r, T * .24 * r, 0, 0, 7); g.fill();
+    g.fillStyle = "#a9a69b"; g.beginPath(); g.ellipse(cx - 4, by - T * .28 * r, T * .2 * r, T * .13 * r, -.3, 0, 7); g.fill();
+  };
+  const HOUSE = (g, cx, by, wall, roof, wide) => {
+    const w = T * wide, h = T * .7;
+    g.fillStyle = "#0002"; g.fillRect(cx - w / 2 + 4, by - 4, w, 6);
+    g.fillStyle = wall; g.fillRect(cx - w / 2, by - h, w, h);
+    g.fillStyle = roof; g.beginPath(); g.moveTo(cx - w / 2 - 6, by - h); g.lineTo(cx, by - h - T * .55); g.lineTo(cx + w / 2 + 6, by - h); g.closePath(); g.fill();
+    g.fillStyle = "#5b3a24"; g.fillRect(cx - 7, by - T * .38, 14, T * .38);
+  };
+
+  /** Draws a place's sprite standing on its tile. */
+  const drawSprite = (g, sprite, x, y, t) => {
+    const cx = x * T + T / 2, by = y * T + T * .9;
+    switch (sprite) {
+      case "barn": {
+        HOUSE(g, cx, by, "#b8432f", "#6e2a1e", 1.8);
+        g.strokeStyle = "#efe3cf"; g.lineWidth = 3;
+        g.strokeRect(cx - 12, by - T * .5, 24, T * .5);
+        g.beginPath(); g.moveTo(cx - 12, by - T * .5); g.lineTo(cx + 12, by); g.moveTo(cx + 12, by - T * .5); g.lineTo(cx - 12, by); g.stroke();
+        break;
+      }
+      case "cottage": {
+        HOUSE(g, cx, by, "#efe3cf", "#8a4b34", 1.3);
+        const night = clock && (!clock.awake || clock.progress > .85);
+        g.fillStyle = night ? "#ffd36b" : "#9ec7e0"; g.fillRect(cx - T * .5, by - T * .55, 12, 10); g.fillRect(cx + T * .3, by - T * .55, 12, 10);
+        g.fillStyle = "#7a6a5a"; g.fillRect(cx + T * .3, by - T * 1.35, 9, 18);
+        g.fillStyle = "#e8e8e8aa";
+        for (let i = 0; i < 3; i += 1) { const k = ((t / 1600 + i / 3) % 1); g.beginPath(); g.arc(cx + T * .35 + k * 14, by - T * 1.4 - k * 34, 4 + k * 4, 0, 7); g.fill(); }
+        break;
+      }
+      case "hut": HOUSE(g, cx, by, "#a07b52", "#6b5a3a", 1.1); break;
+      case "windmill": {
+        HOUSE(g, cx, by, "#e4d8c0", "#7a5a3a", .9);
+        g.save(); g.translate(cx, by - T * 1.05); g.rotate(t / 1400); g.fillStyle = "#f4ecd9"; g.strokeStyle = "#7a5a3a";
+        for (let i = 0; i < 4; i += 1) { g.rotate(Math.PI / 2); g.fillRect(-3, 0, 8, T * .7); g.strokeRect(-3, 0, 8, T * .7); }
+        g.restore(); break;
+      }
+      case "paddock": {
+        g.fillStyle = "#c9b07f"; g.beginPath(); g.ellipse(cx + T * .5, by - T * .1, T * 1.4, T * .7, 0, 0, 7); g.fill();
+        g.strokeStyle = "#8a6a48"; g.lineWidth = 3; g.beginPath(); g.ellipse(cx + T * .5, by - T * .1, T * 1.4, T * .7, 0, 0, 7); g.stroke();
+        g.fillStyle = "#8a6a48";
+        for (let i = 0; i < 12; i += 1) { const a = i / 12 * Math.PI * 2; g.fillRect(cx + T * .5 + Math.cos(a) * T * 1.4 - 2, by - T * .1 + Math.sin(a) * T * .7 - 10, 4, 12); }
+        break;
+      }
+      case "fence": {
+        g.strokeStyle = "#8a6a48"; g.lineWidth = 4; g.lineCap = "round";
+        for (const dx of [-.8, 0, .8]) { g.beginPath(); g.moveTo(cx + dx * T, by); g.lineTo(cx + dx * T, by - T * .6); g.stroke(); }
+        g.beginPath(); g.moveTo(cx - T * .9, by - T * .45); g.lineTo(cx + T * .9, by - T * .45); g.moveTo(cx - T * .9, by - T * .2); g.lineTo(cx + T * .9, by - T * .2); g.stroke();
+        // The treats on the post.
+        if (area && area.home) for (const [i, kind] of treats.entries()) drawTreat(g, kind, cx - T * .8 + i * 11, by - T * .66);
+        break;
+      }
+      case "oak": TREE(g, cx, by, 1.5, "#4d7d3a"); break;
+      case "pine": PINE(g, cx, by, 1.4, "#3f6b3a"); break;
+      case "apple tree": TREE(g, cx, by, 1, "#5c9a44"); g.fillStyle = "#d23b2b"; for (const [dx, dy] of [[-8, -34], [9, -40], [2, -26]]) { g.beginPath(); g.arc(cx + dx, by + dy, 3, 0, 7); g.fill(); } break;
+      case "orchard":
+        for (const [dx, dy] of [[-.7, -.2], [.7, -.3], [0, .2]]) {
+          TREE(g, cx + dx * T, by + dy * T, .85, "#5c9a44");
+          g.fillStyle = "#d23b2b"; g.beginPath(); g.arc(cx + dx * T - 6, by + dy * T - 30, 3, 0, 7); g.arc(cx + dx * T + 7, by + dy * T - 36, 3, 0, 7); g.fill();
+        }
+        break;
+      case "bush": g.fillStyle = "#4f8a3c"; g.beginPath(); g.arc(cx - 8, by - 10, 12, 0, 7); g.arc(cx + 8, by - 11, 13, 0, 7); g.arc(cx, by - 18, 12, 0, 7); g.fill(); g.fillStyle = "#7b2d6b"; for (const [dx, dy] of [[-8, -14], [6, -20], [10, -8], [-2, -6]]) { g.beginPath(); g.arc(cx + dx, by + dy, 2.5, 0, 7); g.fill(); } break;
+      case "flowers": for (let i = 0; i < 14; i += 1) { const r = randFor(hashOf(x, y, i)); g.fillStyle = ["#fff", "#ffe066", "#f4a6c1", "#c9a0ff"][i % 4]; g.beginPath(); g.arc(cx + (r() - .5) * T * 1.4, by - r() * T * .8, 3.2, 0, 7); g.fill(); } break;
+      case "reeds": g.strokeStyle = "#5e7d3a"; g.lineWidth = 2.5; for (let i = 0; i < 8; i += 1) { const dx = (i - 3.5) * 5; g.beginPath(); g.moveTo(cx + dx, by); g.quadraticCurveTo(cx + dx + 3, by - 18, cx + dx + Math.sin(t / 700 + i) * 3, by - 30 - (i % 3) * 5); g.stroke(); } g.fillStyle = "#6b4a2a"; for (let i = 0; i < 3; i += 1) g.fillRect(cx - 8 + i * 8, by - 34 - i * 3, 4, 9); break;
+      case "pond": g.fillStyle = "#cfe7f2"; g.beginPath(); g.ellipse(cx, by - 12, T * .62, T * .32, 0, 0, 7); g.fill(); g.fillStyle = "#5f9fcf"; g.beginPath(); g.ellipse(cx, by - 12, T * .55, T * .26, 0, 0, 7); g.fill(); g.fillStyle = "#5c9a44"; g.beginPath(); g.ellipse(cx + 10, by - 14, 6, 3, 0, 0, 7); g.fill(); break;
+      case "well": g.fillStyle = "#8d8a80"; g.fillRect(cx - 16, by - 20, 32, 20); g.fillStyle = "#2c3a44"; g.fillRect(cx - 12, by - 22, 24, 5); g.strokeStyle = "#6e4a2e"; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 14, by - 20); g.lineTo(cx - 14, by - 46); g.lineTo(cx + 14, by - 46); g.lineTo(cx + 14, by - 20); g.stroke(); g.fillStyle = "#8a4b34"; g.beginPath(); g.moveTo(cx - 20, by - 44); g.lineTo(cx, by - 58); g.lineTo(cx + 20, by - 44); g.fill(); break;
+      case "bridge": g.fillStyle = "#9a7650"; g.fillRect(cx - T * .6, by - 20, T * 1.2, 14); g.strokeStyle = "#6e4a2e"; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - T * .6, by - 26); g.lineTo(cx + T * .6, by - 26); g.stroke(); break;
+      case "boulder": ROCK(g, cx, by, 1.2); break;
+      case "standing stone": g.fillStyle = "#0002"; g.beginPath(); g.ellipse(cx, by - 2, 14, 5, 0, 0, 7); g.fill(); g.fillStyle = "#8f8d86"; g.beginPath(); g.moveTo(cx - 10, by); g.lineTo(cx - 8, by - 52); g.lineTo(cx + 4, by - 58); g.lineTo(cx + 11, by); g.closePath(); g.fill(); g.fillStyle = "#6f9d5a88"; g.fillRect(cx - 9, by - 18, 18, 6); break;
+      case "ruins": g.fillStyle = "#a39e92"; g.fillRect(cx - 26, by - 36, 12, 36); g.fillRect(cx + 10, by - 24, 12, 24); g.fillRect(cx - 14, by - 14, 24, 14); g.fillStyle = "#6f9d5a"; g.fillRect(cx - 26, by - 38, 12, 5); g.fillRect(cx + 10, by - 26, 12, 4); break;
+      case "statue": g.fillStyle = "#8d8a80"; g.fillRect(cx - 14, by - 12, 28, 12); g.fillStyle = "#b8b4a8"; g.beginPath(); g.ellipse(cx, by - 26, 13, 9, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(cx + 6, by - 30); g.lineTo(cx + 16, by - 48); g.lineTo(cx + 22, by - 44); g.lineTo(cx + 12, by - 26); g.fill(); break;
+      case "shrine": g.fillStyle = "#8a4b34"; g.fillRect(cx - 14, by - 30, 4, 30); g.fillRect(cx + 10, by - 30, 4, 30); g.fillRect(cx - 20, by - 36, 40, 6); g.fillStyle = "#e9d7a6"; g.fillRect(cx - 6, by - 14, 12, 14); g.fillStyle = "#ffb84d"; g.beginPath(); g.arc(cx, by - 18, 3 + Math.sin(t / 300), 0, 7); g.fill(); break;
+      case "cave": g.fillStyle = "#7d786c"; g.beginPath(); g.ellipse(cx, by - 18, T * .7, T * .5, 0, Math.PI, 0); g.fill(); g.fillStyle = "#1e1b18"; g.beginPath(); g.ellipse(cx, by - 4, T * .32, T * .34, 0, Math.PI, 0); g.fill(); break;
+      case "hollow log": g.fillStyle = "#7a5636"; g.beginPath(); g.roundRect(cx - 28, by - 18, 56, 16, 8); g.fill(); g.fillStyle = "#3b2a1c"; g.beginPath(); g.ellipse(cx + 26, by - 10, 5, 8, 0, 0, 7); g.fill(); g.fillStyle = "#6f9d5a"; g.fillRect(cx - 18, by - 19, 16, 3); break;
+      case "mushroom ring": for (let i = 0; i < 9; i += 1) { const a = i / 9 * Math.PI * 2; const mx = cx + Math.cos(a) * T * .55, my = by - 12 + Math.sin(a) * T * .28; g.fillStyle = "#efe6d8"; g.fillRect(mx - 1.5, my - 6, 3, 6); g.fillStyle = i % 2 ? "#d9534f" : "#f0e2c8"; g.beginPath(); g.ellipse(mx, my - 6, 5, 3.5, 0, Math.PI, 0); g.fill(); } break;
+      case "campfire": g.fillStyle = "#6e4a2e"; g.fillRect(cx - 12, by - 6, 24, 5); g.fillStyle = "#ff9d2e"; g.beginPath(); g.moveTo(cx - 9, by - 6); g.quadraticCurveTo(cx, by - 30 - Math.sin(t / 120) * 4, cx + 9, by - 6); g.fill(); g.fillStyle = "#ffe066"; g.beginPath(); g.moveTo(cx - 4, by - 6); g.quadraticCurveTo(cx, by - 18 - Math.sin(t / 90) * 3, cx + 4, by - 6); g.fill(); break;
+      case "signpost": g.fillStyle = "#6e4a2e"; g.fillRect(cx - 2, by - 40, 5, 40); g.fillStyle = "#b08a5a"; g.beginPath(); g.moveTo(cx - 18, by - 38); g.lineTo(cx + 14, by - 38); g.lineTo(cx + 22, by - 32); g.lineTo(cx + 14, by - 26); g.lineTo(cx - 18, by - 26); g.fill(); break;
+      case "haystack": g.fillStyle = "#e0bd5a"; g.beginPath(); g.ellipse(cx, by - 14, 22, 18, 0, Math.PI, 0); g.fill(); g.fillRect(cx - 22, by - 14, 44, 14); g.strokeStyle = "#b8963e"; g.lineWidth = 1.5; for (let i = -2; i <= 2; i += 1) { g.beginPath(); g.moveTo(cx + i * 8, by); g.lineTo(cx + i * 6, by - 26); g.stroke(); } break;
+      case "scarecrow": g.strokeStyle = "#6e4a2e"; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, by); g.lineTo(cx, by - 46); g.moveTo(cx - 18, by - 34); g.lineTo(cx + 18, by - 34); g.stroke(); g.fillStyle = "#b8532e"; g.fillRect(cx - 9, by - 36, 18, 18); g.fillStyle = "#e0bd5a"; g.beginPath(); g.arc(cx, by - 46, 7, 0, 7); g.fill(); g.fillStyle = "#4a3a2a"; g.fillRect(cx - 10, by - 54, 20, 4); break;
+      case "beehive": g.fillStyle = "#6e4a2e"; g.fillRect(cx - 2, by - 14, 4, 14); g.fillStyle = "#e0b04a"; for (let i = 0; i < 4; i += 1) { g.beginPath(); g.ellipse(cx, by - 18 - i * 7, 14 - i * 2.5, 5, 0, 0, 7); g.fill(); } g.fillStyle = "#2a2018"; for (let i = 0; i < 3; i += 1) { g.beginPath(); g.arc(cx + Math.sin(t / 250 + i * 2) * 20, by - 30 + Math.cos(t / 330 + i) * 10, 1.6, 0, 7); g.fill(); } break;
+      case "tent": g.fillStyle = "#c46a3c"; g.beginPath(); g.moveTo(cx - 26, by); g.lineTo(cx, by - 38); g.lineTo(cx + 26, by); g.fill(); g.fillStyle = "#3b2a1c"; g.beginPath(); g.moveTo(cx - 6, by); g.lineTo(cx, by - 20); g.lineTo(cx + 6, by); g.fill(); break;
+      case "crystal": for (const [dx, h, c] of [[-10, 30, "#9fd8f0"], [4, 44, "#bfe9ff"], [14, 24, "#8fc4e8"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(cx + dx - 6, by); g.lineTo(cx + dx, by - h); g.lineTo(cx + dx + 6, by); g.fill(); } g.fillStyle = `rgba(200,240,255,${.25 + Math.sin(t / 500) * .15})`; g.beginPath(); g.arc(cx, by - 22, 26, 0, 7); g.fill(); break;
+      case "nest": g.fillStyle = "#8a6a48"; g.beginPath(); g.ellipse(cx, by - 8, 16, 8, 0, 0, 7); g.fill(); g.fillStyle = "#d8e8f0"; for (const dx of [-5, 3]) { g.beginPath(); g.ellipse(cx + dx, by - 12, 4, 5, 0, 0, 7); g.fill(); } break;
+      case "bones": g.strokeStyle = "#ece6d6"; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(cx - 16, by - 6); g.lineTo(cx + 12, by - 14); g.moveTo(cx - 8, by - 16); g.lineTo(cx + 14, by - 4); g.stroke(); break;
+      case "chest": g.fillStyle = "#7a4e2a"; g.fillRect(cx - 14, by - 18, 28, 18); g.fillStyle = "#5b3a20"; g.beginPath(); g.ellipse(cx, by - 18, 14, 6, 0, Math.PI, 0); g.fill(); g.fillStyle = "#e0b04a"; g.fillRect(cx - 3, by - 14, 6, 6); break;
+      default: ROCK(g, cx, by, .8);
+    }
+  };
+
+  const drawTreat = (g, kind, x, y) => {
+    if (kind === "carrot") { g.fillStyle = "#ee7f2d"; g.beginPath(); g.moveTo(x - 3, y - 5); g.lineTo(x + 3, y - 5); g.lineTo(x, y + 8); g.fill(); }
+    else if (kind === "sugar cube") { g.fillStyle = "#fff"; g.fillRect(x - 4, y - 4, 8, 8); }
+    else { g.fillStyle = "#d23b2b"; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
+  };
+
+  // ── The horse ──────────────────────────────────────────────────────────
+  // A bay with a white blaze and two white hind socks, seen from the side,
+  // facing right in its own units: about 80 long, its hooves at y = 0.
+  // The horse's colours, markings and size: its own to change (restyle_myself).
+  const BORN = { coat: "#93603a", light: "#b27d52", dark: "#6c4226", mane: "#2b1a0f", hoof: "#2a1d14", sock: "#f3ecdc", blaze: true, socks: 1, size: 1 };
+  let COAT = BORN.coat, COAT_LIGHT = BORN.light, COAT_DARK = BORN.dark, FAR = "#5e3a22";
+  let MANE = BORN.mane, HOOF = BORN.hoof, SOCK = BORN.sock, BLAZE = true, SOCKS = 1, SIZE = 1;
+  const OUTLINE = "#3a2213";
+  /** Takes a palette the horse chose, over the one it was born with. */
+  const applyPalette = (palette) => {
+    const p = { ...BORN, ...(palette || {}) };
+    COAT = p.coat; COAT_LIGHT = p.light; COAT_DARK = p.dark; FAR = mix(p.dark, "#000000", .15);
+    MANE = p.mane; HOOF = p.hoof; SOCK = p.sock; BLAZE = p.blaze; SOCKS = p.socks; SIZE = p.size;
+  };
+
+  /** One leg from its top: `a1` swings it (radians, + forward), `a2` bends
+   * the lower half at the knee or hock. White below the joint for a sock. */
+  const drawLeg = (g, x, y, a1, a2, color, sock) => {
+    const upper = 12, lower = 12.5;
+    const kx = x + Math.sin(a1) * upper, ky = y + Math.cos(a1) * upper;
+    const a = a1 + a2;
+    const fx = kx + Math.sin(a) * lower, fy = ky + Math.cos(a) * lower;
+    g.lineCap = "round"; g.lineJoin = "round";
+    g.strokeStyle = OUTLINE; g.lineWidth = 8.2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(kx, ky); g.stroke();
+    g.lineWidth = 5.6; g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy); g.stroke();
+    g.strokeStyle = color; g.lineWidth = 6.6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(kx, ky); g.stroke();
+    g.lineWidth = 4;
+    g.strokeStyle = color;
+    g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy); g.stroke();
+    if (sock) {
+      // White from halfway down the lower leg.
+      g.strokeStyle = SOCK;
+      g.beginPath(); g.moveTo(kx + (fx - kx) * .5, ky + (fy - ky) * .5); g.lineTo(fx, fy); g.stroke();
+    }
+    g.fillStyle = HOOF;
+    g.save(); g.translate(fx, fy); g.rotate(a * .6);
+    g.beginPath(); g.moveTo(-2.6, -2.2); g.lineTo(3.2, -2.2); g.lineTo(3.6, 1); g.lineTo(-2.8, 1); g.closePath(); g.fill();
+    g.restore();
+  };
+
+  /** Each leg's swing and bend at time `t` in a gait. Legs: far hind, far
+   * front, near hind, near front. */
+  const gait = (pose, t) => {
+    const still = [[-.06, .06], [.04, 0], [-.1, .1], [.02, 0]];
+    if (pose === "walk" || pose === "trot" || pose === "gallop") {
+      const fast = pose === "gallop";
+      const period = fast ? 520 : pose === "trot" ? 560 : 900;
+      // Phase of each leg in the cycle: a four-beat walk, a diagonal trot,
+      // a gallop's hind pair then front pair.
+      const phases = fast ? [0, .45, .1, .55] : pose === "trot" ? [0, .5, .5, 0] : [0, .25, .5, .75];
+      const reach = fast ? .62 : pose === "trot" ? .42 : .34;
+      return phases.map((phase, i) => {
+        const p = ((t / period + phase) % 1 + 1) % 1;
+        const front = i % 2 === 1;
+        const stance = .6;
+        if (p < stance) return [reach - (p / stance) * reach * 2, 0];
+        const s = (p - stance) / (1 - stance);
+        const swing = -reach + s * reach * 2;
+        const bend = Math.sin(s * Math.PI) * (front ? -1.4 : .9);
+        return [swing, bend];
+      });
+    }
+    if (pose === "stamp") {
+      const lift = Math.max(0, Math.sin(t / 140));
+      return [still[0], still[1], still[2], [.25 * lift, -1.5 * lift]];
+    }
+    if (pose === "neigh") return [[-.25, .3], [.5, -1.3], [-.3, .35], [.7, -1.5]];
+    return still;
+  };
+
+  /** The neck and head. The neck runs from its root on the shoulders at
+   * angle `reach` (radians: about -1.1 is up, 0 is straight forward, + is
+   * down), and the head points along `aim` (0: the nose forward, + down). */
+  const drawNeck = (g, reach, aim, t, { open = false, eyes = "open", chew = 0 } = {}) => {
+    const length = 26;
+    const root = [18, -37];
+    const dir = [Math.cos(reach), Math.sin(reach)];
+    // The throat side of the neck, square to its line.
+    const side = [-dir[1], dir[0]];
+    const poll = [root[0] + dir[0] * length, root[1] + dir[1] * length];
+    const throat = [poll[0] + side[0] * 9, poll[1] + side[1] * 9];
+    const crestBase = [11, -42], chestBase = [25, -30];
+    const arch = [(crestBase[0] + poll[0]) / 2 - side[0] * 6, (crestBase[1] + poll[1]) / 2 - side[1] * 6];
+    const gullet = [(throat[0] + chestBase[0]) / 2 + side[0] * 1.5, (throat[1] + chestBase[1]) / 2 + side[1] * 1.5];
+    const neck = g.createLinearGradient(arch[0], arch[1], gullet[0], gullet[1]);
+    neck.addColorStop(0, COAT_LIGHT); neck.addColorStop(1, COAT_DARK);
+    g.fillStyle = neck; g.strokeStyle = OUTLINE; g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(crestBase[0], crestBase[1]);
+    g.quadraticCurveTo(arch[0], arch[1], poll[0], poll[1]);
+    g.lineTo(throat[0], throat[1]);
+    g.quadraticCurveTo(gullet[0], gullet[1], chestBase[0], chestBase[1]);
+    g.lineTo(16, -34);
+    g.closePath(); g.fill(); g.stroke();
+    // Mane, hanging from the crest.
+    g.strokeStyle = MANE; g.lineCap = "round";
+    for (let i = 0; i <= 6; i += 1) {
+      const k = i / 6, u = 1 - k;
+      const mx = u * u * crestBase[0] + 2 * u * k * arch[0] + k * k * poll[0];
+      const my = u * u * crestBase[1] + 2 * u * k * arch[1] + k * k * poll[1];
+      const sway = Math.sin(t / 400 + i) * 1.2;
+      g.lineWidth = 3.6 - k * 1.4;
+      // It falls from the crest, and gravity pulls it down and back.
+      const fall = [-side[0] * .6 - .4, -side[1] * .6 + 1];
+      const n = Math.hypot(fall[0], fall[1]) || 1;
+      const fx = fall[0] / n, fy = fall[1] / n;
+      g.beginPath(); g.moveTo(mx, my); g.quadraticCurveTo(mx + fx * 4, my + fy * 3, mx + fx * 7 + sway, my + fy * 8); g.stroke();
+    }
+    // Head, from just under the poll.
+    g.save();
+    g.translate(poll[0] + side[0] * 4, poll[1] + side[1] * 4);
+    g.rotate(aim);
+    g.fillStyle = COAT; g.strokeStyle = OUTLINE; g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(-4, -4); g.quadraticCurveTo(8, -7, 17, 1); g.quadraticCurveTo(21, 5, 18, 9 + (open ? -1 : 0));
+    g.quadraticCurveTo(13, 11 + chew, 7, 8 + chew); g.quadraticCurveTo(1, 6, -3, 5); g.quadraticCurveTo(-7, 1, -4, -4);
+    g.closePath(); g.fill(); g.stroke();
+    if (open) { g.fillStyle = "#5a2a1e"; g.beginPath(); g.moveTo(11, 8); g.lineTo(19, 7); g.lineTo(13, 13); g.closePath(); g.fill(); g.stroke(); }
+    // Blaze, nostril, eye, ear.
+    if (BLAZE) g.fillStyle = SOCK; else g.fillStyle = "transparent";
+    g.beginPath(); g.moveTo(3, -4.5); g.quadraticCurveTo(10, -3, 16, 3); g.lineTo(14, 4); g.quadraticCurveTo(9, -1, 3, -2.5); g.fill();
+    g.fillStyle = "#3a2213"; g.beginPath(); g.ellipse(16.5, 5.5, 1.1, 1.6, .4, 0, 7); g.fill();
+    if (eyes === "closed") { g.strokeStyle = "#1b120c"; g.lineWidth = 1.2; g.beginPath(); g.arc(4.5, -.5, 2, .2, Math.PI - .2); g.stroke(); }
+    else { g.fillStyle = "#1b120c"; g.beginPath(); g.ellipse(4.5, -.8, 1.9, 2.1, 0, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(5.1, -1.5, .7, 0, 7); g.fill(); }
+    const flick = Math.sin(t / 1700) > .93 ? .5 : 0;
+    g.save(); g.translate(-2, -4); g.rotate(-.25 + flick - aim * .3);
+    g.strokeStyle = OUTLINE; g.lineWidth = 1.3;
+    g.fillStyle = COAT_DARK; g.beginPath(); g.moveTo(-2, 0); g.quadraticCurveTo(-1, -8, 1.5, -10); g.quadraticCurveTo(3.5, -6, 3, 0); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    // Forelock.
+    g.strokeStyle = MANE; g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(-2, -4); g.quadraticCurveTo(3, -4, 5 + Math.sin(t / 500), 0); g.stroke();
+    g.restore();
+  };
+
+  /** The tail, from the top of the rump, swishing. */
+  const drawTail = (g, t, lift = 0) => {
+    const swish = Math.sin(t / (["restless", "grumpy", "uneasy"].includes(currentMood) ? 220 : 650)) * (["delighted", "playful"].includes(currentMood) ? 5 : 3);
+    g.strokeStyle = MANE; g.lineCap = "round";
+    for (const [w, dx, dy] of [[6, 0, 0], [4, -2, 2], [3, 2, 1]]) {
+      g.lineWidth = w;
+      g.beginPath(); g.moveTo(-27, -37);
+      g.bezierCurveTo(-36 - lift, -36 - lift, -38 + swish + dx, -24, -34 + swish + dx, -10 + dy + lift * .4);
+      g.stroke();
+    }
+  };
+
+  /** The barrel, chest and rump, shaded from back to belly. */
+  const drawBody = (g) => {
+    const coat = g.createLinearGradient(0, -44, 0, -15);
+    coat.addColorStop(0, COAT_LIGHT); coat.addColorStop(.45, COAT); coat.addColorStop(1, COAT_DARK);
+    g.fillStyle = coat; g.strokeStyle = OUTLINE; g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(24, -34);
+    g.bezierCurveTo(28, -27, 26, -20, 19, -18);
+    g.bezierCurveTo(8, -15, -8, -15, -17, -18);
+    g.bezierCurveTo(-26, -19, -31, -26, -29, -33);
+    g.bezierCurveTo(-27, -41, -17, -43, -9, -40);
+    g.bezierCurveTo(-1, -38, 8, -39, 14, -43);
+    g.bezierCurveTo(18, -42, 22, -38, 24, -34);
+    g.closePath(); g.fill(); g.stroke();
+    // Shine on the rump and shoulder.
+    g.fillStyle = "#ffffff1f";
+    g.beginPath(); g.ellipse(-17, -35, 8, 4, -.3, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(13, -33, 6, 3, -.6, 0, 7); g.fill();
+  };
+
+  /** Draws the horse standing at (px, py), its hooves' middle, in a pose. */
+  const drawHorse = (g, px, py, facing, action, moving, t) => {
+    // A gait only while it really moves; standing still, it stands.
+    const GAITS = ["walk", "trot", "gallop"];
+    const pose = moving ? (action === "gallop" ? "gallop" : action === "trot" ? "trot" : "walk") : GAITS.includes(action) ? "stand" : action;
+    g.save();
+    g.translate(px, py);
+    // Shadow on the ground, before any turn of the body.
+    g.fillStyle = "#0000002e"; g.beginPath(); g.ellipse(0, 0, pose === "nap" || pose === "roll" ? 34 : 30, 5, 0, 0, 7); g.fill();
+    g.scale(facing * .88 * SIZE, .88 * SIZE);
+    // A body of its own design, when it made one.
+    if (look && look.design) {
+      drawDesign(g, look.design, pose, t);
+      g.restore();
+      if (pose === "nap") zzz(g, px + facing * 22, py - 30, t);
+      return;
+    }
+
+    if (pose === "nap" || pose === "roll") {
+      lying(g, pose, t);
+      g.restore();
+      if (pose === "nap") zzz(g, px + facing * 22, py - 30, t);
+      return;
+    }
+
+    const legs = gait(pose, t);
+    let bob = 0, pitch = 0, sway = 0;
+    if (pose === "gallop") { const p = (t / 520) % 1; bob = -Math.abs(Math.sin(p * Math.PI * 2)) * 5; pitch = Math.sin(p * Math.PI * 2) * .07; }
+    else if (pose === "trot") bob = -Math.abs(Math.sin(t / 560 * Math.PI * 2)) * 2.5;
+    else if (pose === "walk") bob = -Math.abs(Math.sin(t / 900 * Math.PI * 4)) * 1.2;
+    else if (pose === "neigh") pitch = -.1;
+    else if (pose === "scratch") sway = Math.sin(t / 130) * 2;
+    else bob = Math.sin(t / 900) * .4; // breathing
+    // Rear up about the hind hooves.
+    g.translate(-20, 0); g.rotate(pitch); g.translate(20 + sway, bob);
+
+    // Far legs, darker, behind the body.
+    drawLeg(g, -23, -27, legs[0][0], legs[0][1], FAR, SOCKS > 1);
+    drawLeg(g, 11, -25, legs[1][0], legs[1][1], FAR, SOCKS > 3);
+    drawTail(g, t, pose === "gallop" ? 6 : 0);
+    drawBody(g);
+    drawLeg(g, -14, -25, legs[2][0], legs[2][1], COAT, SOCKS > 0);
+    drawLeg(g, 19, -23, legs[3][0], legs[3][1], COAT, SOCKS > 2);
+
+    // Head and neck by pose.
+    const nibble = Math.sin(t / 160);
+    const neck = {
+      graze: [.95, 1.45, { chew: Math.max(0, nibble) * 1.5 }],
+      eat: [.75, 1.3, { chew: Math.max(0, nibble) * 2 }],
+      drink: [1.05, 1.5, {}],
+      neigh: [-1.45, -.55, { open: Math.sin(t / 120) > -.3 }],
+      gaze: [-1.3, -.15, {}],
+      scratch: [-1.2, -.3, { eyes: "closed" }],
+      gallop: [-.55 + Math.sin(t / 520 * Math.PI * 2) * .08, .45, {}],
+      trot: [-.95 + Math.sin(t / 280 * Math.PI) * .04, .15, {}],
+      walk: [-1 + Math.sin(t / 450 * Math.PI) * .05, .1, {}],
+    }[pose] || [-1.12 + Math.sin(t / 2400) * .04, 0, {}];
+    if (pose === "stand") neck[0] += ({ sleepy: .35, exhausted: .55, miserable: .35, glum: .25, lonely: .2, delighted: -.15, playful: -.1 })[currentMood] || 0;
+    drawNeck(g, neck[0], neck[1], t, neck[2]);
+    g.restore();
+  };
+
+  /** Lying in the straw asleep, or rolling on its back with its legs up. */
+  const lying = (g, pose, t) => {
+    if (pose === "roll") {
+      // On its back, rocking, legs kicking in the air: the body turned over
+      // so its back is on the ground (its "down" is up).
+      const k = Math.sin(t / 380);
+      g.translate(0, -14); g.rotate(k * .22); g.translate(0, 14);
+      g.translate(0, -44); g.scale(1, -1);
+      drawLeg(g, -23, -27, .35 + k * .45, .9, FAR, SOCKS > 1);
+      drawLeg(g, 11, -25, -.3 - k * .45, -1.2, FAR, SOCKS > 3);
+      drawTail(g, t);
+      drawBody(g);
+      drawLeg(g, -14, -25, -.15 - k * .5, 1, COAT, SOCKS > 0);
+      drawLeg(g, 19, -23, .4 + k * .5, -1.3, COAT, SOCKS > 2);
+      drawNeck(g, -.2, .45, t, { eyes: "closed" });
+      return;
+    }
+    // Asleep: the body low, legs folded under, head down on the straw.
+    const breathe = Math.sin(t / 1100) * .6;
+    g.translate(0, 13);
+    drawFolded(g, -16, -20, FAR, -1);
+    drawFolded(g, 16, -20, FAR, 1);
+    drawTail(g, t / 3);
+    g.save(); g.translate(0, breathe); drawBody(g); g.restore();
+    drawFolded(g, -11, -19, COAT, -1, SOCKS > 0);
+    drawFolded(g, 21, -19, COAT, 1, SOCKS > 2);
+    drawNeck(g, -.5, 1, t / 3, { eyes: "closed" });
+  };
+
+  /** A leg folded under a lying horse. */
+  const drawFolded = (g, x, y, color, way, sock) => {
+    g.lineCap = "round";
+    g.strokeStyle = OUTLINE; g.lineWidth = 7.4;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + way * 6, y + 6); g.lineTo(x + way * 14, y + 6); g.stroke();
+    g.strokeStyle = color; g.lineWidth = 5.6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + way * 6, y + 6); g.stroke();
+    g.strokeStyle = sock ? SOCK : color; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(x + way * 6, y + 6); g.lineTo(x + way * 14, y + 6); g.stroke();
+  };
+
+  /** Floating z's over a sleeping horse. */
+  const zzz = (g, x, y, t) => {
+    g.fillStyle = "#fff"; g.font = "italic 13px Georgia";
+    for (let i = 0; i < 3; i += 1) {
+      const k = (t / 2400 + i / 3) % 1;
+      g.globalAlpha = Math.sin(k * Math.PI);
+      g.fillText(i === 2 ? "Z" : "z", x + k * 10, y - k * 26);
+    }
+    g.globalAlpha = 1;
+  };
+
+  // ── One frame ──────────────────────────────────────────────────────────
+  let last = performance.now();
+  const frame = (t) => {
+    const dt = Math.min(100, t - last); last = t;
+    requestAnimationFrame(frame);
+    if (!area) return;
+    if (!terrain) drawTerrain();
+    stepHorse(dt);
+    placeCamera(dt);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = shade(GRASS[area.biome] || GRASS.meadow, -.45);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+    ctx.drawImage(terrain, 0, 0, VW * scale, VH * scale);
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
+    // Water shimmers.
+    ctx.strokeStyle = "#d8eef966"; ctx.lineWidth = 2;
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (tileAt(x, y) === "~") {
+      const k = (t / 2200 + hashOf(x, y)) % 1;
+      ctx.beginPath(); ctx.moveTo(x * T + 8 + k * 12, y * T + 18 + (x % 2) * 14); ctx.quadraticCurveTo(x * T + 14 + k * 12, y * T + 14 + (x % 2) * 14, x * T + 20 + k * 12, y * T + 18 + (x % 2) * 14); ctx.stroke();
+    }
+    // Everything that stands up, back to front.
+    const things = [];
+    const season = clock && clock.season;
+    const leaves = (x, y, base) => season === "autumn" ? ["#c9772f", "#b5502c", "#d9a441"][Math.floor(hashOf(x, y, 9) * 3)] : season === "winter" ? "#cfd9d6" : season === "spring" && hashOf(x, y, 9) > .5 ? "#e7a7c0" : base;
+    const tint = GRASS[area.biome] === GRASS["deep forest"] ? "#3c6634" : "#4d7d3a";
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const tile = tileAt(x, y);
+      if (tile === "T") things.push({ y: y + .9, draw: () => TREE(ctx, x * T + T / 2 + (hashOf(x, y, 1) - .5) * 10, y * T + T * .95, .85 + hashOf(x, y, 2) * .3, leaves(x, y, area.biome === "orchard" ? "#5c9a44" : tint)) });
+      else if (tile === "P") things.push({ y: y + .9, draw: () => PINE(ctx, x * T + T / 2 + (hashOf(x, y, 1) - .5) * 10, y * T + T * .95, .9 + hashOf(x, y, 2) * .35, area.biome === "snowfield" || season === "winter" ? "#4f7a5a" : "#3f6b3a") });
+      else if (tile === "^") things.push({ y: y + .8, draw: () => ROCK(ctx, x * T + T / 2, y * T + T * .85, .9 + hashOf(x, y, 3) * .4) });
+    }
+    for (const place of area.places) things.push({ y: place.y + .9, draw: () => drawSprite(ctx, place.sprite, place.x, place.y, t) });
+    for (const thing of area.things || []) things.push({ y: thing.y + .7, draw: () => drawThing(ctx, thing.name, thing.x * T + T / 2, thing.y * T + T * .75) });
+    for (const c of creatures) things.push({ y: c.y + .93, draw: () => drawCreature(ctx, c, c.x * T + T / 2, c.y * T + T * .9, t) });
+    const moving = shown.path.length > 0 || shown.leaving;
+    if (horse && shown.area === area.key) things.push({ y: shown.y + .95, draw: () => {
+      ctx.globalAlpha = shown.fade;
+      const hx = shown.x * T + T / 2, hy = shown.y * T + T * .92;
+      drawHorse(ctx, hx, hy, shown.facing, horse.action, moving, t);
+      // In its mouth: low when its head is down to eat or drink.
+      const low = !moving && ["graze", "drink", "eat"].includes(horse.action);
+      if (horse.carrying) drawThing(ctx, horse.carrying, hx + shown.facing * (low ? 30 : 31), hy - (low ? 6 : 44));
+      ctx.globalAlpha = 1;
+    } });
+    things.sort((a, b) => a.y - b.y);
+    for (const thing of things) thing.draw();
+    drawFog(t);
+    drawSky();
+    drawPoint();
+    drawExits();
+    ctx.restore();
+    placeBubble();
+    placeCreatureBubble();
+  };
+
+  // ── The fog: land the horse has not seen ───────────────────────────────
+  // A mask with one pixel per tile ("?" is fog), drawn smoothed onto a
+  // small canvas so its edges are soft, coloured, then mist drifts in it.
+  const fogMask = document.createElement("canvas");
+  fogMask.width = W; fogMask.height = H;
+  const fogLayer = document.createElement("canvas");
+  fogLayer.width = W * 12; fogLayer.height = H * 12;
+  let fogKey = "";
+  let foggy = false;
+  const drawFog = (t) => {
+    const key = area.tiles.join("");
+    if (key !== fogKey) {
+      fogKey = key;
+      const m = fogMask.getContext("2d");
+      const pixels = m.createImageData(W, H);
+      foggy = false;
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1)
+        if (tileAt(x, y) === "?") { pixels.data[(y * W + x) * 4 + 3] = 255; foggy = true; }
+      m.putImageData(pixels, 0, 0);
+    }
+    if (!foggy) return;
+    const f = fogLayer.getContext("2d");
+    const fw = fogLayer.width, fh = fogLayer.height;
+    f.globalCompositeOperation = "source-over";
+    f.clearRect(0, 0, fw, fh);
+    f.imageSmoothingEnabled = true;
+    // Spread the mask a little past each tile, so the fog's edge is soft.
+    f.filter = "blur(5px)";
+    f.drawImage(fogMask, 0, 0, fw, fh);
+    f.filter = "none";
+    f.drawImage(fogMask, 0, 0, fw, fh);
+    f.globalCompositeOperation = "source-in";
+    f.fillStyle = "#26301f";
+    f.fillRect(0, 0, fw, fh);
+    f.globalCompositeOperation = "source-atop";
+    for (let i = 0; i < 9; i += 1) {
+      const x = ((t / (90 + i * 13) + hashOf(i, 4) * fw) % (fw + 80)) - 40;
+      const y = hashOf(i, 5) * fh;
+      const mist = f.createRadialGradient(x, y, 2, x, y, 34 + hashOf(i, 6) * 30);
+      mist.addColorStop(0, "rgba(160,170,150,.28)"); mist.addColorStop(1, "rgba(160,170,150,0)");
+      f.fillStyle = mist; f.fillRect(x - 70, y - 70, 140, 140);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fogLayer, 0, 0, VW, VH);
+  };
+
+  /** An arrow at each way out; where it leads shows when hovered. Hidden
+   * while the fog still covers it. */
+  const drawExits = () => {
+    const u = 1 / scale;
+    ctx.font = `bold ${13 * u}px Georgia`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const arrows = { north: "▲", east: "▶", south: "▼", west: "◀" };
+    for (const [direction, [x, y]] of Object.entries(EXITS)) {
+      if (tileAt(x, y) === "?") continue;
+      const name = area.exits[direction];
+      const text = arrows[direction];
+      const w = ctx.measureText(text).width + 14 * u;
+      let cx = x * T + T / 2, cy = y * T + T / 2;
+      if (direction === "north") cy = 14 * u; if (direction === "south") cy = VH - 14 * u;
+      if (direction === "west") cx = w / 2 + 4 * u; if (direction === "east") cx = VW - w / 2 - 4 * u;
+      ctx.fillStyle = name ? "#1d2418cc" : "#1d241888";
+      ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 11 * u, w, 22 * u, 11 * u); ctx.fill();
+      ctx.fillStyle = name ? "#f5ecd7" : "#cbbd9a";
+      ctx.fillText(text, cx, cy + .5);
+    }
+  };
+
+  // ── Light over the map: dawn, dusk and night ────────────────────────────
+  const drawSky = () => {
+    if (!clock) return;
+    const p = Math.min(1, Math.max(0, clock.progress));
+    // Dawn, dusk and night.
+    let light = null;
+    if (!clock.awake) light = "rgba(10,20,50,.58)";
+    else if (p < .12) light = `rgba(255,170,90,${(.12 - p) * 1.8})`;
+    else if (p > .78) light = `rgba(${p > .92 ? "40,30,90" : "255,120,60"},${(p - .78) * 1.6})`;
+    if (light) { ctx.fillStyle = light; ctx.fillRect(0, 0, VW, VH); }
+    if (!clock.awake && area.home) {
+      // A lamp in the stable and the cottage at night.
+      for (const id of ["stable", "cottage"]) {
+        const place = area.places.find((pl) => pl.id === id);
+        if (!place) continue;
+        const gx = place.x * T + T / 2, gy = place.y * T + T * .5;
+        const glow = ctx.createRadialGradient(gx, gy, 4, gx, gy, 70);
+        glow.addColorStop(0, "rgba(255,210,120,.45)"); glow.addColorStop(1, "rgba(255,210,120,0)");
+        ctx.fillStyle = glow; ctx.fillRect(gx - 70, gy - 70, 140, 140);
+      }
+    }
+  };
+
+  // ── Walking ────────────────────────────────────────────────────────────
+  /** Moves the drawn horse along its path, a few tiles a second. */
+  const stepHorse = (dt) => {
+    const pace = { gallop: 7, trot: 5 }[horse && horse.action] || 3.4;
+    const speed = pace * dt / 1000;
+    if (shown.leaving) {
+      // Walking off the edge, into land not yet drawn.
+      const [ex, ey] = EXITS[shown.leaving];
+      const [dx, dy] = STEP[shown.leaving];
+      const tx = ex + dx * 1.5, ty = ey + dy * 1.5;
+      moveToward(tx, ty, speed);
+      shown.fade = Math.max(0, shown.fade - dt / 2500);
+      return;
+    }
+    shown.fade = Math.min(1, shown.fade + dt / 500);
+    // Told to trot or gallop where it stands: it runs laps around the spot.
+    if (shown.path.length === 0 && horse && (horse.action === "gallop" || horse.action === "trot") && shown.area === (area && area.key))
+      shown.path = lap({ x: horse.x, y: horse.y });
+    const next = shown.path[0];
+    if (!next) return;
+    if (moveToward(next.x, next.y, speed)) shown.path.shift();
+  };
+  /** A loop through the open tiles around a spot, ending back on it. */
+  const lap = (home) => {
+    const ring = [[2, 0], [2, 2], [0, 2], [-2, 2], [-2, 0], [-2, -2], [0, -2], [2, -2]]
+      .map(([dx, dy]) => ({ x: home.x + dx, y: home.y + dy }))
+      .filter((p) => p.x > 0 && p.y > 0 && p.x < W - 1 && p.y < H - 1 && open(p.x, p.y));
+    if (ring.length < 2) return [];
+    const path = [];
+    let from = home;
+    for (const stop of [...ring, home]) { path.push(...route(from, stop)); from = stop; }
+    return path;
+  };
+  /** One step toward a tile; true once there. */
+  const moveToward = (tx, ty, speed) => {
+    const dx = tx - shown.x, dy = ty - shown.y, d = Math.hypot(dx, dy);
+    if (Math.abs(dx) > .01) shown.facing = dx > 0 ? 1 : -1;
+    if (d <= speed) { shown.x = tx; shown.y = ty; return true; }
+    shown.x += dx / d * speed; shown.y += dy / d * speed;
+    return false;
+  };
+
+  /** Follows the horse view: walk there in this area, or arrive in a new one. */
+  const followHorse = () => {
+    if (!horse || !area) return;
+    if (horse.travelling) {
+      shown.leaving = horse.travelling;
+      shown.path = [];
+      $("journey").hidden = false;
+      $("journey").textContent = `walking ${horse.travelling} into unknown land`;
+      return;
+    }
+    $("journey").hidden = true;
+    const target = { x: horse.x, y: horse.y };
+    if (shown.area !== area.key) {
+      // Arriving: in from the edge, or (first draw, a restart) just there.
+      const first = shown.area === null;
+      shown.area = area.key;
+      shown.leaving = null;
+      camera.snap = true;
+      if (first) { shown.x = target.x; shown.y = target.y; shown.path = []; shown.fade = 1; return; }
+      // It stands one tile in from the way out it came through: start just
+      // past that edge, and walk in.
+      const edge = Object.entries(EXITS).find(([, [x, y]]) => Math.abs(x - target.x) + Math.abs(y - target.y) === 1);
+      if (edge) { const [dx, dy] = STEP[edge[0]]; shown.x = edge[1][0] + dx; shown.y = edge[1][1] + dy; }
+      else { shown.x = target.x; shown.y = target.y; }
+      shown.fade = 0;
+      shown.path = [target];
+      return;
+    }
+    shown.leaving = null;
+    const from = { x: Math.round(shown.x), y: Math.round(shown.y) };
+    if (from.x === target.x && from.y === target.y && shown.path.length === 0) return;
+    shown.path = route(from, target);
+  };
+
+  // ── The bubble: the horse's last words, over its head ──────────────────
+  let bubbleText = "";
+  const placeBubble = () => {
+    const bubble = $("bubble");
+    if (!bubbleText || !horse || shown.area !== (area && area.key) || shown.fade < .5) { bubble.hidden = true; return; }
+    const box = $("stage").getBoundingClientRect();
+    const sx = ox + (shown.x * T + T / 2) * scale, sy = oy + (shown.y * T - T * .45) * scale;
+    bubble.style.left = `${Math.min(box.width - 120, Math.max(120, sx))}px`;
+    bubble.style.top = `${Math.max(60, sy)}px`;
+    bubble.hidden = false;
+  };
+  const showBubble = (text, kind) => {
+    bubbleText = text.length > 180 ? `${text.slice(0, 177).trimEnd()}…` : text;
+    $("bubble").textContent = kind === "said" ? `“${bubbleText}”` : bubbleText;
+    $("bubble").className = kind;
+  };
+
+  // ── Hovering a place shows what it is ──────────────────────────────────
+  canvas.addEventListener("mousemove", (event) => {
+    const box = canvas.getBoundingClientRect();
+    const mx = (event.clientX - box.left - ox) / scale, my = (event.clientY - box.top - oy) / scale;
+    const tx = Math.floor(mx / T), ty = Math.floor(my / T);
+    const creature = creatures.find((c) => c.met && c.x === tx && c.y === ty);
+    const lying = area && (area.things || []).find((th) => th.x === tx && th.y === ty);
+    const exit = area && Object.entries(EXITS).find(([, [x, y]]) => Math.abs(x - tx) + Math.abs(y - ty) <= 1 && tileAt(x, y) !== "?");
+    const place = creature ? { name: creature.name.replace(/^the /i, "The "), description: "It looks back at you." }
+      : lying ? { name: lying.name, description: "Something put down here." }
+      : (area && area.places.find((p) => p.x === tx && (p.y === ty || p.y + 1 === ty)))
+      || (exit ? { name: `The way ${exit[0]}`, description: area.exits[exit[0]] ? `To ${area.exits[exit[0]]}.` : "Into land nobody has seen." } : null);
+    const tip = $("tip");
+    if (!place) { tip.hidden = true; return; }
+    tip.replaceChildren(el("b", place.name), document.createTextNode(place.description));
+    tip.style.left = `${Math.min(box.width - 270, event.clientX - box.left + 14)}px`;
+    tip.style.top = `${event.clientY - box.top + 14}px`;
+    tip.hidden = false;
+  });
+  canvas.addEventListener("mouseleave", () => { $("tip").hidden = true; });
+
+  // ── The minimap ────────────────────────────────────────────────────────
+  const drawMinimap = () => {
+    const g = $("minimap").getContext("2d");
+    g.clearRect(0, 0, 150, 110);
+    if (!mapView || !mapView.at) return;
+    const cell = 16, cx = 75, cy = 55;
+    const known = new Map(mapView.areas.map((a) => [`${a.x},${a.y}`, a]));
+    // Unexplored land next to known land.
+    for (const a of mapView.areas) for (const [dx, dy] of Object.values(STEP)) {
+      const k = `${a.x + dx},${a.y + dy}`;
+      if (known.has(k)) continue;
+      const px = cx + (a.x + dx - mapView.at.x) * cell, py = cy + (a.y + dy - mapView.at.y) * cell;
+      g.fillStyle = "#ffffff14"; g.fillRect(px - cell / 2 + 1, py - cell / 2 + 1, cell - 2, cell - 2);
+      g.fillStyle = "#ffffff55"; g.font = "10px Georgia"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", px, py + 1);
+    }
+    for (const a of mapView.areas) {
+      const px = cx + (a.x - mapView.at.x) * cell, py = cy + (a.y - mapView.at.y) * cell;
+      g.fillStyle = a.biome === "home" ? "#c9a46a" : BIOME_COLOR[a.biome] || "#97c562";
+      g.fillRect(px - cell / 2 + 1, py - cell / 2 + 1, cell - 2, cell - 2);
+    }
+    g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(cx - cell / 2 + .5, cy - cell / 2 + .5, cell - 1, cell - 1);
+    if (mapView.travelling) {
+      const [dx, dy] = STEP[mapView.travelling];
+      g.fillStyle = "#ffe680"; g.beginPath(); g.arc(cx + dx * cell * .5, cy + dy * cell * .5, 3, 0, 7); g.fill();
+    } else { g.fillStyle = "#ffe680"; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill(); }
+  };
+
+  // ── Things, creatures and pointing ────────────────────────────────────
+  let creatures = [];
+  let currentMood = "content";
+  let pointAt = null;
+
+  /** A small thing on the ground or in the horse's mouth, by its name. */
+  const drawThing = (g, name, x, y) => {
+    const n = name.toLowerCase();
+    g.save(); g.translate(x, y);
+    if (/apple/.test(n)) { g.fillStyle = "#d23b2b"; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.strokeStyle = "#4d7d3a"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -5); g.lineTo(2, -9); g.stroke(); }
+    else if (/stone|pebble|rock/.test(n)) { g.fillStyle = "#9a978d"; g.beginPath(); g.ellipse(0, 0, 6, 4, -.3, 0, 7); g.fill(); g.fillStyle = "#c4c1b6"; g.beginPath(); g.ellipse(-1.5, -1.5, 2.5, 1.5, -.3, 0, 7); g.fill(); }
+    else if (/cone/.test(n)) { g.fillStyle = "#7a5230"; g.beginPath(); g.ellipse(0, 0, 4, 6, 0, 0, 7); g.fill(); g.strokeStyle = "#5a3a20"; g.lineWidth = 1; for (let i = -3; i <= 3; i += 3) { g.beginPath(); g.moveTo(-4, i); g.lineTo(4, i + 1); g.stroke(); } }
+    else if (/acorn|nut/.test(n)) { g.fillStyle = "#a0702f"; g.beginPath(); g.ellipse(0, 1, 3.5, 4.5, 0, 0, 7); g.fill(); g.fillStyle = "#6b4a24"; g.beginPath(); g.ellipse(0, -2.5, 4, 2.2, 0, 0, 7); g.fill(); }
+    else if (/flower|buttercup|daisy|bloom/.test(n)) { g.fillStyle = "#ffe066"; for (let i = 0; i < 5; i += 1) { const a = i / 5 * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * 3, Math.sin(a) * 3, 2.4, 0, 7); g.fill(); } g.fillStyle = "#e0a020"; g.beginPath(); g.arc(0, 0, 1.8, 0, 7); g.fill(); }
+    else if (/feather/.test(n)) { g.strokeStyle = /blue/.test(n) ? "#4a7fc0" : "#3a3a3a"; g.lineWidth = 3; g.lineCap = "round"; g.beginPath(); g.moveTo(-6, 4); g.quadraticCurveTo(0, -4, 6, -6); g.stroke(); }
+    else if (/carrot/.test(n)) { g.fillStyle = "#ee7f2d"; g.beginPath(); g.moveTo(-3, -5); g.lineTo(3, -5); g.lineTo(0, 8); g.fill(); }
+    else { g.fillStyle = "#d8c49a"; g.beginPath(); g.ellipse(0, 0, 5, 4, 0, 0, 7); g.fill(); g.strokeStyle = "#8a7458"; g.lineWidth = 1; g.stroke(); }
+    g.restore();
+  };
+
+  const SIZES = { small: .55, medium: .8, large: 1.1 };
+  const QUAD = ["fox", "hare", "cat", "dog", "goat", "sheep", "pig", "badger", "otter", "deer", "bear"];
+  const BIRD = ["heron", "crow", "owl", "swan", "bird"];
+
+  /** Draws a creature by its kind, colours and size, idling. */
+  const drawCreature = (g, c, px, py, t) => {
+    const k = SIZES[c.size] || .8;
+    const bob = Math.sin(t / 600 + c.x) * 1.2;
+    if (c.kind === "pale horse") {
+      g.save(); g.globalAlpha = .55; g.filter = "grayscale(1) brightness(1.9)";
+      drawHorse(g, px, py, c.x < shown.x ? 1 : -1, "stand", false, t);
+      g.restore(); return;
+    }
+    g.save(); g.translate(px, py); g.scale((c.x > shown.x ? -1 : 1) * k, k);
+    g.fillStyle = "#0000002a"; g.beginPath(); g.ellipse(0, 0, 18, 4, 0, 0, 7); g.fill();
+    g.translate(0, bob);
+    const body = c.color, accent = c.accent;
+    if (QUAD.includes(c.kind)) {
+      const big = c.kind === "bear" || c.kind === "deer";
+      g.strokeStyle = shade(body, -.35); g.lineWidth = 3.5; g.lineCap = "round";
+      for (const lx of [-9, -4, 6, 11]) { g.beginPath(); g.moveTo(lx, -10); g.lineTo(lx, 0); g.stroke(); }
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, -14, big ? 17 : 14, big ? 10 : 8, 0, 0, 7); g.fill();
+      if (c.kind === "sheep") { g.fillStyle = accent; for (let i = -2; i <= 2; i += 1) { g.beginPath(); g.arc(i * 5, -17 + (i % 2) * 2, 6, 0, 7); g.fill(); } }
+      // Tail.
+      g.strokeStyle = body; g.lineWidth = c.kind === "fox" ? 6 : 3;
+      g.beginPath(); g.moveTo(-13, -15); g.quadraticCurveTo(-24, -14 + Math.sin(t / 400) * 3, -22, -4); g.stroke();
+      if (c.kind === "fox") { g.fillStyle = accent; g.beginPath(); g.arc(-22, -4, 3, 0, 7); g.fill(); }
+      // Head.
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(14, -21, 7, 6, -.2, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(18, -23); g.lineTo(25, -19); g.lineTo(18, -17); g.fill();
+      g.fillStyle = "#1b120c"; g.beginPath(); g.arc(16, -22, 1.2, 0, 7); g.fill();
+      const twitch = Math.sin(t / 1300 + c.y) > .9 ? .3 : 0;
+      g.fillStyle = shade(body, -.15);
+      if (c.kind === "hare") { for (const dx of [10, 13]) { g.save(); g.translate(dx, -26); g.rotate(-.3 + twitch); g.beginPath(); g.ellipse(0, -7, 2.2, 7, 0, 0, 7); g.fill(); g.restore(); } }
+      else if (c.kind === "deer") { g.strokeStyle = accent; g.lineWidth = 2; for (const dx of [11, 15]) { g.beginPath(); g.moveTo(dx, -26); g.lineTo(dx - 2, -36); g.moveTo(dx - 1, -31); g.lineTo(dx + 3, -34); g.stroke(); } }
+      else if (c.kind === "goat") { g.strokeStyle = accent; g.lineWidth = 2.5; g.beginPath(); g.moveTo(12, -26); g.quadraticCurveTo(6, -34, 2, -28); g.stroke(); }
+      else if (c.kind === "bear" || c.kind === "badger" || c.kind === "otter" || c.kind === "pig") { g.beginPath(); g.arc(11, -26, 2.5, 0, 7); g.fill(); }
+      else { g.beginPath(); g.moveTo(9, -25); g.lineTo(11, -32 + twitch * 4); g.lineTo(13, -25); g.fill(); g.beginPath(); g.moveTo(13, -25); g.lineTo(15, -31); g.lineTo(17, -24); g.fill(); }
+      if (c.kind === "badger") { g.fillStyle = accent; g.fillRect(12, -26, 8, 2.5); }
+    } else if (BIRD.includes(c.kind)) {
+      const tall = c.kind === "heron";
+      g.strokeStyle = shade(accent, -.2); g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(-2, -(tall ? 22 : 6)); g.lineTo(-2, 0); g.moveTo(2, -(tall ? 22 : 6)); g.lineTo(3, 0); g.stroke();
+      const lift = tall ? 22 : 6;
+      g.fillStyle = body;
+      if (c.kind === "owl") {
+        g.beginPath(); g.ellipse(0, -lift - 10, 9, 12, 0, 0, 7); g.fill();
+        g.fillStyle = accent; for (const dx of [-3.5, 3.5]) { g.beginPath(); g.arc(dx, -lift - 15, 3.2, 0, 7); g.fill(); }
+        g.fillStyle = "#1b120c"; const blink = Math.sin(t / 2100) > .95; for (const dx of [-3.5, 3.5]) { g.beginPath(); g.arc(dx, -lift - 15, blink ? .4 : 1.5, 0, 7); g.fill(); }
+      } else {
+        g.beginPath(); g.ellipse(-2, -lift - 6, c.kind === "swan" ? 12 : 9, 6, -.15, 0, 7); g.fill();
+        const neck = c.kind === "swan" || tall ? 14 : 4;
+        g.strokeStyle = body; g.lineWidth = c.kind === "crow" ? 6 : 3.5;
+        g.beginPath(); g.moveTo(5, -lift - 8); g.quadraticCurveTo(9, -lift - 8 - neck, 7, -lift - 10 - neck); g.stroke();
+        g.fillStyle = body; g.beginPath(); g.arc(7, -lift - 11 - neck, 3.5, 0, 7); g.fill();
+        g.fillStyle = accent; g.beginPath(); g.moveTo(9, -lift - 12 - neck); g.lineTo(tall ? 19 : 14, -lift - 11 - neck); g.lineTo(9, -lift - 10 - neck); g.fill();
+        g.fillStyle = "#111"; g.beginPath(); g.arc(7.5, -lift - 12 - neck, .9, 0, 7); g.fill();
+      }
+    } else if (c.kind === "snake" || c.kind === "dragon") {
+      g.strokeStyle = body; g.lineWidth = c.kind === "dragon" ? 7 : 5; g.lineCap = "round";
+      g.beginPath(); g.moveTo(-18, -3);
+      for (let i = 0; i <= 6; i += 1) g.lineTo(-18 + i * 6, -3 - Math.sin(t / 300 + i) * 3 - (i === 6 ? 6 : 0));
+      g.stroke();
+      if (c.kind === "dragon") {
+        g.fillStyle = accent; g.globalAlpha = .9;
+        const flap = Math.sin(t / 220) * 4;
+        g.beginPath(); g.moveTo(-4, -8); g.lineTo(-10, -22 - flap); g.lineTo(4, -12); g.fill();
+        g.globalAlpha = 1;
+        for (let i = 0; i < 4; i += 1) { g.beginPath(); g.moveTo(-14 + i * 6, -7); g.lineTo(-12 + i * 6, -11); g.lineTo(-10 + i * 6, -7); g.fill(); }
+      }
+      g.fillStyle = body; g.beginPath(); g.ellipse(19, -10, 5, 3.5, 0, 0, 7); g.fill();
+      g.fillStyle = "#1b120c"; g.beginPath(); g.arc(20, -11, 1, 0, 7); g.fill();
+    } else if (c.kind === "spirit") {
+      const glow = g.createRadialGradient(0, -18, 2, 0, -18, 18);
+      glow.addColorStop(0, accent); glow.addColorStop(.5, `${body}aa`); glow.addColorStop(1, `${body}00`);
+      g.fillStyle = glow; g.beginPath(); g.arc(0, -18 + Math.sin(t / 500) * 3, 18, 0, 7); g.fill();
+    } else if (c.kind === "gnome") {
+      g.fillStyle = body; g.beginPath(); g.moveTo(-8, 0); g.lineTo(8, 0); g.lineTo(5, -14); g.lineTo(-5, -14); g.fill();
+      g.fillStyle = "#f0d6b8"; g.beginPath(); g.arc(0, -17, 4.5, 0, 7); g.fill();
+      g.fillStyle = "#f4f1ea"; g.beginPath(); g.moveTo(-4, -16); g.lineTo(4, -16); g.lineTo(0, -8); g.fill();
+      g.fillStyle = accent; g.beginPath(); g.moveTo(-6, -19); g.lineTo(6, -19); g.lineTo(1, -34); g.fill();
+    } else {
+      // Small things: frog, snail, beetle, moth.
+      g.fillStyle = body;
+      if (c.kind === "snail") { g.beginPath(); g.ellipse(2, -2, 10, 3, 0, 0, 7); g.fill(); g.fillStyle = accent; g.beginPath(); g.arc(-1, -8, 7, 0, 7); g.fill(); g.strokeStyle = shade(accent, -.3); g.lineWidth = 1.5; g.beginPath(); g.arc(-1, -8, 3.5, 0, 5); g.stroke(); }
+      else if (c.kind === "moth") { const f = Math.abs(Math.sin(t / 120)) * .6 + .4; g.translate(0, -16 + Math.sin(t / 400) * 4); g.fillStyle = accent; g.beginPath(); g.ellipse(-5, 0, 6 * f, 7, -.4, 0, 7); g.ellipse(5, 0, 6 * f, 7, .4, 0, 7); g.fill(); g.fillStyle = body; g.beginPath(); g.ellipse(0, 0, 2, 6, 0, 0, 7); g.fill(); }
+      else { g.beginPath(); g.ellipse(0, -5, 9, 6, 0, 0, 7); g.fill(); g.fillStyle = accent; for (const dx of [-3.5, 3.5]) { g.beginPath(); g.arc(dx + 2, -11, 2.5, 0, 7); g.fill(); } g.fillStyle = "#111"; for (const dx of [-3.5, 3.5]) { g.beginPath(); g.arc(dx + 2, -11, 1, 0, 7); g.fill(); } }
+    }
+    g.restore();
+  };
+
+  /** A ring pulsing on what the horse points at. */
+  const drawPoint = () => {
+    if (!pointAt || performance.now() > pointAt.until) return;
+    const k = ((performance.now() - pointAt.from) % 900) / 900;
+    const cx = pointAt.x * T + T / 2, cy = pointAt.y * T + T / 2;
+    ctx.strokeStyle = `rgba(255,214,102,${1 - k})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, 14 + k * 30, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "#ffd666"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 7); ctx.stroke();
+  };
+
+  /** The bubble over a creature that is talking. */
+  const placeCreatureBubble = () => {
+    const bubble = $("cbubble");
+    const c = creatures.find((x) => x.says);
+    if (!c) { bubble.hidden = true; return; }
+    const box = $("stage").getBoundingClientRect();
+    bubble.replaceChildren(el("b", c.name.replace(/^the /i, "The ")), document.createTextNode(c.says.length > 200 ? `${c.says.slice(0, 197)}…` : c.says));
+    bubble.style.left = `${Math.min(box.width - 110, Math.max(110, ox + (c.x * T + T / 2) * scale))}px`;
+    bubble.style.top = `${Math.max(56, oy + (c.y * T - T * .2) * scale)}px`;
+    bubble.hidden = false;
+  };
+
+  // ── Views ──────────────────────────────────────────────────────────────
+  kit.view("creatures", (list) => { creatures = list || []; });
+
+  // ── A body of the horse's own design ───────────────────────────────────
+  // Parts are SVG path data, drawn with Path2D: data, never code. A part
+  // moves with its parent and turns about its pivot; each pose places the
+  // parts, and waves keep them moving.
+  let look = null;
+  const paths = new Map();
+  const pathOf = (d) => {
+    let path = paths.get(d);
+    if (!path) {
+      try { path = new Path2D(d); } catch { path = new Path2D(); }
+      paths.set(d, path);
+    }
+    return path;
+  };
+  const MOVING = ["walk", "trot", "gallop"];
+  const drawDesign = (g, design, pose, t) => {
+    const poses = design.poses || {};
+    const motions = design.motions || {};
+    const placed = poses[pose] || (MOVING.includes(pose) && poses.walk) || poses.stand || {};
+    const waves = motions[pose] || (MOVING.includes(pose) && motions.walk) || motions.stand || [];
+    const byId = new Map(design.parts.map((part) => [part.id, part]));
+    /** Where a part sits now: its pose, plus every wave on it. */
+    const at = (id) => {
+      const base = placed[id] || {};
+      const m = { rotate: base.rotate || 0, dx: base.dx || 0, dy: base.dy || 0, scale: base.scale ?? 1, opacity: base.opacity ?? 1 };
+      for (const w of waves) if (w.part === id) m[w.prop] += w.amp * Math.sin((t / w.period + (w.phase || 0)) * Math.PI * 2);
+      return m;
+    };
+    /** Moves the pen to a part, through its parents. Returns its opacity. */
+    const into = (id, depth) => {
+      const part = byId.get(id);
+      if (!part || depth > 12) return 1;
+      const above = part.parent ? into(part.parent, depth + 1) : 1;
+      const m = at(id);
+      const [px, py] = part.pivot || [0, 0];
+      g.translate(m.dx + px, m.dy + py); g.rotate(m.rotate); g.scale(m.scale, m.scale); g.translate(-px, -py);
+      return above * Math.max(0, Math.min(1, m.opacity));
+    };
+    g.lineJoin = "round"; g.lineCap = "round";
+    for (const part of design.parts) {
+      g.save();
+      g.globalAlpha *= into(part.id, 0);
+      const path = pathOf(part.d);
+      const fill = part.fill ?? (part.stroke ? "none" : COAT);
+      if (fill !== "none") { g.fillStyle = fill; g.fill(path); }
+      if (part.stroke && part.stroke !== "none") { g.strokeStyle = part.stroke; g.lineWidth = part.width ?? 1.3; g.stroke(path); }
+      g.restore();
+    }
+  };
+  kit.view("look", (value) => { look = value; applyPalette(value && value.palette); });
+
+  const NEED_COLORS = { food: "#8fbf5a", water: "#5f9fcf", rest: "#c9a227", wonder: "#8a6ac0" };
+  kit.view("life", (life) => {
+    if (!life) return;
+    currentMood = life.mood;
+    $("name").textContent = life.name || "";
+    $("name").hidden = !life.name;
+    $("mood").textContent = life.mood;
+    $("needs").replaceChildren(...Object.entries(NEED_COLORS).map(([need, color]) => {
+      const bar = document.createElement("i");
+      bar.title = `${need}: ${Math.round(life.needs[need])}`;
+      const fill = document.createElement("b");
+      fill.style.height = `${Math.max(2, life.needs[need])}%`;
+      fill.style.background = life.needs[need] < 20 ? "#c4462d" : color;
+      bar.append(fill);
+      return bar;
+    }));
+  });
+
+  kit.view("dreams", (list) => {
+    const items = list || [];
+    $("dreams").replaceChildren(...(items.length ? [el("h4", "Dreams")] : []), ...items.slice(0, 5).map((d) => {
+      const a = el("article");
+      a.append(el("small", `Night of day ${d.day}`), el("p", d.text));
+      return a;
+    }));
+  });
+
+  kit.view("letters", (list) => {
+    const items = list || [];
+    const unread = items.filter((l) => !l.read).length;
+    $("letters-badge").hidden = unread === 0;
+    $("letters-badge").textContent = `✉ ${unread} letter${unread === 1 ? "" : "s"}`;
+    if (items.length === 0) { $("letters").replaceChildren(el("p", "No letters yet. The horse writes when you have been away a while.", "empty")); return; }
+    $("letters").replaceChildren(...items.map((l) => {
+      const a = el("article", undefined, l.read ? "" : "unread");
+      a.append(el("small", `Day ${l.day}${l.read ? "" : " · unread"}`), el("p", l.text));
+      if (!l.read && !$("pane-letters").hidden) kit.send("letter.read", { id: l.id });
+      return a;
+    }));
+  });
+
+  let bannerTimer = 0;
+  kit.view("area", (value) => {
+    if (!value) return;
+    const changed = !area || area.key !== value.key;
+    const tilesChanged = !area || area.tiles.join("") !== value.tiles.join("") || area.biome !== value.biome || (area.wear || []).join("") !== (value.wear || []).join("");
+    area = value;
+    if (tilesChanged) terrain = null;
+    $("where").textContent = area.name.replace(/^the /, "The ");
+    if (changed) {
+      const banner = $("banner");
+      banner.replaceChildren(el("small", area.home ? "home" : area.biome), document.createTextNode(area.name.replace(/^the /, "The ")));
+      banner.classList.add("show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => banner.classList.remove("show"), 3200);
+    }
+    followHorse();
+  });
+
+  let lastSaid = "", lastThought = "";
+  kit.view("horse", (value) => {
+    if (!value) return;
+    horse = value;
+    if (horse.said && horse.said !== lastSaid) showBubble(horse.said, "said");
+    else if (horse.thought && horse.thought !== lastThought) showBubble(horse.thought, "thought");
+    lastSaid = horse.said; lastThought = horse.thought;
+    followHorse();
+  });
+
+  kit.view("map", (value) => {
+    mapView = value;
+    drawMinimap();
+    const atlas = (value && value.areas) || [];
+    $("atlas").replaceChildren(...atlas.map((a) => {
+      const li = el("li");
+      li.append(el("span", a.name.replace(/^the /, "The ")), document.createTextNode(" "), el("small", `${a.biome === "home" ? "home" : a.biome} · ${a.y < 0 ? `${-a.y} north` : a.y > 0 ? `${a.y} south` : ""}${a.x && a.y ? ", " : ""}${a.x > 0 ? `${a.x} east` : a.x < 0 ? `${-a.x} west` : ""}`));
+      return li;
+    }));
+  });
+
+  let turnActive = false;
+  const drawThinking = () => {
+    const thinking = turnActive || clock?.thinking;
+    $("thinking").hidden = !thinking;
+    const next = clock?.awake && !thinking ? clock.nextHourAt : null;
+    const seconds = next ? Math.max(0, Math.ceil((next - Date.now()) / 1000)) : null;
+    $("next-hour").hidden = seconds === null;
+    if (seconds !== null) $("next-hour").textContent = seconds > 0 ? `next hour in ${seconds}s` : "the next hour begins…";
+  };
+  setInterval(drawThinking, 1000);
+  let lastSeason = null;
+  kit.view("clock", (value) => {
+    clock = value;
+    if (clock && clock.season !== lastSeason) { lastSeason = clock.season; terrain = null; }
+    if (!clock) return;
+    if (clock.day === 0) {
+      $("when").textContent = "Not yet awake"; $("left").textContent = "";
+    } else if (clock.awake) {
+      $("when").textContent = `Day ${clock.day} · ${clock.time}`;
+      const left = clock.hours - clock.hour;
+      $("left").textContent = left > 0 ? `${left} h to bedtime` : "bedtime";
+    } else {
+      $("when").textContent = `Day ${clock.day} · night`; $("left").textContent = `wakes at ${clock.wakeAt}`;
+    }
+    drawThinking();
+  });
+  kit.onTurn(({ active }) => { turnActive = active; drawThinking(); });
+
+  kit.view("treats", (value) => {
+    treats = value || [];
+    for (const button of document.querySelectorAll("[data-treat]")) button.disabled = treats.length >= 5;
+  });
+
+  kit.view("question", (question) => {
+    const box = $("question");
+    box.hidden = !question;
+    if (!question) return;
+    box.replaceChildren(el("b", question.kind === "question" ? "The horse asks: " : "The horse would like: "), document.createTextNode(question.text), el("small", "Answer in the chat."));
+  });
+
+  kit.view("today", (entries) => {
+    const list = entries || [];
+    const pane = $("pane-today");
+    const atBottom = pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 30;
+    if (list.length === 0) { $("today").replaceChildren(el("li", "Nothing has happened yet today.", "empty")); return; }
+    $("today").replaceChildren(...list.map((entry) => {
+      const li = el("li", undefined, entry.kind);
+      const hour = (clock ? clock.wakeHour : 6) + entry.hour;
+      li.append(el("time", `${String(hour % 24).padStart(2, "0")}:00`), el("span", entry.text));
+      return li;
+    }));
+    if (atBottom) pane.scrollTop = pane.scrollHeight;
+  });
+
+  kit.view("diary", (entries) => {
+    const list = entries || [];
+    if (list.length === 0) { $("diary").replaceChildren(el("p", "The diary is empty.", "empty")); return; }
+    $("diary").replaceChildren(...list.map((entry) => {
+      const article = el("article");
+      article.append(el("h3", entry.title), el("small", `Day ${entry.day}`), el("p", entry.content));
+      return article;
+    }));
+  });
+
+  kit.view("mysteries", (list) => {
+    const items = list || [];
+    if (items.length === 0) { $("mysteries").replaceChildren(el("li", "The horse has not written down any questions yet.", "empty")); return; }
+    $("mysteries").replaceChildren(...items.map((m) => {
+      const li = el("li");
+      li.append(el("span", m.question, "q"), document.createTextNode(" "), el("small", `day ${m.day}`));
+      if (m.theory) li.append(el("span", m.theory, "theory"));
+      return li;
+    }));
+  });
+
+  kit.view("identity", (statements) => {
+    const list = statements || [];
+    if (list.length === 0) { $("identity").replaceChildren(el("li", "The horse has not decided who it is yet.", "empty")); return; }
+    $("identity").replaceChildren(...list.map((statement) => el("li", statement)));
+  });
+
+  kit.onTask((tasks) => {
+    $("tasks").replaceChildren(...tasks.filter((task) => task.status === "running" || task.status === "waiting").map((task) => {
+      const li = el("li");
+      const cancel = el("button", "Cancel");
+      cancel.type = "button";
+      cancel.onclick = () => kit.cancelTask(task.id);
+      li.append(el("span", `${task.label}${task.progress ? ` — ${task.progress}` : ""}${task.status === "waiting" ? " (waiting for approval)" : ""}`), cancel);
+      return li;
+    }));
+  });
+
+  kit.onCue("point", (data) => { if (data) pointAt = { x: data.x, y: data.y, from: performance.now(), until: performance.now() + 3500 }; });
+
+  kit.onCue("ask", () => $("question").animate([{ transform: "scale(1.03)" }, { transform: "scale(1)" }], { duration: 400 }));
+
+  // ── Controls ───────────────────────────────────────────────────────────
+  for (const button of document.querySelectorAll("[data-treat]"))
+    button.onclick = () => kit.send("treat.leave", { kind: button.dataset.treat });
+  $("next").onclick = () => kit.send("day.next", {});
+  $("letters-badge").onclick = () => document.querySelector('[data-tab="letters"]').click();
+  // Opening the Letters tab reads the letters waiting there.
+  document.querySelector('[data-tab="letters"]').addEventListener("click", () => {
+    for (const article of document.querySelectorAll("#letters article.unread")) article.classList.remove("unread");
+    kit.send("letters.open", {});
+  });
+  const summon = () => {
+    const text = $("summon-text").value.trim();
+    if (!text) return;
+    kit.send("creature.describe", { description: text });
+    $("summon-text").value = "";
+    $("summon-go").disabled = true;
+  };
+  $("summon-text").oninput = () => { $("summon-go").disabled = $("summon-text").value.trim().length < 3; };
+  $("summon-text").onkeydown = (event) => { if (event.key === "Enter") summon(); };
+  $("summon-go").onclick = summon;
+  // The human is here: once now, and every minute while the scene is open.
+  const here = () => { if (document.visibilityState === "visible") kit.send("human.here", {}); };
+  here();
+  setInterval(here, 60_000);
+  for (const tab of document.querySelectorAll("[data-tab]"))
+    tab.onclick = () => {
+      for (const other of document.querySelectorAll("[data-tab]")) {
+        const on = other === tab;
+        other.setAttribute("aria-selected", String(on));
+        $(`pane-${other.dataset.tab}`).hidden = !on;
+      }
+    };
+
+  const drawZoom = () => { $("zoom-in").disabled = zoomAt === ZOOMS.length - 1; $("zoom-out").disabled = zoomAt === 0; };
+  $("zoom-in").onclick = () => { zoomBy(1); drawZoom(); };
+  $("zoom-out").onclick = () => { zoomBy(-1); drawZoom(); };
+  canvas.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    if (Math.abs(event.deltaY) < 4) return;
+    zoomBy(event.deltaY < 0 ? 1 : -1); drawZoom();
+  }, { passive: false });
+  drawZoom();
+
+  resize();
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

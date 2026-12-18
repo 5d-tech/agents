@@ -1,0 +1,23 @@
+{
+  "name": "@agency/horse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.ts --target bun --outfile dist/agent.js",
+    "dev": "bun dev/server.ts --fake-model",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@portal-protocol/core": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
+    "@5d-tech/scene-loop": "0.1.0",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.2.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@agency/chess-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build agent.ts --target bun --outfile agent.bundle.js",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@5d-tech/agent-core": "0.1.0",
+    "@portal-protocol/core": "0.1.0",
+    "chess.js": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,1543 @@
+/* The beatmaker. Everything is under .bm, the beatmaker's
+   root, so none of it reaches the rest of the stage.
+
+   The console here is the flat one: its pads are the buttons they tap, and
+   its text is what they read. With WebGL2 (.bm.deep, at the end), three.js
+   draws the console's glass, keys and dome in 3D exactly under these
+   (world.js), and these lose their own backgrounds: the buttons stay for
+   tapping, the text for reading. */
+.bm {
+  /* a press or a double click never selects its text */
+  user-select: none;
+  -webkit-user-select: none;
+  --ice: #eef2f8;
+  --ice2: #d7deea;
+  --ink: #141831;
+  --muted: #5b6481;
+  --chrome: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #dfe4ec 30%,
+    #9aa3b4 50%,
+    #eef1f6 66%,
+    #b4bccb 100%
+  );
+  --holo: linear-gradient(
+    115deg,
+    #ff8fd8 0%,
+    #c3a8ff 25%,
+    #84efff 50%,
+    #d6ff7f 75%,
+    #ff8fd8 100%
+  );
+  --aqua: #5fe6ff;
+  --pink: #ff7fd0;
+  --lime: #c8ff5a;
+  --console: rgba(17, 21, 40, 0.9);
+  --cline: rgba(170, 220, 255, 0.18);
+  --cell: rgba(255, 255, 255, 0.06);
+  --cell-beat: rgba(255, 255, 255, 0.1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: var(--ink);
+  font:
+    16px / 1.4 "Segoe UI",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    Roboto,
+    sans-serif;
+  /* Without WebGL2: a plain silver sky. */
+  background: linear-gradient(
+    180deg,
+    #f6f8fc 0%,
+    var(--ice) 45%,
+    var(--ice2) 100%
+  );
+  transition: opacity 1.4s ease;
+}
+.bm.has-world {
+  background: none;
+}
+.bm.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.bm *,
+.bm *::before,
+.bm *::after {
+  box-sizing: border-box;
+}
+.bm button {
+  font: inherit;
+  color: inherit;
+}
+/* The world, and in deep mode the console, on one canvas behind the page. */
+.bm-world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+/* The pad comes in once the waves have become the sunset. */
+.bm .app {
+  transition:
+    opacity 1.2s ease-out,
+    transform 1.2s var(--ease);
+}
+.bm .app.arriving {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.bm .app {
+  position: relative;
+  z-index: 1;
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 30px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+}
+/* ---- The beatmaker's chat: a bubble that pops up in front of the pads, then goes ---- */
+.bm .bm-chat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(86%, 620px);
+  padding: 14px 26px 14px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--ink);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    inset 0 1px 0 #fff;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.7);
+  transition:
+    opacity 0.35s,
+    transform 0.35s var(--ease);
+}
+.bm .bm-chat::before {
+  /* The holographic rim. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  pointer-events: none;
+  background: var(--holo);
+  background-size: 200% 100%;
+  animation: bm-sheen 3s linear infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.bm .bm-chat:not(.on)::before {
+  animation: none;
+}
+@keyframes bm-sheen {
+  to {
+    background-position: 200% 0;
+  }
+}
+.bm .bm-chat.on {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.bm .bm-chat p {
+  margin: 0;
+  font-family: "Audiowide", "Segoe UI", sans-serif;
+  font-size: clamp(20px, 2.4vw, 30px);
+  line-height: 1.2;
+}
+.bm .bm-chat p .w {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(5px) scale(0.85);
+  animation: bm-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+@keyframes bm-pop {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Its face: the little chrome speaker, eyes that blink, a mouth that moves while it talks. */
+.bm .spk {
+  flex: none;
+  width: 50px;
+  height: 65px;
+}
+.bm .spk svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+.bm .spk .cone,
+.bm .tower .cone,
+.bm .tower .tw {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.09s ease-out;
+}
+.bm .spk .eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bm-blink 5s infinite;
+}
+@keyframes bm-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+.bm .spk .bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(0.25);
+  transition: transform 0.12s;
+}
+.bm .spk.talk .bar {
+  animation: bm-eq 0.32s ease-in-out infinite alternate;
+}
+.bm .spk.talk .bar:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.bm .spk.talk .bar:nth-child(3) {
+  animation-delay: 0.16s;
+  animation-duration: 0.26s;
+}
+.bm .spk.talk .bar:nth-child(4) {
+  animation-delay: 0.04s;
+}
+.bm .spk.talk .bar:nth-child(5) {
+  animation-delay: 0.12s;
+  animation-duration: 0.36s;
+}
+@keyframes bm-eq {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+/* ---- Amplify's light: streaks round the console's edge ---- */
+.bm .halo {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  display: none;
+}
+.bm .halo.on {
+  display: block;
+}
+/* ---- The rig: plain speakers either side of the console ---- */
+.bm .rig {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+}
+.bm .tower {
+  flex: none;
+  width: 82px;
+  display: grid;
+  gap: 10px;
+}
+.bm .tower svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 16px rgba(40, 50, 90, 0.3));
+}
+.bm .tower.bump .cone {
+  transform: scale(1.07);
+}
+.bm .tower.tick .tw {
+  transform: scale(1.15);
+}
+/* ---- The console ---- */
+.bm .maker {
+  position: relative;
+  flex: 0 1 900px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 24px;
+  background: var(--chrome);
+  box-shadow:
+    0 22px 50px rgba(30, 40, 80, 0.35),
+    0 2px 0 rgba(255, 255, 255, 0.8) inset;
+}
+.bm .maker > .in {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 21px;
+  padding: 16px 16px 18px;
+  color: #eef3ff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), transparent 22%),
+    radial-gradient(
+      600px 200px at 20% 0%,
+      rgba(132, 239, 255, 0.12),
+      transparent 70%
+    ),
+    var(--console);
+}
+/* It glows more with each Amplify. */
+.bm .maker {
+  transition: box-shadow 0.6s;
+}
+.bm .maker[data-lvl="2"] {
+  box-shadow:
+    0 22px 50px rgba(30, 40, 80, 0.35),
+    0 0 50px rgba(255, 127, 208, 0.35),
+    0 2px 0 rgba(255, 255, 255, 0.8) inset;
+}
+.bm .maker[data-lvl="3"] {
+  box-shadow:
+    0 22px 50px rgba(30, 40, 80, 0.35),
+    0 0 60px rgba(255, 127, 208, 0.45),
+    0 0 90px rgba(95, 230, 255, 0.35),
+    0 2px 0 rgba(255, 255, 255, 0.8) inset;
+}
+.bm .maker[data-lvl="4"],
+.bm .maker[data-lvl="5"] {
+  box-shadow:
+    0 22px 50px rgba(30, 40, 80, 0.35),
+    0 0 70px rgba(255, 127, 208, 0.6),
+    0 0 120px rgba(95, 230, 255, 0.5),
+    0 0 160px rgba(200, 255, 90, 0.3),
+    0 2px 0 rgba(255, 255, 255, 0.8) inset;
+}
+/* The finale: the whole console turns to moving colour under the pads. */
+.bm .maker > .in::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    #ff8fd8,
+    #c3a8ff,
+    #84efff,
+    #d6ff7f,
+    #ffd65c,
+    #ff8fd8,
+    #c3a8ff,
+    #84efff,
+    #d6ff7f,
+    #ffd65c,
+    #ff8fd8
+  );
+  opacity: 0;
+  transition: opacity 0.9s ease-out;
+}
+.bm .maker.finale > .in::before {
+  opacity: 0.92;
+  animation: bm-rainbow 5s linear infinite;
+}
+.bm .maker.done > .in::before {
+  animation-play-state: paused;
+}
+@keyframes bm-rainbow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.bm .maker.finale > .in {
+  color: var(--ink);
+}
+.bm .maker.finale .cell:not(.on) {
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 3px rgba(40, 30, 90, 0.2);
+}
+.bm .maker.finale .bpm,
+.bm .maker.finale .bpm b,
+.bm .maker.finale .count,
+.bm .maker.finale .bars {
+  color: var(--ink);
+}
+.bm .maker.finale .top {
+  border-bottom-color: rgba(20, 24, 49, 0.15);
+}
+/* The splat, from where the button was. */
+.bm .splat {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  width: 900px;
+  height: 900px;
+  margin: -450px 0 0 -450px;
+  transform: scale(0.1);
+  will-change: transform, opacity;
+  animation: bm-splat 1.7s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
+}
+@keyframes bm-splat {
+  0% {
+    transform: scale(0.1);
+    opacity: 1;
+  }
+  22% {
+    transform: scale(1.12);
+  }
+  34% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.04);
+    opacity: 0;
+  }
+}
+.bm .grid.dense {
+  gap: 4px;
+}
+.bm .grid.dense .cell {
+  aspect-ratio: 1.7 / 1;
+  border-radius: 7px;
+}
+/* With this many rows lit, each pad's blurred glow repainting on every step dropped a third of the frames. */
+.bm .grid.dense .cell.on {
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+}
+.bm .top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--cline);
+}
+.bm .play {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 35% 28%, #fff 0 12%, transparent 40%),
+    linear-gradient(160deg, #84efff, #c3a8ff 60%, #ff8fd8);
+  box-shadow:
+    0 0 16px rgba(132, 239, 255, 0.55),
+    inset 0 -3px 6px rgba(60, 40, 120, 0.35);
+}
+/* Reopened with an amplified beat: Play asks to be pressed. */
+.bm .play.nudge {
+  animation: bm-play-nudge 1.6s ease-in-out infinite;
+}
+@keyframes bm-play-nudge {
+  50% {
+    transform: scale(1.12);
+    box-shadow:
+      0 0 28px rgba(132, 239, 255, 0.9),
+      inset 0 -3px 6px rgba(60, 40, 120, 0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm .play.nudge {
+    animation: none;
+    outline: 2px solid #84efff;
+    outline-offset: 3px;
+  }
+}
+.bm .play svg {
+  width: 16px;
+  height: 16px;
+  fill: #141831;
+}
+.bm .bpm {
+  font-family: "Michroma", sans-serif;
+  font-size: 12px;
+  color: #9fb0d8;
+  letter-spacing: 0.08em;
+}
+.bm .bpm b {
+  color: #eef3ff;
+  font-weight: 400;
+}
+.bm .bars {
+  display: none;
+  gap: 6px;
+  align-items: center;
+  color: #9fb0d8;
+  font-family: "Michroma", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.bm .bars.on {
+  display: flex;
+}
+.bm .bars i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+}
+.bm .bars i.now {
+  background: var(--aqua);
+  box-shadow: 0 0 8px var(--aqua);
+}
+.bm .spacer {
+  flex: 1;
+}
+/* Volume, top right: a big speaker to mute, a wide slider with a big thumb. */
+.bm .vol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--cline);
+}
+.bm .vol-btn {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+}
+.bm .vol-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.bm .vol-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #eef3ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bm .vol-btn .spk-body {
+  fill: #eef3ff;
+}
+.bm .vol-btn .x {
+  display: none;
+}
+.bm .vol[data-level="0"] .w1,
+.bm .vol[data-level="0"] .w2,
+.bm .vol[data-level="1"] .w2 {
+  display: none;
+}
+.bm .vol[data-level="0"] .x {
+  display: inline;
+}
+.bm .vol input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 150px;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+.bm .vol input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, #ff8fd8, #c3a8ff, #84efff) 0 0 / var(--v, 80%) 100%
+    no-repeat,
+    rgba(255, 255, 255, 0.16);
+}
+.bm .vol input::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.bm .vol input::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff8fd8, #c3a8ff, #84efff);
+}
+.bm .vol input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(
+    circle at 35% 30%,
+    #fff 0 25%,
+    #dfe4ec 55%,
+    #9aa3b4
+  );
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(132, 239, 255, 0.5);
+}
+.bm .vol input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(
+    circle at 35% 30%,
+    #fff 0 25%,
+    #dfe4ec 55%,
+    #9aa3b4
+  );
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.bm .vol input:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+.bm .maker.finale .vol {
+  background: rgba(255, 255, 255, 0.35);
+  border-color: rgba(20, 24, 49, 0.15);
+}
+.bm .maker.finale .vol-btn svg {
+  stroke: var(--ink);
+}
+.bm .maker.finale .vol-btn .spk-body {
+  fill: var(--ink);
+}
+.bm .ab {
+  display: none;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--cline);
+  border-radius: 999px;
+  padding: 3px;
+}
+.bm .ab.on {
+  display: inline-flex;
+}
+.bm .ab button {
+  border: 0;
+  background: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #9fb0d8;
+}
+.bm .ab button.sel {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.bm .ab button.sel[data-view="amp"] {
+  background: var(--holo);
+  color: var(--ink);
+}
+/* Amplify: a big glossy holographic button under the pads, shown as soon as there's a beat. */
+.bm .amp-row {
+  display: flex;
+  justify-content: center;
+}
+.bm .amp-btn {
+  display: none;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+  min-width: min(100%, 420px);
+  padding: 18px 44px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: "Audiowide", sans-serif;
+  font-size: clamp(24px, 2.6vw, 34px);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: none;
+  --glow:
+    0 0 30px rgba(255, 127, 208, 0.7), 0 0 48px rgba(95, 230, 255, 0.5),
+    0 10px 24px rgba(0, 0, 0, 0.4);
+  --sheen: 4s;
+  --turn: 2.4s;
+  --bw: 0px;
+  isolation: isolate;
+  will-change: transform;
+}
+/* Its colour and its rainbow rim are layers that slide and turn: moving a
+   layer costs the page nothing, where the gradients' own animation (a
+   background position, a custom property) had the page restyle and repaint
+   the button every frame. */
+.bm .amp-fill,
+.bm .amp-ring {
+  position: absolute;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bm .amp-fill {
+  inset: 0;
+  z-index: -1;
+}
+.bm .amp-fill i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 400%;
+  background: var(--holo);
+  background-size: 50% 100%;
+  will-change: transform;
+  animation: bm-slide var(--sheen) linear infinite;
+}
+.bm .amp-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    120% 60% at 50% 0%,
+    rgba(255, 255, 255, 0.85) 0 30%,
+    transparent 60%
+  );
+  box-shadow: inset 0 -4px 8px rgba(60, 40, 120, 0.3);
+}
+@keyframes bm-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.bm .amp-ring {
+  inset: calc(-1 * var(--bw));
+  z-index: -2;
+  display: none;
+}
+.bm .amp-ring i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    #ff7fd0,
+    #ffd65c,
+    #c8ff5a,
+    #5fe6ff,
+    #c3a8ff,
+    #ff7fd0
+  );
+  will-change: transform;
+  animation: bm-turn var(--turn) linear infinite;
+}
+@keyframes bm-turn {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+.bm .amp-label {
+  position: relative;
+}
+/* Its glow, on a layer of its own that's painted once: the blurred shadows
+   repainting with the sheen, every frame, made a Mac lag. */
+.bm .amp-btn::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--bw));
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow: var(--glow);
+  will-change: transform;
+}
+.bm .amp-btn.on {
+  display: inline-flex;
+}
+.bm .amp-btn.enter {
+  animation: bm-ampin 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes bm-ampin {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.bm .amp-btn.on::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 3px solid rgba(95, 230, 255, 0.9);
+  animation: bm-ampring 1.5s ease-out infinite;
+}
+@keyframes bm-ampring {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.12, 1.5);
+    opacity: 0;
+  }
+}
+/* Each press makes it more exciting, so they want to keep pressing. */
+.bm .amp-btn {
+  scale: 1;
+  rotate: 0deg;
+  border: 0 solid transparent;
+  transition:
+    padding 0.45s var(--ease),
+    font-size 0.45s var(--ease),
+    border-width 0.3s,
+    scale 0.09s ease-out;
+}
+.bm .amp-btn.thump {
+  scale: 1.07;
+}
+.bm .amp-btn[data-lvl="1"] {
+  font-size: clamp(26px, 2.9vw, 37px);
+  padding: 20px 52px;
+  --sheen: 2.6s;
+}
+.bm .amp-btn[data-lvl="2"],
+.bm .amp-btn[data-lvl="3"],
+.bm .amp-btn[data-lvl="4"] {
+  border-width: 5px;
+  --bw: 5px;
+}
+.bm .amp-btn[data-lvl="2"] .amp-ring,
+.bm .amp-btn[data-lvl="3"] .amp-ring,
+.bm .amp-btn[data-lvl="4"] .amp-ring {
+  display: block;
+}
+.bm .amp-btn[data-lvl="2"] {
+  font-size: clamp(28px, 3.2vw, 41px);
+  padding: 22px 62px;
+  --glow:
+    0 0 40px rgba(255, 127, 208, 0.85), 0 0 64px rgba(95, 230, 255, 0.6),
+    0 10px 24px rgba(0, 0, 0, 0.4);
+  --sheen: 2s;
+  --turn: 2.4s;
+}
+.bm .amp-btn[data-lvl="3"] {
+  font-size: clamp(30px, 3.5vw, 45px);
+  padding: 24px 72px;
+  letter-spacing: 0.06em;
+  --glow:
+    0 0 50px rgba(255, 127, 208, 0.95), 0 0 80px rgba(200, 255, 90, 0.55),
+    0 0 110px rgba(95, 230, 255, 0.5), 0 10px 24px rgba(0, 0, 0, 0.4);
+  --sheen: 1.4s;
+  --turn: 1.4s;
+  animation: bm-wiggle 1.8s ease-in-out infinite;
+}
+.bm .amp-btn[data-lvl="4"] {
+  font-size: clamp(32px, 3.9vw, 50px);
+  padding: 26px 84px;
+  letter-spacing: 0.08em;
+  border-width: 6px;
+  --bw: 6px;
+  --glow:
+    0 0 60px rgba(255, 127, 208, 1), 0 0 100px rgba(255, 214, 92, 0.7),
+    0 0 150px rgba(95, 230, 255, 0.6), 0 10px 24px rgba(0, 0, 0, 0.4);
+  --sheen: 0.9s;
+  --turn: 0.7s;
+  animation: bm-jiggle 0.45s ease-in-out infinite;
+}
+.bm .amp-btn[data-lvl="2"]::after {
+  animation-duration: 1.1s;
+}
+.bm .amp-btn[data-lvl="3"]::after {
+  animation-duration: 0.8s;
+}
+.bm .amp-btn[data-lvl="4"]::after {
+  animation-duration: 0.55s;
+  border-width: 4px;
+}
+@keyframes bm-wiggle {
+  0%,
+  66%,
+  100% {
+    rotate: 0deg;
+  }
+  72% {
+    rotate: -3deg;
+  }
+  78% {
+    rotate: 3deg;
+  }
+  84% {
+    rotate: -2deg;
+  }
+  90% {
+    rotate: 2deg;
+  }
+}
+@keyframes bm-jiggle {
+  0%,
+  100% {
+    rotate: -1.5deg;
+  }
+  50% {
+    rotate: 1.5deg;
+  }
+}
+/* The fifth press: the button bursts. */
+.bm .amp-btn.burst {
+  animation: bm-burst 0.28s ease-in forwards !important;
+  pointer-events: none;
+}
+@keyframes bm-burst {
+  to {
+    scale: 1.6;
+    opacity: 0;
+  }
+}
+.bm .amp-btn:hover {
+  filter: brightness(1.06);
+}
+.bm .amp-btn:active {
+  transform: scale(0.97);
+}
+.bm .amp-btn:disabled {
+  cursor: progress;
+}
+.bm .amp-btn:disabled::after {
+  animation: none;
+  opacity: 0;
+}
+.bm .grid-wrap {
+  overflow-x: auto;
+  padding-bottom: 2px;
+  position: relative;
+}
+.bm .grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 520px;
+  position: relative;
+}
+.bm .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bm .row.new {
+  animation: bm-rowin 0.6s var(--ease);
+}
+@keyframes bm-rowin {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.bm .label {
+  flex: none;
+  width: 108px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bm .label .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+  flex: none;
+}
+.bm .label .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bm .label .tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aqua);
+}
+.bm .label .x {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: #9fb0d8;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  opacity: 0.55;
+}
+.bm .label .x:hover {
+  opacity: 1;
+  color: #fff;
+}
+.bm .steps {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+.bm .steps .beatgroup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+/* Pads: dark wells; lit, a glossy gel in the instrument's colour. */
+.bm .cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: var(--cell);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  /* Only cheap properties move: a shadow eased on every step, on every row, made playback lag. */
+  transition:
+    transform 0.08s,
+    opacity 0.3s;
+}
+.bm .cell.beat {
+  background: var(--cell-beat);
+}
+.bm .cell:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.bm .cell:active {
+  transform: scale(0.92);
+}
+.bm .cell.now {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+}
+.bm .cell.on {
+  background:
+    radial-gradient(
+      120% 70% at 50% 0%,
+      rgba(255, 255, 255, 0.75) 0 28%,
+      transparent 52%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--c) 85%, white),
+      var(--c) 55%,
+      color-mix(in srgb, var(--c) 70%, #141831)
+    );
+  /* A crisp rim, not a blurred glow: blurred glows repainting on every step dropped about 40% of frames with 7 rows lit. */
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--c) 55%, transparent),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+}
+.bm .cell.on.now {
+  transform: scale(1.06);
+}
+.bm .cell.on.now::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+.bm .cell.on.soft {
+  opacity: 0.45;
+}
+/* Added by the agent: a holographic sheen over its colour. */
+.bm .cell.on.mine {
+  background:
+    radial-gradient(
+      120% 70% at 50% 0%,
+      rgba(255, 255, 255, 0.6) 0 24%,
+      transparent 50%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(255, 143, 216, 0.55),
+      rgba(132, 239, 255, 0.55),
+      rgba(214, 255, 127, 0.5)
+    ),
+    var(--c);
+}
+.bm .cell .roll {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+}
+.bm .cell .roll i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+}
+.bm .cell.hint {
+  animation: bm-hint 1.3s ease-in-out infinite;
+}
+@keyframes bm-hint {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(95, 230, 255, 0.85);
+    background: var(--cell-beat);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(95, 230, 255, 0);
+    background: rgba(95, 230, 255, 0.4);
+  }
+}
+.bm .hand {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 3;
+  animation: bm-hand 1.3s ease-in-out infinite;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+@keyframes bm-hand {
+  0%,
+  100% {
+    transform: translate(8px, 14px);
+  }
+  50% {
+    transform: translate(2px, 6px) scale(0.92);
+  }
+}
+/* Slid by transform (animating left repainted the whole grid every frame). */
+.bm .grid-wrap.scan::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  will-change: transform;
+  background: linear-gradient(
+    90deg,
+    transparent 40%,
+    rgba(255, 143, 216, 0.35) 46%,
+    rgba(132, 239, 255, 0.4) 54%,
+    transparent 60%
+  );
+  animation: bm-scan 0.85s linear infinite;
+}
+@keyframes bm-scan {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(60%);
+  }
+}
+.bm .under {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.bm .add {
+  display: none;
+  border: 1.5px dashed rgba(132, 239, 255, 0.6);
+  background: rgba(132, 239, 255, 0.08);
+  padding: 9px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.bm .add.on {
+  display: inline-block;
+}
+.bm .add:hover {
+  background: rgba(132, 239, 255, 0.18);
+}
+.bm .count {
+  color: #9fb0d8;
+  font-size: 14px;
+}
+/* ---- Picking instruments: a glass sheet ---- */
+.bm .scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(60, 70, 110, 0.25);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+  z-index: 10;
+}
+.bm .scrim.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.bm .picker {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 105%);
+  z-index: 11;
+  width: min(760px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  background: rgba(248, 250, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: 26px 26px 0 0;
+  padding: 22px 20px 20px;
+  transition: transform 0.5s var(--ease);
+  box-shadow:
+    0 -20px 60px rgba(40, 50, 90, 0.3),
+    inset 0 2px 0 #fff;
+}
+.bm .picker:not(.on) {
+  visibility: hidden;
+  transition:
+    transform 0.5s var(--ease),
+    visibility 0s 0.5s;
+}
+.bm .picker.on {
+  transform: translate(-50%, 0);
+}
+.bm .picker h2 {
+  margin: 0;
+  font-family: "Audiowide", sans-serif;
+  font-weight: 400;
+  font-size: 24px;
+}
+.bm .picker .left {
+  margin: 4px 0 16px;
+  color: var(--muted);
+}
+.bm .group {
+  margin-bottom: 14px;
+}
+.bm .group h4 {
+  margin: 0 0 8px;
+  font-family: "Michroma", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 400;
+}
+.bm .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 8px;
+}
+.bm .tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 600;
+  background: linear-gradient(180deg, #fff, #e8ecf4);
+  border: 1.5px solid rgba(150, 160, 190, 0.35);
+  box-shadow:
+    0 2px 6px rgba(40, 50, 90, 0.12),
+    inset 0 1px 0 #fff;
+  transition:
+    border-color 0.15s,
+    transform 0.1s,
+    box-shadow 0.15s;
+}
+.bm .tile:hover {
+  box-shadow:
+    0 4px 12px rgba(40, 50, 90, 0.18),
+    inset 0 1px 0 #fff;
+}
+.bm .tile:active {
+  transform: scale(0.97);
+}
+.bm .tile .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+  flex: none;
+}
+.bm .tile.sel {
+  border-color: var(--c);
+  background: linear-gradient(
+    180deg,
+    #fff,
+    color-mix(in srgb, var(--c) 22%, #fff)
+  );
+}
+.bm .tile.sel::after {
+  content: "✓";
+  margin-left: auto;
+  color: color-mix(in srgb, var(--c) 70%, #141831);
+}
+.bm .tile:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.bm .tile.have {
+  opacity: 0.4;
+  cursor: default;
+}
+.bm .tile.have::after {
+  content: "in";
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.bm .actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 8px;
+  position: sticky;
+  bottom: -20px;
+  padding: 12px 0 4px;
+  background: linear-gradient(transparent, rgba(248, 250, 255, 0.96) 30%);
+}
+.bm .btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bm .btn.main {
+  color: var(--ink);
+  background:
+    radial-gradient(
+      120% 70% at 50% 0%,
+      rgba(255, 255, 255, 0.8) 0 25%,
+      transparent 55%
+    ),
+    var(--holo);
+  box-shadow:
+    0 6px 16px rgba(195, 168, 255, 0.5),
+    inset 0 -2px 4px rgba(60, 40, 120, 0.2);
+}
+.bm .btn.main:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.bm .btn.ghost {
+  background: linear-gradient(180deg, #fff, #e3e8f1);
+  box-shadow: inset 0 0 0 1.5px rgba(150, 160, 190, 0.4);
+}
+@media (max-width: 1240px) {
+  .bm .tower.outer {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .bm .tower {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .bm .app {
+    padding-top: 18px;
+    gap: 18px;
+  }
+  .bm .bm-chat {
+    padding: 10px 18px 10px 12px;
+    gap: 10px;
+    max-width: 92%;
+  }
+  .bm .spk {
+    width: 36px;
+    height: 47px;
+  }
+  .bm .amp-btn {
+    padding: 14px 24px;
+  }
+  .bm .vol input {
+    width: 96px;
+  }
+  .bm .app {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .bm .maker > .in {
+    padding: 12px 10px 14px;
+  }
+  .bm .label {
+    width: 50px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .bm .label .x {
+    display: none;
+  }
+  .bm .grid {
+    min-width: 0;
+  }
+  .bm .row {
+    gap: 6px;
+  }
+  .bm .steps {
+    gap: 5px;
+  }
+  .bm .steps .beatgroup {
+    gap: 2px;
+  }
+  .bm .cell {
+    border-radius: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm .bm-chat p .w {
+    animation-duration: 0.01s;
+  }
+  .bm .hand,
+  .bm .sparkle,
+  .bm .bm-chat::before,
+  .bm .amp-btn,
+  .bm .amp-fill i,
+  .bm .amp-ring i,
+  .bm .maker.finale > .in::before {
+    animation: none !important;
+  }
+}
+
+/* ---- Deep: the console drawn in 3D (console.js) under these ----
+   The page's console keeps its buttons (for tapping) and its text (for
+   reading), tilted back as the 3D one is (the same perspective and angle:
+   console.js P and TILT), and loses its own backgrounds. */
+.bm.deep .maker {
+  background: none;
+  box-shadow: none !important;
+  padding: 3px;
+}
+.bm.deep .maker > .in {
+  background: none;
+  overflow: visible;
+  transform: perspective(1400px) rotateX(9deg);
+}
+.bm.deep .maker.finale > .in::before {
+  display: none;
+}
+.bm.deep .cell,
+.bm.deep .cell.beat,
+.bm.deep .cell.on,
+.bm.deep .cell.on.mine,
+.bm.deep .grid.dense .cell.on {
+  background: transparent;
+  box-shadow: none;
+}
+.bm.deep .cell:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.bm.deep .cell.on.now::after {
+  display: none;
+}
+.bm.deep .cell.on.soft {
+  opacity: 1;
+}
+.bm.deep .tower {
+  visibility: hidden;
+}
+.bm.deep .halo {
+  display: none !important;
+}
+.bm.deep .label {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.bm.deep .maker.finale .label {
+  text-shadow: none;
+}
+
+/* The max-out: a held breath (it dims and draws in), then a flash of light
+   and a kick out and back as it lands. */
+.bm .maker {
+  transition: filter 0.4s ease;
+}
+.bm .maker.hold {
+  filter: brightness(0.62) saturate(0.55);
+  scale: 0.985;
+  transition:
+    filter 0.4s ease,
+    scale 0.45s ease;
+}
+.bm .maker.kick {
+  animation: bm-kick 0.85s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+@keyframes bm-kick {
+  0% {
+    scale: 0.985;
+  }
+  18% {
+    scale: 1.045;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.bm .bm-flash {
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 50;
+  background: radial-gradient(
+    circle at 50% 60%,
+    rgb(255 255 255 / 0.95),
+    rgb(255 220 250 / 0.55) 30%,
+    transparent 65%
+  );
+  animation: bm-flash 1.1s ease-out forwards;
+}
+@keyframes bm-flash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

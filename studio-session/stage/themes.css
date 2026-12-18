@@ -1,0 +1,715 @@
+/* Era themes. Each block overrides the tokens in tokens.css (colours, type,
+   radius, bubbles) and may add CSS-only texture. The scene sets
+   document.documentElement.dataset.theme = <id>; `studio` (or no attribute)
+   is the default look in tokens.css. Sizes and spacing tokens (--pad, --row-h,
+   --bar-w, --header-w) are never changed, so no theme can clip.
+   System font stacks only: the scene is sandboxed and cannot load fonts.
+   Extra tokens used below: --on-accent (text on --accent; #fff unless a theme or tokens.css sets it),
+   --tex (a texture layer). The bubble tokens are unused since the chat moved to
+   Agency's own (2026-11-16); the artist's look still carries them. */
+
+/* ── Shared hooks ── */
+/* Dark themes get dark native scrollbars and range inputs. */
+:root[data-theme="jazz-50s"],
+:root[data-theme="motown-60s"],
+:root[data-theme="psychedelic-60s"],
+:root[data-theme="funk-70s"],
+:root[data-theme="disco-70s"],
+:root[data-theme="rock-70s"],
+:root[data-theme="synthwave-80s"],
+:root[data-theme="golden-era-90s"],
+:root[data-theme="trap-2010s"] {
+  color-scheme: dark;
+}
+:root[data-theme] .controls button[aria-pressed="true"],
+:root[data-theme] .controls button.on,
+:root[data-theme] .mini-btn[aria-pressed="true"] {
+  color: var(--on-accent, #fff);
+}
+:root[data-theme] .controls button {
+  white-space: nowrap;
+}
+:root[data-theme] body {
+  background-image: var(--tex, none);
+}
+:root[data-theme] .row .name,
+:root[data-theme] .artist .name {
+  text-transform: var(--caps, none);
+  letter-spacing: var(--track, 0);
+}
+
+/* ───────── jazz-50s: Blue Note sleeves ───────── */
+:root[data-theme="jazz-50s"] {
+  --bg: #0e1319;
+  --panel: #15202b;
+  --panel-2: #1f2f3f;
+  --ink: #f4ecd8;
+  --body: #d3cbb6;
+  --muted: #94a3b2;
+  --line: rgba(244, 236, 216, 0.09);
+  --line-2: rgba(244, 236, 216, 0.28);
+  --accent: #c8381e;
+  --drums: #f2a900;
+  --melodic: #4d9fe0;
+  --bass: #e8dcc0;
+  --bubble-me: #22364a;
+  --bubble-them: #1a5a96;
+  --font: Futura, "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "American Typewriter", Courier, "Courier New", monospace;
+  --r: 0px;
+  --caps: uppercase;
+  --track: 0.04em;
+}
+:root[data-theme="jazz-50s"] .transport {
+  border-bottom: 4px solid var(--accent);
+  background: linear-gradient(var(--panel), #101922);
+}
+:root[data-theme="jazz-50s"] .artist .dot {
+  border-radius: 0;
+  background: var(--drums);
+}
+:root[data-theme="jazz-50s"] .row .head {
+  border-right: 2px solid var(--ink);
+  background-image: radial-gradient(
+    rgba(244, 236, 216, 0.07) 1px,
+    transparent 1.4px
+  );
+  background-size: 6px 6px;
+}
+:root[data-theme="jazz-50s"] .region {
+  border-width: 2px;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.25) 1px, transparent 1.4px);
+  background-size: 5px 5px;
+}
+:root[data-theme="jazz-50s"] .ruler {
+  border-bottom: 2px solid var(--ink);
+}
+
+/* ───────── motown-60s: Hitsville, pinstripe suit ───────── */
+:root[data-theme="motown-60s"] {
+  --bg: #0d1830;
+  --panel: #14264a;
+  --panel-2: #1d3665;
+  --ink: #fff6dc;
+  --body: #dbe0ee;
+  --muted: #9db0d4;
+  --line: rgba(255, 246, 220, 0.09);
+  --line-2: rgba(255, 246, 220, 0.24);
+  --accent: #f5b800;
+  --drums: #f5b800;
+  --melodic: #7fd1a8;
+  --bass: #6fb0ff;
+  --bubble-me: #24407a;
+  --bubble-them: #f5b800;
+  --font:
+    "Avenir Next", "Gill Sans", "Trebuchet MS", "Helvetica Neue", sans-serif;
+  --mono: Menlo, "Courier New", monospace;
+  --r: 14px;
+  --on-accent: #1a1400;
+  --on-them: #1a1400;
+}
+:root[data-theme="motown-60s"] .transport,
+:root[data-theme="motown-60s"] .row .head,
+:root[data-theme="motown-60s"] .ruler,
+:root[data-theme="motown-60s"] .ruler .corner {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 246, 220, 0.05) 0 1px,
+    transparent 1px 6px
+  );
+}
+:root[data-theme="motown-60s"] .transport {
+  border-bottom: 3px solid var(--accent);
+}
+:root[data-theme="motown-60s"] .artist .dot {
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    #0d1830 0 2px,
+    var(--accent) 2.5px
+  );
+}
+:root[data-theme="motown-60s"] .region {
+  border-width: 2px;
+}
+
+/* ───────── psychedelic-60s: poster swirl ───────── */
+:root[data-theme="psychedelic-60s"] {
+  --bg: #1a0a2b;
+  --panel: #2a1245;
+  --panel-2: #3b1b5e;
+  --ink: #fff3d6;
+  --body: #ecd9f5;
+  --muted: #c4a6dc;
+  --line: rgba(255, 220, 255, 0.11);
+  --line-2: rgba(255, 220, 255, 0.3);
+  --accent: #ff5fae;
+  --drums: #ffb300;
+  --melodic: #b8ee3c;
+  --bass: #35d4d9;
+  --bubble-me: #4a2275;
+  --bubble-them: #ff5fae;
+  --font: "Trebuchet MS", "Marker Felt", Georgia, sans-serif;
+  --mono: "American Typewriter", Courier, monospace;
+  --r: 22px;
+  --on-accent: #26001a;
+  --on-them: #26001a;
+}
+:root[data-theme="psychedelic-60s"] .studio {
+  background:
+    radial-gradient(
+      circle at 15% 85%,
+      rgba(255, 95, 174, 0.18),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 85% 15%,
+      rgba(53, 212, 217, 0.15),
+      transparent 40%
+    ),
+    var(--bg);
+}
+:root[data-theme="psychedelic-60s"] .transport {
+  border-bottom: 3px solid transparent;
+  border-image: linear-gradient(
+      90deg,
+      #ff5fae,
+      #ffb300,
+      #b8ee3c,
+      #35d4d9,
+      #b07cff
+    )
+    1;
+}
+:root[data-theme="psychedelic-60s"] .artist .name {
+  font-style: italic;
+}
+:root[data-theme="psychedelic-60s"] .region {
+  border-width: 2px;
+  border-radius: 12px;
+}
+:root[data-theme="psychedelic-60s"] .lane {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      var(--line) 0 1px,
+      transparent 1px var(--bar-w)
+    ),
+    repeating-radial-gradient(
+      circle at 0 50%,
+      rgba(255, 95, 174, 0.05) 0 8px,
+      transparent 8px 16px
+    );
+}
+
+/* ───────── funk-70s: wood panel, orange-brown stripes ───────── */
+:root[data-theme="funk-70s"] {
+  --bg: #231509;
+  --panel: #36200f;
+  --panel-2: #4a2d16;
+  --ink: #fbe9c8;
+  --body: #e6cfa6;
+  --muted: #b9966a;
+  --line: rgba(251, 233, 200, 0.1);
+  --line-2: rgba(251, 233, 200, 0.26);
+  --accent: #f08a1c;
+  --drums: #f4b400;
+  --melodic: #9bc53d;
+  --bass: #e2562b;
+  --bubble-me: #523319;
+  --bubble-them: #b3470f;
+  --font: "Arial Rounded MT Bold", "Trebuchet MS", "Helvetica Neue", sans-serif;
+  --mono: "Courier New", Courier, monospace;
+  --r: 12px;
+  --on-accent: #231509;
+}
+:root[data-theme="funk-70s"] .transport {
+  border-bottom: 0;
+  box-shadow:
+    inset 0 -3px 0 #f08a1c,
+    inset 0 -6px 0 #f4b400,
+    inset 0 -9px 0 #b3470f;
+}
+:root[data-theme="funk-70s"] .row .head {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.12) 0 1px,
+    transparent 1px 5px
+  );
+}
+:root[data-theme="funk-70s"] .region {
+  border-width: 2px;
+}
+:root[data-theme="funk-70s"] .artist .dot {
+  background: var(--drums);
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+/* ───────── disco-70s: mirror ball, black and gold ───────── */
+:root[data-theme="disco-70s"] {
+  --bg: #0d0716;
+  --panel: #1a0f2b;
+  --panel-2: #2a1745;
+  --ink: #fff4d1;
+  --body: #e4d6f0;
+  --muted: #b19acb;
+  --line: rgba(255, 244, 209, 0.09);
+  --line-2: rgba(255, 244, 209, 0.26);
+  --accent: #d6218b;
+  --drums: #ffc83d;
+  --melodic: #4ee3c1;
+  --bass: #b57bff;
+  --bubble-me: #34195a;
+  --bubble-them: #b01a76;
+  --font: "Avenir Next", Futura, "Helvetica Neue", sans-serif;
+  --mono: Menlo, "Courier New", monospace;
+  --r: 16px;
+}
+:root[data-theme="disco-70s"] .studio {
+  background:
+    radial-gradient(rgba(255, 200, 61, 0.09) 1px, transparent 1.6px) 0 0 / 14px
+    14px,
+    var(--bg);
+}
+:root[data-theme="disco-70s"] .transport {
+  border-bottom: 2px solid var(--drums);
+  background: linear-gradient(90deg, #1a0f2b, #2a1745 50%, #1a0f2b);
+}
+:root[data-theme="disco-70s"] .artist .dot {
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #fff,
+    var(--drums) 45%,
+    #8a5a00
+  );
+  box-shadow: 0 0 10px rgba(255, 200, 61, 0.7);
+}
+:root[data-theme="disco-70s"] .region {
+  border-width: 2px;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 45%, transparent);
+}
+:root[data-theme="disco-70s"] .playhead {
+  box-shadow: 0 0 8px var(--accent);
+}
+
+/* ───────── rock-70s: tour poster, black leather, red ───────── */
+:root[data-theme="rock-70s"] {
+  --bg: #121110;
+  --panel: #1d1b19;
+  --panel-2: #2a2724;
+  --ink: #f1e8da;
+  --body: #cfc5b5;
+  --muted: #a39988;
+  --line: rgba(241, 232, 218, 0.08);
+  --line-2: rgba(241, 232, 218, 0.22);
+  --accent: #c8281f;
+  --drums: #e0a526;
+  --melodic: #7aa36b;
+  --bass: #c8794a;
+  --bubble-me: #2e2a26;
+  --bubble-them: #a8231b;
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Courier New", Courier, monospace;
+  --r: 2px;
+  --caps: uppercase;
+  --track: 0.06em;
+  --tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-theme="rock-70s"] .transport,
+:root[data-theme="rock-70s"] .row .head {
+  background-image: var(--tex);
+}
+:root[data-theme="rock-70s"] .artist .name {
+  font-family: Impact, "Arial Narrow Bold", "Helvetica Neue", sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+}
+:root[data-theme="rock-70s"] .transport {
+  border-bottom: 3px solid var(--accent);
+}
+:root[data-theme="rock-70s"] .region {
+  border-width: 2px;
+  background-image: var(--tex);
+}
+
+/* ───────── synthwave-80s: neon, scanlines, grid ───────── */
+:root[data-theme="synthwave-80s"] {
+  --bg: #0f0826;
+  --panel: #1a0f3d;
+  --panel-2: #2a1a5e;
+  --ink: #f6eaff;
+  --body: #d2c4f0;
+  --muted: #a090d0;
+  --line: rgba(255, 70, 190, 0.16);
+  --line-2: rgba(0, 229, 255, 0.34);
+  --accent: #e0166f;
+  --drums: #ffd319;
+  --melodic: #00e5ff;
+  --bass: #b86bff;
+  --bubble-me: #2e1a66;
+  --bubble-them: #b3125d;
+  --font: "Avenir Next Condensed", Futura, "Helvetica Neue", sans-serif;
+  --mono: Menlo, "Courier New", monospace;
+  --r: 4px;
+  --caps: uppercase;
+  --track: 0.08em;
+}
+:root[data-theme="synthwave-80s"] .studio {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.18) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(var(--bg) 55%, #2a0a4a);
+}
+:root[data-theme="synthwave-80s"] .transport {
+  border-bottom: 2px solid #00e5ff;
+  box-shadow: 0 2px 14px rgba(0, 229, 255, 0.35);
+}
+:root[data-theme="synthwave-80s"] .artist .name {
+  text-shadow: 0 0 10px rgba(255, 70, 190, 0.8);
+}
+:root[data-theme="synthwave-80s"] .artist .dot {
+  background: #ffd319;
+  box-shadow: 0 0 10px #ffd319;
+}
+:root[data-theme="synthwave-80s"] .region {
+  border-width: 2px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
+}
+:root[data-theme="synthwave-80s"] .playhead {
+  background: #00e5ff;
+  box-shadow: 0 0 10px #00e5ff;
+}
+:root[data-theme="synthwave-80s"] .lane {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      var(--line) 0 1px,
+      transparent 1px var(--bar-w)
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 229, 255, 0.07) 0 1px,
+      transparent 1px 14px
+    );
+}
+
+/* ───────── golden-era-90s: SP-1200 / MPC grey, cassette, amber LCD ───────── */
+:root[data-theme="golden-era-90s"] {
+  --bg: #1c1a17;
+  --panel: #2c2a26;
+  --panel-2: #3c3934;
+  --ink: #efe9dc;
+  --body: #cdc6b6;
+  --muted: #aaa393;
+  --line: rgba(239, 233, 220, 0.09);
+  --line-2: rgba(239, 233, 220, 0.24);
+  --accent: #c8321f;
+  --drums: #e8a42a;
+  --melodic: #6fae5a;
+  --bass: #c9863a;
+  --bubble-me: #3a362f;
+  --bubble-them: #a8431f;
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Courier New", Courier, monospace;
+  --r: 3px;
+  --tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-theme="golden-era-90s"] .transport,
+:root[data-theme="golden-era-90s"] .row .head {
+  background-image: var(--tex);
+}
+:root[data-theme="golden-era-90s"] .controls button,
+:root[data-theme="golden-era-90s"] .mini-btn {
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.18),
+    0 2px 0 #000;
+}
+:root[data-theme="golden-era-90s"] .bpm,
+:root[data-theme="golden-era-90s"] .transport .key {
+  font-family: var(--mono);
+  color: #ffb938;
+  background: #14100a;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid #000;
+}
+:root[data-theme="golden-era-90s"] .bpm b {
+  color: #ffb938;
+}
+:root[data-theme="golden-era-90s"] .transport {
+  border-bottom: 3px solid #000;
+  box-shadow: inset 0 -1px var(--line-2);
+}
+:root[data-theme="golden-era-90s"] .artist .dot {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #000 0 2px,
+    #efe9dc 2.5px 5px,
+    #c8321f 5.5px
+  );
+  width: 16px;
+  height: 16px;
+}
+:root[data-theme="golden-era-90s"] .region {
+  border-width: 2px;
+  border-radius: 2px;
+}
+
+/* ───────── y2k-2000s: chrome, translucent plastic (light) ───────── */
+:root[data-theme="y2k-2000s"] {
+  color-scheme: light;
+  --bg: #cfe2f3;
+  --panel: #e8f1fa;
+  --panel-2: #f6fafe;
+  --ink: #0b2545;
+  --body: #1f3b60;
+  --muted: #4a6485;
+  --line: rgba(11, 37, 69, 0.1);
+  --line-2: rgba(11, 37, 69, 0.28);
+  --accent: #0a62d6;
+  --drums: #b36b00;
+  --melodic: #1f9d55;
+  --bass: #7a3fe0;
+  --bubble-me: #d8e7f7;
+  --bubble-them: #0a62d6;
+  --font: Verdana, "Trebuchet MS", Tahoma, sans-serif;
+  --mono: "Lucida Console", Monaco, "Courier New", monospace;
+  --r: 14px;
+}
+:root[data-theme="y2k-2000s"] .studio {
+  background: linear-gradient(160deg, #e3f0fb, #b9d4ee 60%, #d8c8f0);
+}
+:root[data-theme="y2k-2000s"] .transport,
+:root[data-theme="y2k-2000s"] .ruler,
+:root[data-theme="y2k-2000s"] .ruler .corner {
+  background: linear-gradient(#fbfdff, #d3e3f3 50%, #c4d8ee 51%, #dbe8f6);
+}
+:root[data-theme="y2k-2000s"] .row .head {
+  background: linear-gradient(90deg, #f7fbff, #dde9f6);
+}
+:root[data-theme="y2k-2000s"] .track:hover .head,
+:root[data-theme="y2k-2000s"] .track.open .head {
+  background: linear-gradient(90deg, #ffffff, #c9dcf0);
+}
+:root[data-theme="y2k-2000s"] .controls button,
+:root[data-theme="y2k-2000s"] .mini-btn {
+  background: linear-gradient(#ffffff, #dbe8f6 50%, #c3d6ec 51%, #e4eef9);
+  box-shadow: 0 1px 2px rgba(11, 37, 69, 0.3);
+}
+:root[data-theme="y2k-2000s"] .controls button[aria-pressed="true"],
+:root[data-theme="y2k-2000s"] .controls button.on,
+:root[data-theme="y2k-2000s"] .mini-btn[aria-pressed="true"] {
+  background: linear-gradient(#5aa0f5, #0a62d6 50%, #0850b0 51%, #2f7be0);
+}
+:root[data-theme="y2k-2000s"] .region {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.5), transparent 50%),
+    color-mix(in srgb, var(--c) 30%, #fff);
+  box-shadow: 0 1px 3px rgba(11, 37, 69, 0.3);
+}
+:root[data-theme="y2k-2000s"] .artist .dot {
+  background: radial-gradient(circle at 35% 30%, #fff, #7ab6ff 40%, #0a62d6);
+}
+:root[data-theme="y2k-2000s"] .transport {
+  border-bottom-color: #8fb0d4;
+}
+
+/* ───────── trap-2010s: black, purple haze, gold ───────── */
+:root[data-theme="trap-2010s"] {
+  --bg: #08070b;
+  --panel: #121017;
+  --panel-2: #1c1824;
+  --ink: #f4f1fa;
+  --body: #cbc5d8;
+  --muted: #8f87a3;
+  --line: rgba(244, 241, 250, 0.07);
+  --line-2: rgba(244, 241, 250, 0.2);
+  --accent: #8a3ffc;
+  --drums: #f2c230;
+  --melodic: #ff4d6d;
+  --bass: #3fd0a8;
+  --bubble-me: #1f1b2b;
+  --bubble-them: #7a2fe0;
+  --font: "Helvetica Neue", "Arial Black", Helvetica, Arial, sans-serif;
+  --mono: Menlo, "Courier New", monospace;
+  --r: 2px;
+  --caps: uppercase;
+  --track: 0.1em;
+}
+:root[data-theme="trap-2010s"] .studio {
+  background:
+    radial-gradient(
+      ellipse at 100% 0,
+      rgba(138, 63, 252, 0.18),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 0 100%,
+      rgba(242, 194, 48, 0.06),
+      transparent 50%
+    ),
+    var(--bg);
+}
+:root[data-theme="trap-2010s"] .transport {
+  border-bottom: 1px solid #8a3ffc;
+}
+:root[data-theme="trap-2010s"] .artist .name {
+  font-weight: 800;
+}
+:root[data-theme="trap-2010s"] .artist .dot {
+  border-radius: 0;
+  transform: rotate(45deg);
+  background: var(--drums);
+}
+:root[data-theme="trap-2010s"] .region {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c) 22%, #0c0a10);
+}
+:root[data-theme="trap-2010s"] .playhead {
+  background: var(--drums);
+}
+
+/* ───────── modern-2020s: clean, minimal, light ───────── */
+:root[data-theme="modern-2020s"] {
+  color-scheme: light;
+  --bg: #f3f3f6;
+  --panel: #ffffff;
+  --panel-2: #ececf1;
+  --ink: #15151a;
+  --body: #3b3b45;
+  --muted: #666673;
+  --line: rgba(21, 21, 26, 0.07);
+  --line-2: rgba(21, 21, 26, 0.16);
+  --accent: #4f46e5;
+  --drums: #d97706;
+  --melodic: #16a34a;
+  --bass: #2563eb;
+  --bubble-me: #ececf1;
+  --bubble-them: #4f46e5;
+  --font:
+    ui-sans-serif, system-ui, -apple-system, "Inter", "Helvetica Neue",
+    sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 12px;
+}
+:root[data-theme="modern-2020s"] .transport {
+  border-bottom-color: var(--line);
+}
+:root[data-theme="modern-2020s"] .controls button,
+:root[data-theme="modern-2020s"] .mini-btn {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(21, 21, 26, 0.08);
+}
+:root[data-theme="modern-2020s"] .controls button[aria-pressed="true"],
+:root[data-theme="modern-2020s"] .controls button.on,
+:root[data-theme="modern-2020s"] .mini-btn[aria-pressed="true"] {
+  background: var(--accent);
+}
+:root[data-theme="modern-2020s"] .region {
+  background: color-mix(in srgb, var(--c) 18%, #fff);
+  border-radius: 8px;
+  border-width: 1.5px;
+}
+
+/* ───────── classical: parchment, serif, gold (light) ───────── */
+:root[data-theme="classical"] {
+  color-scheme: light;
+  --bg: #ede0c0;
+  --panel: #f6ecd2;
+  --panel-2: #e9dab4;
+  --ink: #2a1d0f;
+  --body: #41301c;
+  --muted: #6e5a3c;
+  --line: rgba(42, 29, 15, 0.12);
+  --line-2: rgba(42, 29, 15, 0.3);
+  --accent: #7d5a0e;
+  --drums: #9a5b12;
+  --melodic: #4a6b32;
+  --bass: #5a3a78;
+  --bubble-me: #e3d3a9;
+  --bubble-them: #6b4a0c;
+  --font: Georgia, "Palatino Linotype", Palatino, "Times New Roman", serif;
+  --mono: "Courier New", Courier, monospace;
+  --r: 2px;
+  --tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-theme="classical"] .studio {
+  background: var(--tex), var(--bg);
+}
+:root[data-theme="classical"] .transport,
+:root[data-theme="classical"] .row .head {
+  background-image: var(--tex);
+}
+:root[data-theme="classical"] .transport {
+  border-bottom: 3px double var(--accent);
+}
+:root[data-theme="classical"] .artist .name {
+  font-style: italic;
+  font-size: 16px;
+}
+:root[data-theme="classical"] .lane {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      var(--line-2) 0 1px,
+      transparent 1px var(--bar-w)
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 8px,
+      rgba(42, 29, 15, 0.1) 8px 9px
+    );
+}
+:root[data-theme="classical"] .region {
+  background: color-mix(in srgb, var(--c) 22%, #f6ecd2);
+  border-width: 1.5px;
+}
+
+/* ───────── An artist palette over a theme (beat.look, scene.js) ─────────
+   The palette replaces the colour tokens, so surfaces a theme painted with
+   fixed colours follow the tokens instead; otherwise light buttons would
+   carry the palette's light text. Shapes, borders and the theme's --tex
+   texture stay; fixed gradients go. */
+:root[data-look] .studio {
+  background-color: var(--bg);
+  background-image: var(--tex, none);
+}
+:root[data-look] .row .head,
+:root[data-look] .transport,
+:root[data-look] .ruler,
+:root[data-look] .ruler .corner {
+  background-color: var(--panel);
+  background-image: var(--tex, none);
+}
+:root[data-look] .controls button,
+:root[data-look] .mini-btn {
+  background-color: var(--panel-2);
+  background-image: none;
+  color: var(--ink);
+}
+:root[data-look] .controls button[aria-pressed="true"],
+:root[data-look] .controls button.on,
+:root[data-look] .mini-btn[aria-pressed="true"] {
+  background-color: var(--accent);
+  background-image: none;
+  color: var(--on-accent, #fff);
+}
+:root[data-look] .track:hover .head,
+:root[data-look] .track.open .head {
+  background-color: var(--panel-2);
+  background-image: none;
+}
+:root[data-look] .card .row .head {
+  background-color: color-mix(in srgb, var(--c) 14%, var(--panel));
+}
+:root[data-look] .region {
+  background-color: color-mix(in srgb, var(--c) 28%, var(--panel));
+  background-image: none;
+}

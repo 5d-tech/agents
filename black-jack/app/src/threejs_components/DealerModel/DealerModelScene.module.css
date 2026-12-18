@@ -1,0 +1,269 @@
+.studio {
+  position: relative;
+  min-height: 760px;
+  height: 100svh;
+  overflow: hidden;
+  color: #e8e1d3;
+  background: radial-gradient(
+    ellipse at 57% 42%,
+    #424640 0%,
+    #272d29 39%,
+    #141d19 85%
+  );
+}
+.header {
+  position: absolute;
+  z-index: 2;
+  top: 35px;
+  left: 42px;
+  right: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.back {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #e8e1d3;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 24px;
+  padding: 8px 0;
+}
+.back span {
+  font-size: 15px;
+  letter-spacing: 0.2em;
+}
+.edition,
+.eyebrow,
+.annotation > span,
+.swatches span,
+.hint {
+  font-family: Arial, sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+}
+.edition {
+  color: #b3b6a8;
+}
+.intro {
+  position: absolute;
+  top: 27%;
+  left: 7%;
+  z-index: 1;
+  pointer-events: none;
+}
+.eyebrow {
+  color: #c8ad7d;
+  margin-bottom: 25px;
+}
+.intro h1 {
+  font-weight: normal;
+  font-size: clamp(38px, 4.9vw, 76px);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  margin: 0;
+  outline: none;
+}
+.intro h1 em {
+  color: #d9bf8d;
+  font-weight: normal;
+}
+.description {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #a9b0a5;
+  margin: 28px 0;
+}
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 37px;
+}
+.swatches i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid #ffffff26;
+  background: #121318;
+}
+.swatches i:nth-child(2) {
+  background: #3d2219;
+}
+.swatches i:nth-child(3) {
+  background: #b99a60;
+}
+.swatches span {
+  margin-left: 7px;
+  color: #979d91;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+.canvas {
+  position: absolute;
+  inset: 90px 9% 130px 29%;
+  touch-action: none;
+}
+.annotation {
+  position: absolute;
+  right: 3.5%;
+  top: 45%;
+  text-align: right;
+  pointer-events: none;
+}
+.annotation > span {
+  font-size: 8px;
+  color: #b29b75;
+}
+.annotation p {
+  color: #989f92;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.footer {
+  position: absolute;
+  left: 42px;
+  right: 42px;
+  bottom: 28px;
+  border-top: 1px solid #bec6b423;
+  padding-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.controls,
+.rigControls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.controls button,
+.rigControls button,
+.rigControls select {
+  border: 1px solid #c2c8b332;
+  background: transparent;
+  color: #adb3a6;
+  padding: 10px 14px;
+  font:
+    11px Arial,
+    sans-serif;
+  border-radius: 3px;
+  cursor: pointer;
+  text-transform: capitalize;
+}
+.controls button[aria-pressed="true"],
+.rigControls button[aria-pressed="true"] {
+  background: #dfd3b6;
+  color: #1e2922;
+  border-color: #dfd3b6;
+}
+.controls button:hover,
+.rigControls button:hover {
+  border-color: #cbbb97;
+}
+.rigControls {
+  gap: 14px;
+}
+.rigControls label {
+  font:
+    10px Arial,
+    sans-serif;
+  color: #909b8c;
+}
+.rigControls select {
+  margin-left: 8px;
+  background: #202b24;
+}
+.hint {
+  color: #84917f;
+  letter-spacing: 0.13em;
+  font-size: 8px;
+}
+.hint span {
+  padding: 0 6px;
+}
+.studio button:focus-visible,
+.studio select:focus-visible {
+  outline: 2px solid #e5c99b;
+  outline-offset: 5px;
+}
+.unavailable {
+  padding: 25px;
+  color: #eadcc4;
+  font-size: 16px;
+}
+@media (max-width: 1000px) {
+  .annotation {
+    display: none;
+  }
+  .intro {
+    left: 5%;
+  }
+  .canvas {
+    right: 0;
+    left: 29%;
+  }
+  .hint {
+    width: 100%;
+    text-align: center;
+    margin: 0;
+  }
+  .footer {
+    gap: 14px;
+  }
+  .swatches span {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .studio {
+    min-height: 850px;
+  }
+  .header {
+    top: 18px;
+    left: 22px;
+    right: 22px;
+  }
+  .edition {
+    font-size: 7px;
+  }
+  .back span {
+    font-size: 12px;
+  }
+  .intro {
+    left: 25px;
+    top: 105px;
+  }
+  .intro h1 {
+    font-size: 39px;
+  }
+  .eyebrow {
+    font-size: 8px;
+    margin-bottom: 12px;
+  }
+  .description,
+  .swatches {
+    display: none;
+  }
+  .canvas {
+    inset: 235px 0 170px;
+  }
+  .footer {
+    left: 20px;
+    right: 20px;
+    bottom: 22px;
+    justify-content: center;
+    padding-top: 16px;
+  }
+  .rigControls {
+    justify-content: center;
+  }
+  .controls button {
+    padding: 9px 14px;
+  }
+}

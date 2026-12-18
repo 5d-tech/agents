@@ -1,0 +1,22 @@
+{
+  "name": "@agency/chalk",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./dev/*": "./dev/*.ts",
+    "./font.json": "./src/font.json"
+  },
+  "scripts": {
+    "build": "bun scripts/build-embed.ts",
+    "font": "bun scripts/build-font.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.3",
+    "playwright-core": "1.64.1",
+    "typescript": "^6.0.3"
+  }
+}

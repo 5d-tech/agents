@@ -1,0 +1,6 @@
+# Packed agents and the lock written on publish.
+*.ai
+ai.lock.json
+# Eval runs (bun dev/eval.ts evals/<run>) and dev screenshots (dev/shoot.ts).
+evals/
+dev/shots/

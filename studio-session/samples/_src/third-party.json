@@ -1,0 +1,258 @@
+[
+  {
+    "group": "kick",
+    "file": "kick-acoustic-1.wav",
+    "description": "punchy acoustic kick, medium hit, tight room",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ks_vl4_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/kick/kick_vl4_rr1.wav"
+  },
+  {
+    "group": "kick",
+    "file": "kick-acoustic-2.wav",
+    "description": "hard acoustic kick, big beater click",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ks_vl6_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/kick/kick_vl6_rr1.wav"
+  },
+  {
+    "group": "kick",
+    "file": "kick-acoustic-3.wav",
+    "description": "soft, round acoustic kick, mellow",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ks_vl2_rr2.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/kick/kick_vl2_rr2.wav"
+  },
+  {
+    "group": "snare",
+    "file": "snare-acoustic-1.wav",
+    "description": "medium acoustic snare, crisp with natural ring",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/sc_vl4_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/snare/snare_vl4_rr1.wav"
+  },
+  {
+    "group": "snare",
+    "file": "snare-acoustic-2.wav",
+    "description": "hard, loud acoustic snare",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/sc_vl6_rr2.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/snare/snare_vl6_rr2.wav"
+  },
+  {
+    "group": "snare",
+    "file": "snare-acoustic-3.wav",
+    "description": "soft, dry acoustic snare for lo-fi and boom bap",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/sc_vl2_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/snare/snare_vl2_rr1.wav"
+  },
+  {
+    "group": "clap",
+    "file": "clap-room-1.wav",
+    "description": "natural hand clap, roomy",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Claps/Clap_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/claps/Clap_rr1.wav"
+  },
+  {
+    "group": "clap",
+    "file": "clap-room-2.wav",
+    "description": "natural hand clap, slightly tighter",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Claps/Clap_rr3.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/claps/Clap_rr3.wav"
+  },
+  {
+    "group": "clap",
+    "file": "clap-room-3.wav",
+    "description": "natural hand clap, short",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Claps/Clap_rr5.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/claps/Clap_rr5.wav"
+  },
+  {
+    "group": "hat",
+    "file": "hat-closed-1.wav",
+    "description": "closed acoustic hat, medium, clean tick",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/hc_vl3_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/hihat-closed/hihat-closed_vl3_rr1.wav"
+  },
+  {
+    "group": "hat",
+    "file": "hat-closed-2.wav",
+    "description": "closed acoustic hat, soft, subtle",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/hc_vl1_rr2.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/hihat-closed/hihat-closed_vl1_rr2.wav"
+  },
+  {
+    "group": "hat",
+    "file": "hat-tight-1.wav",
+    "description": "tight, bright hat chick, good for fast rolls",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ht_vl4_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/hihat-tight/hihat-tight_vl4_rr1.wav"
+  },
+  {
+    "group": "hat",
+    "file": "hat-tight-2.wav",
+    "description": "tight, softer hat",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ht_vl2_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/hihat-tight/hihat-tight_vl2_rr1.wav"
+  },
+  {
+    "group": "openhat",
+    "file": "openhat-acoustic-1.wav",
+    "description": "open acoustic hat, medium wash",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ho_vl2_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/hihat-open/hihat-open_vl2_rr1.wav"
+  },
+  {
+    "group": "openhat",
+    "file": "openhat-acoustic-2.wav",
+    "description": "open acoustic hat, loud, long sizzle",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ho_vl4_rr2.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/hihat-open/hihat-open_vl4_rr2.wav"
+  },
+  {
+    "group": "rim",
+    "file": "rim-sidestick-1.wav",
+    "description": "cross-stick rim click, warm woody",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ss_vl3_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/sidestick/sidestick_vl3_rr1.wav"
+  },
+  {
+    "group": "rim",
+    "file": "rim-sidestick-2.wav",
+    "description": "soft cross-stick, dry",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/ss_vl1_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/sidestick/sidestick_vl1_rr1.wav"
+  },
+  {
+    "group": "rim",
+    "file": "rim-shot-1.wav",
+    "description": "snare rimshot, sharp and cracking",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/tree/master/Samples/oh_mic/se_vl3_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/gogodze-kit/snare-rimshot/snare-rimshot_vl3_rr1.wav"
+  },
+  {
+    "group": "crash",
+    "file": "crash-1.wav",
+    "description": "short bright crash",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Clash%20Cymbals%201/cymbal_crash1_short1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/clash-cymbals-1/cymbal_crash1_short1.wav"
+  },
+  {
+    "group": "crash",
+    "file": "crash-2.wav",
+    "description": "medium crash, long shimmering decay",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Clash%20Cymbals%201/cymbal_crash1_mf1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/clash-cymbals-1/cymbal_crash1_mf1.wav"
+  },
+  {
+    "group": "crash",
+    "file": "crash-3.wav",
+    "description": "darker crash, soft attack",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Clash%20Cymbals%202/cymbal_crash2_mp1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/drums/clash-cymbals-2/cymbal_crash2_mp1.wav"
+  },
+  {
+    "group": "perc",
+    "file": "perc-cowbell-1.wav",
+    "description": "classic cowbell clank",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Cowbells/Cowbell1_Normal_v3_rr1_Mid.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/cowbells/Cowbell1_Normal_v3_rr1_Mid.wav"
+  },
+  {
+    "group": "perc",
+    "file": "perc-conga-1.wav",
+    "description": "open conga hit, warm",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Membranophones/Struck%20Membranophones/Conga/Conga_HitN_v2_rr1_Sum.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/conga/Conga_HitN_v2_rr1_Sum.wav"
+  },
+  {
+    "group": "perc",
+    "file": "perc-woodblock-1.wav",
+    "description": "sharp woodblock click",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Woodblock/wood_click_ff.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/woodblock/wood_click_ff.wav"
+  },
+  {
+    "group": "perc",
+    "file": "perc-shaker-1.wav",
+    "description": "short shaker shake, bright",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerDouble_Down_rr1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/shaker-small/Mid_ShakerDouble_Down_rr1.wav"
+  },
+  {
+    "group": "perc",
+    "file": "perc-tambourine-1.wav",
+    "description": "tambourine hit with jingle tail",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Tambourine%201/Tamb1_Hit_v2_rr1_Mid.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/tambourine-1/Tamb1_Hit_v2_rr1_Mid.wav"
+  },
+  {
+    "group": "perc",
+    "file": "perc-claves-1.wav",
+    "description": "claves click, dry and woody",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Claves/Claves1_Hit_v3_rr1_Mid.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/percussion/claves/Claves1_Hit_v3_rr1_Mid.wav"
+  },
+  {
+    "group": "fx",
+    "file": "fx-zap-1.wav",
+    "description": "electric zap with a sizzling tail, a short transition hit",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Percussion/zap1_v1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/fx/vsco2-zap1/zap1_v1.wav"
+  },
+  {
+    "group": "fx",
+    "file": "fx-zap-3.wav",
+    "description": "longer electric zap, about 2.4 seconds",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VSCO-2-CE/tree/master/Percussion/zap3_v1.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/fx/vsco2-zap3/zap3_v1.wav"
+  },
+  {
+    "group": "fx",
+    "file": "fx-impact-1.wav",
+    "description": "deep low boom impact, drop hit",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/sci-fi-sounds#Audio/lowFrequency_explosion_000.ogg",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/fx/kenney-sci-fi-sounds/lowFrequency_explosion_000.wav"
+  },
+  {
+    "group": "fx",
+    "file": "fx-siren-1.wav",
+    "description": "short siren-style whistle, about 2 seconds",
+    "license": "CC0-1.0",
+    "source": "https://github.com/sgossner/VCSL/tree/master/Aerophones/Free%20Aerophones/Siren/Main_SirenWhistle-005.wav",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/fx/siren/Main_SirenWhistle-005.wav"
+  },
+  {
+    "group": "fx",
+    "file": "fx-laser-1.wav",
+    "description": "big sci-fi laser shot, under a second",
+    "license": "CC0-1.0",
+    "source": "https://kenney.nl/assets/sci-fi-sounds#Audio/laserLarge_001.ogg",
+    "from": "https://huggingface.co/datasets/cueharbor/sound-library/resolve/main/one-shots/fx/kenney-sci-fi-sounds/laserLarge_001.wav"
+  }
+]

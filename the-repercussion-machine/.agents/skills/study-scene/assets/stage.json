@@ -1,0 +1,40 @@
+{
+  "suggestions": [
+    "What do you see in my library so far?",
+    "What if the northern kingdoms had no iron?",
+    "Where is my world weakest?"
+  ],
+  "shelves": {
+    "repercussion": {
+      "binding": "red",
+      "editable": true,
+      "note": "Click a book to write your lore in it."
+    },
+    "lore": {
+      "binding": "green",
+      "editable": false,
+      "note": "The Lore Library holds the Scholar's reports. Click one to read it."
+    }
+  },
+  "notes": {
+    "readOnly": "This study is closed. You can read, but not write.",
+    "saving": "Saving your writing…"
+  },
+  "report": {
+    "button": "✒ Request a cohesion report",
+    "said": "Please write a cohesion report on the library."
+  },
+  "voice": { "lettersPerSecond": 52 },
+  "reactions": {
+    "userInput": [
+      { "nod": true },
+      { "expression": "pondering", "thought": true, "motes": "surge" }
+    ],
+    "swapStart": [
+      { "startle": true },
+      { "pose": "profile", "facing": "right", "expression": "surprised" }
+    ],
+    "swapEnd": [{ "pose": "auto", "expression": "neutral" }],
+    "bookPicked": [{ "nod": true }, { "gesture": "right" }]
+  }
+}

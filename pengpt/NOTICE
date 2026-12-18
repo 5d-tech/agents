@@ -1,0 +1,25 @@
+pengpt (this example agent)
+
+This agent runs PenGPT, by Sam Greydanus (2026):
+  https://github.com/greydanus/pengpt
+  https://greydanus.github.io/2026/11/12/pengpt/
+PenGPT is licensed under the Apache License, Version 2.0.
+
+From PenGPT, in this folder:
+
+- src/pen/pen.ts, src/pen/words.ts, src/pen/kernel.ts and src/pen/npz.ts are
+  a TypeScript port of the inference code in PenGPT's web/index.html
+  (itself inference/pen.py in JavaScript). Changed: typed, split into
+  modules, read from a file with node:zlib in place of a browser fetch, the
+  live controls of the demo page left out, and a drawing given stroke by
+  stroke.
+- The base64 WebAssembly module in src/pen/kernel.ts is PenGPT's
+  web/matvec.wat, assembled, unchanged.
+- tests/fixtures/tiny.model.npz and tests/fixtures/tiny.model.json are
+  PenGPT's test fixture, unchanged.
+- weights/pengpt.npz (fetched by scripts/weights.ts from PenGPT's release
+  models-2026-11-16, not kept in git, shipped in the packed agent) holds
+  PenGPT's handwriting model, its drawing model, and the reader of typed
+  words of its web demo: the text tower of TinyCLIP (MIT licence) with a
+  linear layer tuned to give the vectors of SigLIP 2
+  (google/siglip2-so400m-patch14-224, Apache 2.0).

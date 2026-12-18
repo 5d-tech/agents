@@ -1,0 +1,212 @@
+[
+  {
+    "path": "index",
+    "section": "Docs",
+    "title": "Welcome",
+    "description": ""
+  },
+  {
+    "path": "concepts/what-is-an-agent",
+    "section": "Concepts",
+    "title": "What is an agent?",
+    "description": "The parts of an agent, and which of them the platform supplies."
+  },
+  {
+    "path": "concepts/pic",
+    "section": "Concepts",
+    "title": "Personal Intelligence and Context (PIC)",
+    "description": "How an agent uses your models, memory and connected accounts, and how you control what it can do."
+  },
+  {
+    "path": "concepts/scenes",
+    "section": "Concepts",
+    "title": "Scenes",
+    "description": "A more expressive medium than a conversation, for richer and more interactive experiences with a model."
+  },
+  {
+    "path": "concepts/open-protocols",
+    "section": "Concepts",
+    "title": "Open protocols",
+    "description": "Why Agency is built on two open protocols, and what they add to the standards that already exist."
+  },
+  {
+    "path": "tutorials/first-agent",
+    "section": "Tutorials",
+    "title": "Create your first agent",
+    "description": "Create an agent, run it on your machine, and get a reply from it."
+  },
+  {
+    "path": "tutorials/model",
+    "section": "Tutorials",
+    "title": "Make it smart",
+    "description": "See how your agent uses a model, and shape what the model knows."
+  },
+  {
+    "path": "tutorials/permissions",
+    "section": "Tutorials",
+    "title": "Let it do things",
+    "description": "Give your agent web search, and see who decides whether it may use it."
+  },
+  {
+    "path": "tutorials/scene",
+    "section": "Tutorials",
+    "title": "Give it a world",
+    "description": "Build an agent with a scene, an interface of its own where you and the model both act."
+  },
+  {
+    "path": "tutorials/ollama",
+    "section": "Tutorials",
+    "title": "Run an agent offline with Ollama",
+    "description": "Connect an AEX profile to a model on your machine, then disconnect from the internet and ask the agent a question."
+  },
+  {
+    "path": "tutorials/remote-agent",
+    "section": "Tutorials",
+    "title": "Host a remote agent",
+    "description": "Run a Portal agent on your own server and sign people in to your service with OAuth."
+  },
+  {
+    "path": "sdks",
+    "section": "Build",
+    "title": "Choose a shape",
+    "description": "Decide what kind of agent to build, and which SDK to build it with."
+  },
+  {
+    "path": "sdks/scene-loop",
+    "section": "Build",
+    "title": "scene-loop",
+    "description": "The SDK for agents with a scene. You write the state, the views and the events, and the loop does the rest."
+  },
+  {
+    "path": "sdks/axe-kit",
+    "section": "Build",
+    "title": "\"@5d-tech/agent-core\"",
+    "description": "Connect a running axe agent to the host's models, tools, session files, and approvals."
+  },
+  {
+    "path": "sdks/pic-kit",
+    "section": "Build",
+    "title": "\"@pic-protocol/core\"",
+    "description": "Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions."
+  },
+  {
+    "path": "sdks/portal-protocol",
+    "section": "Build",
+    "title": "\"@portal-protocol/core\"",
+    "description": "Build Portal clients and serve agents with a TypeScript session engine and event stream."
+  },
+  {
+    "path": "sdks/axe-protocol",
+    "section": "Build",
+    "title": "\"@axe-protocol/core\"",
+    "description": "Build Node.js tooling that parses axe manifests and creates, validates, or unpacks agent files."
+  },
+  {
+    "path": "cli/aex",
+    "section": "CLI",
+    "title": "aex",
+    "description": "Create, run, check and publish agents from the command line."
+  },
+  {
+    "path": "cli/architecture",
+    "section": "CLI",
+    "title": "AEX architecture",
+    "description": "Follow a local launch from profile selection to a running agent, and see where Portal, axe and PIC fit together."
+  },
+  {
+    "path": "cli/own-model",
+    "section": "CLI",
+    "title": "Configure PIC profiles",
+    "description": "Use Agency, configure your own providers, combine the two or connect a custom PIC implementation."
+  },
+  {
+    "path": "protocols/portal",
+    "section": "Portal",
+    "title": "Overview",
+    "description": "How a client talks to an agent over HTTP and Server-Sent Events."
+  },
+  {
+    "path": "protocols/portal/client-server",
+    "section": "Portal",
+    "title": "Connect a client and server",
+    "description": "Run an echo agent and talk to it, with no model and no virtual machine."
+  },
+  {
+    "path": "protocols/portal/authentication",
+    "section": "Portal",
+    "title": "Authentication",
+    "description": "How a remote Portal agent signs a person in to its own service with OAuth."
+  },
+  {
+    "path": "protocols/portal/sequences",
+    "section": "Portal",
+    "title": "Common event sequences",
+    "description": "Follow HTTP commands and streamed events through a turn, a wait, a scene, and recovery."
+  },
+  {
+    "path": "protocols/portal/events",
+    "section": "Portal",
+    "title": "Event reference",
+    "description": "Every Portal event and what clients should do with it."
+  },
+  {
+    "path": "protocols/portal/scenes",
+    "section": "Portal",
+    "title": "Scenes",
+    "description": "What a scene is on the wire, from the offer to its removal."
+  },
+  {
+    "path": "protocols/axe",
+    "section": "axe",
+    "title": "axe",
+    "description": "Package, start, and run an agent with a standard host contract."
+  },
+  {
+    "path": "protocols/axe/manifest",
+    "section": "axe",
+    "title": "Manifest and packaging",
+    "description": "Declare the entrypoint and package only what the agent needs at runtime."
+  },
+  {
+    "path": "protocols/axe/runtime",
+    "section": "axe",
+    "title": "Runtime APIs",
+    "description": "Discover what the host gives the running agent through PIC."
+  },
+  {
+    "path": "protocols/axe/approvals",
+    "section": "axe",
+    "title": "Approvals",
+    "description": "Follow a runtime call from a permission request through approval and execution."
+  },
+  {
+    "path": "agency",
+    "section": "Agency",
+    "title": "Agency",
+    "description": "What Agency is, what it adds to the open protocols, and what is specific to it."
+  },
+  {
+    "path": "agency/capabilities",
+    "section": "Agency",
+    "title": "What an agent can do",
+    "description": "The capabilities an agent has on Agency, and where each one is documented."
+  },
+  {
+    "path": "agency/models",
+    "section": "Agency",
+    "title": "Agency models",
+    "description": "Model IDs served by Agency's broker and how to select them for an agent."
+  },
+  {
+    "path": "agency/publish",
+    "section": "Agency",
+    "title": "Publish to the index",
+    "description": "Put a version of your agent on Agency, and choose who can see it and run it."
+  },
+  {
+    "path": "faq",
+    "section": "Docs",
+    "title": "FAQ",
+    "description": "Short answers to common questions about Agency, Portal, axe and the aex kit."
+  }
+]

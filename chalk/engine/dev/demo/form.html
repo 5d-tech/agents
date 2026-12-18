@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A busy form, with a board over it</title>
+<script src="stand-in.js"></script>
+<script src="../../../skills/chalk/assets/chalk.js"></script>
+<script>Chalk.attach(scene);</script>
+<style>
+  /* Page CSS that would break a component that isn't isolated. */
+  * { font-family: Georgia, serif; box-sizing: content-box; }
+  div { border: 3px solid hotpink; padding: 12px; }
+  canvas { display: none; }
+  button { background: crimson; color: white; width: 200px; }
+  body { margin: 0; background: #f4f1ea; color: #222; }
+  main { max-width: 640px; margin: 24px auto; }
+  label { display: block; margin: 10px 0 4px; }
+  input, textarea { width: 100%; font-size: 16px; }
+</style>
+</head>
+<body>
+<main id="form">
+  <h1>Before your visit</h1>
+  <div><label for="name">Name</label><input id="name" value="Sam"></div>
+  <div><label for="where">Where does it hurt?</label><textarea id="where" rows="4">Lower back, left side</textarea></div>
+  <div><label for="since">Since when?</label><input id="since" value="Two weeks"></div>
+  <button type="button">Next</button>
+</main>
+</body>
+</html>

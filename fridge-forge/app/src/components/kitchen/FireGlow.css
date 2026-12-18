@@ -1,0 +1,202 @@
+/* Blended with "screen" as one group, so it brightens the painting instead
+   of covering it. One blend for the whole fire, not one per flame, spark
+   and puff: each blend is a separate pass over everything beneath it. */
+.fire {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1; /* above the painting, below the chef (her z-index is her y) */
+  overflow: hidden;
+  mix-blend-mode: screen;
+}
+
+.fire > div {
+  position: absolute;
+}
+
+.fire__room {
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 140, 50, 0.22),
+    rgba(255, 110, 30, 0.08) 55%,
+    transparent
+  );
+  animation: fire-flicker 3.7s ease-in-out infinite;
+}
+
+.fire__opening {
+  border-radius: 48% 48% 6% 6%;
+  background: radial-gradient(
+    ellipse 60% 70% at 32% 85%,
+    rgba(255, 150, 40, 0.55),
+    rgba(255, 90, 20, 0.18) 60%,
+    transparent
+  );
+  animation: fire-flicker 2.3s ease-in-out infinite;
+}
+
+.fire__tongue {
+  border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
+  background: radial-gradient(
+    ellipse 50% 60% at 50% 80%,
+    rgba(255, 240, 160, 0.9),
+    rgba(255, 160, 40, 0.6) 45%,
+    rgba(255, 80, 10, 0) 75%
+  );
+  filter: blur(3px);
+  transform-origin: 50% 100%;
+  animation-name: fire-tongue;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+.fire__core {
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 200, 100, 0.55),
+    rgba(255, 120, 30, 0.25) 60%,
+    transparent
+  );
+  filter: blur(2px);
+  animation: fire-flicker 1.3s ease-in-out infinite;
+}
+
+.fire__ember {
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 6px 2px rgba(255, 150, 40, 0.8);
+  opacity: 0;
+  animation-name: fire-ember;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+/* Irregular steps so the flicker never reads as a metronome. */
+@keyframes fire-flicker {
+  0% {
+    opacity: 0.85;
+  }
+  17% {
+    opacity: 1;
+  }
+  29% {
+    opacity: 0.78;
+  }
+  46% {
+    opacity: 0.95;
+  }
+  61% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes fire-tongue {
+  0% {
+    transform: scale(0.85, 0.75) skewX(-4deg);
+    opacity: 0.7;
+  }
+  40% {
+    transform: scale(1.05, 1.1) skewX(3deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.92, 0.9) skewX(-2deg);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1, 1.2) skewX(5deg);
+    opacity: 0.95;
+  }
+}
+
+@keyframes fire-ember {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(6px, var(--rise));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fire > div {
+    animation: none !important;
+  }
+  .fire__ember {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- cooking */
+
+/* She's cooking: the whole hearth wakes up. */
+.fire--roaring .fire__room {
+  opacity: 1;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 140, 50, 0.38),
+    rgba(255, 110, 30, 0.14) 55%,
+    transparent
+  );
+  animation-duration: 1.6s;
+}
+
+.fire--roaring .fire__opening {
+  animation-duration: 1s;
+  filter: brightness(1.35);
+}
+
+.fire--roaring .fire__tongue {
+  animation-duration: 0.45s !important;
+  filter: blur(3px) brightness(1.25);
+}
+
+.fire--roaring .fire__core {
+  animation-duration: 0.6s;
+  filter: blur(2px) brightness(1.4);
+}
+
+.fire__steam {
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0) 70%
+  );
+  opacity: 0;
+  animation: fire-steam 2.4s ease-out infinite;
+}
+
+@keyframes fire-steam {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(10px, var(--rise)) scale(1.8);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fire__steam {
+    display: none;
+  }
+}
