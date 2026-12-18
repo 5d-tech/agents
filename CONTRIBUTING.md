@@ -29,7 +29,9 @@ CI runs the same checks, with `bun run format:check` instead of
   patched here. A protocol change goes to
   [5d-tech/protocols](https://github.com/5d-tech/protocols).
 - **Third-party files carry their license.** A copied font, library, image
-  or sample needs its license text or a credit beside it.
+  or sample comes with whatever its license asks for beside it: the
+  copyright notice and the license text for most, a credit where that is
+  all the license needs.
 
 ## License
 
