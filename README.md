@@ -66,7 +66,7 @@ builds both. So do `appointment-preper` and `the-repercussion-machine`, whose `b
 The skill for the coding agent that builds an agent (a brief, mockups,
 React and Bevy scene scaffolds, a scene bridge, a pre-ship check) is
 [`.agents/skills/build-agent`](https://github.com/5d-tech/protocols/blob/main/.agents/skills/build-agent/SKILL.md). The
-skills a finished agent ships are in [`bundle-skills/`](https://github.com/5d-tech/protocols/tree/main/bundle-skills).
+skills a finished agent ships are in [`.agents/bundle-skills/`](https://github.com/5d-tech/protocols/tree/main/.agents/bundle-skills).
 
 Run `bun run typecheck` and `bun test` inside an agent's folder, or from the
 repository root for all of them.

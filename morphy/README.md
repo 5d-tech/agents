@@ -203,7 +203,7 @@ The rest comes from two packages in this repository:
 - **Skills.** morphy ships its own
   [`cards` skill](.agents/skills/cards/SKILL.md),
   not the repository's generic
-  [`scenes` skill](https://github.com/5d-tech/protocols/blob/main/bundle-skills/scenes/SKILL.md). morphy removes
+  [`scenes` skill](https://github.com/5d-tech/protocols/blob/main/.agents/bundle-skills/scenes/SKILL.md). morphy removes
   `show_scene`, `update_scene` and `remove_scene` (a new scene would replace
   the canvas), and the generic skill tells the model to call them. A model
   that did so got "Tool show_scene not found" and told the person that
