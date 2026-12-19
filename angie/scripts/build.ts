@@ -1,5 +1,5 @@
 // Builds Angie's agent file contents into bundle/: the entrypoint as one
-// file (dist/agent.js), the scenes skill copied from bundle-skills/scenes in
+// file (dist/agent.js), the scenes skill copied from .agents/bundle-skills/scenes in
 // a 5d-tech/protocols checkout (PROTOCOLS, or a `protocols` clone beside this
 // repository), which tells the model how to use the scene tools,
 // and Angie's own skills from skills/ (when and how she draws cards).
@@ -12,7 +12,7 @@ import { bundlePiAgent } from "@5d-tech/agent-core/build";
 const root = join(import.meta.dir, "..");
 const bundle = join(root, "bundle");
 const protocols = process.env.PROTOCOLS ?? join(root, "..", "..", "protocols");
-const scenesSkill = join(protocols, "bundle-skills", "scenes");
+const scenesSkill = join(protocols, ".agents", "bundle-skills", "scenes");
 if (!existsSync(scenesSkill)) {
   throw new Error(
     `No scenes skill at ${scenesSkill}. Set PROTOCOLS to a 5d-tech/protocols checkout.`,
