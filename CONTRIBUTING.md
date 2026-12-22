@@ -22,6 +22,10 @@ CI runs the same checks, with `bun run format:check` instead of
 
 ## Rules
 
+- **This repository is public.** Anyone can read what you push, including
+  branch names, commit messages and pull request text. Keep private
+  repository names, internal ticket numbers (Linear issue IDs) and internal
+  links out of all of them, and describe a change by what it does here.
 - **One folder per agent.** An agent keeps its code, tests and docs in its
   own folder. The conventions are in [AGENTS.md](AGENTS.md).
 - **SDK bugs are fixed in the SDK.** The SDKs come from npm; a bug in one is
