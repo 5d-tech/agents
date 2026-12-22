@@ -199,6 +199,19 @@ function respond(messages: Msg[]): Response {
     return say(
       said.includes("?") ? "QUESTION" : "Ha, right. Let's keep going.",
     );
+  // What to call them (onboarding/name.ts): "I'm X" is a name.
+  if (system.includes('{"kind": "name"')) {
+    const name = said.match(/\bI'm (\w+)/i)?.[1];
+    return say(
+      JSON.stringify(
+        name
+          ? { kind: "name", name, reply: `Nice to meet you, ${name}!` }
+          : said.includes("?")
+            ? { kind: "question", name: "", reply: "I'll get to that soon." }
+            : { kind: "other", name: "", reply: "No worries!" },
+      ),
+    );
+  }
   // After Welcome's tour, its moments to play again (onboarding/play/).
   const again = said.match(/let's play (hockey|globe|beat)\b/i);
   if (again?.[1]) return call("play", { moment: again[1].toLowerCase() });

@@ -1,5 +1,7 @@
 # Authentication
 
+Online: https://app.agency/docs/protocols/portal/authentication
+
 How a remote Portal agent signs a person in to its own service with OAuth.
 
 Portal runs over HTTP and Server-Sent Events, so an agent does not have to be an `.axe` file on an axe host. Any service can run its own Portal server on its own domain and let clients — including the Agency app — talk to it directly.
@@ -122,7 +124,7 @@ See Sign in during a turn for the message order.
 - `resourceMatches`, `isResourceMetadataUrl`, `isScopeString`, and `isValidSessionId`
 - `createAgentServer({ auth: { required, resourceMetadata }, ... })` adds an OAuth method to `endpoint.auth.methods` on the card
 
-Token verification and session-to-subject binding sit in a guard layer in front of `AgentServer`. [`bank-auth`](https://github.com/5d-tech/agents/tree/main/bank-auth) in the agents repository is a complete worked example.
+Token verification and session-to-subject binding sit in a guard layer in front of `AgentServer`. `bank-auth` in the agents repository is a complete worked example.
 
 ## Next
 

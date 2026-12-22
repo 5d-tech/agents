@@ -1,5 +1,7 @@
 # Scenes
 
+Online: https://app.agency/docs/concepts/scenes
+
 A more expressive medium than a conversation, for richer and more interactive experiences with a model.
 
 So far, the main medium for working with a model has been the conversation. The person writes, and the model answers. It is a good medium, and for many agents it is all they need.
@@ -118,5 +120,5 @@ Every event that goes to the agent is a round trip over the network, even when n
 
 - Give it a world builds the piano, step by step, and runs it.
 - scene-loop is the SDK used above. Start here for any agent with a scene.
-- The [agents repository](https://github.com/5d-tech/agents) has scenes of several shapes to run and copy from.
+- The agents repository has scenes of several shapes to run and copy from.
 - Scenes in Portal describes the events on the wire, for client authors and custom harnesses. The rules are in the Scenes section of the Portal specification.

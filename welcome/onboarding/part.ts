@@ -28,10 +28,11 @@ export type PartIO = {
   /** Installs the one scene now, if it isn't yet, and returns its id. Its
    * bundle's files are published first. */
   installScene(view?: SceneView): Promise<string>;
-  /** True when the scene was installed before this part, hidden (Agency's
-   * chat view), to load while the chat played: it has long since opened, so
-   * the part goes straight on. Only when Agency starts it without asking. */
-  readonly preloaded: boolean;
+  /** Lets the opening turn's scene be installed, once something is on
+   * screen. Agency shows its loading screen, not the chat, when a scene is
+   * on its way and nothing has been said yet; after that, a small "scene is
+   * starting" line under the chat. */
+  letSceneIn(): void;
   /** Shows the installed scene (it's installed hidden, in Agency's chat
    * view): the part says when. */
   showScene(): void;

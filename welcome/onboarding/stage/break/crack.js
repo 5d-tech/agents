@@ -576,6 +576,9 @@
   // out of the bottom of the scene. Each is gone (its copy and its body) once
   // it's out of the frame, and the physics stops when none are left. ──
   const Heap = {};
+  // Holds a card still. (Spelled so the build, which packs the page's style
+  // tags, doesn't take it for one.)
+  const STILL = "\x3cstyle>*{animation:none!important}\x3c/style>";
   let world = null;
   Heap.drop = (
     chatEl,
@@ -604,6 +607,15 @@
       copy.style.width = `${r.width + 1}px`;
       copy.style.height = `${r.height}px`;
       copy.style.visibility = "";
+      // A card's copy loads again: without its opening animation.
+      const frame = copy.querySelector("iframe");
+      if (frame) frame.srcdoc = `${STILL}${frame.srcdoc}`;
+      // (a copy leaves a shadow root behind)
+      const face = node.querySelector?.(".face");
+      if (face?.shadowRoot)
+        copy.querySelector(".face").attachShadow({
+          mode: "open",
+        }).innerHTML = `${STILL}${face.shadowRoot.innerHTML}`;
       fallen.append(copy);
       const cx = r.left - box.left + r.width / 2,
         cy = r.top - box.top + r.height / 2;
@@ -828,8 +840,9 @@
         : addEventListener("rift.ready", () => ok(window.Rift), { once: true }),
     );
 
-  /** Every bubble and avatar in the chat's column. */
-  const nodes = () => [...column.querySelectorAll(".bubble, .avatar")];
+  /** Every bubble, card and avatar in the chat's column. */
+  const PIECES = ".bubble, .snippet, .avatar";
+  const nodes = () => [...column.querySelectorAll(PIECES)];
 
   function fall(from, { instant = false } = {}) {
     column.classList.add("still");
@@ -859,7 +872,7 @@
     Break.state = "fidget";
     column.classList.add("fidget");
     const tap = (e) => {
-      const hit = e.target.closest(".bubble, .avatar");
+      const hit = e.target.closest(PIECES);
       if (!hit) return;
       column.removeEventListener("click", tap);
       Break.state = "falling";

@@ -88,6 +88,8 @@ export type SceneBeat = {
   stage: string;
   level: number;
   final: boolean;
+  /** Amplify is pressed and hasn't landed. */
+  busy: boolean;
   rows: { id: string; cells: string }[];
   rowsShown: string[];
   deep: boolean;
@@ -104,13 +106,14 @@ export type SceneLook = {
 
 /** When the finale's moments came, in seconds into it. */
 /** When each part of the finale starts, in seconds from its start; the
- * beats after the names only once the names have ended. */
+ * beats of the way out only once the first name shows. */
 export type FinaleTimes = {
   catsAt: number | null;
   catsEnd: number | null;
   outAt?: number;
   exitAt?: number;
   vistaAt?: number;
+  goAt?: number;
   logoAt?: number;
   logoEnd?: number;
   holdEnd?: number;
@@ -174,7 +177,14 @@ declare global {
     /** The globe's panel (onboarding/stage/expanse/panel.js). */
     GlobePanel: { box(width: number): { left: number; gap: number } };
     /** The beatmaker (onboarding/stage/beat/beat.js). */
-    Beat: { state: SceneBeat | null; lines: string[] };
+    Beat: {
+      state: SceneBeat | null;
+      lines: string[];
+      /** Every hit scheduled lately, and whose it was. */
+      played: { row: string; step: number; bar: number; by: string }[];
+    };
+    /** The beatmaker's robot (onboarding/stage/beat/bot.js). */
+    BeatBot: { state: { mode: string; x: number; y: number } | null };
     /** The reel (onboarding/stage/reel/reel.js). */
     Reel: {
       rolling: boolean;
@@ -191,6 +201,8 @@ declare global {
     /** The finale (onboarding/stage/finale/finale.js). */
     Finale: SceneFinale;
     Talk: SceneTalk;
+    /** Where to answer a question (onboarding/stage/chat/reply.js). */
+    Reply: { open: boolean };
     /** The sound effects and the mute (onboarding/stage/sound/sfx.js). */
     Sfx: {
       muted: boolean;
@@ -198,11 +210,14 @@ declare global {
       bus(): GainNode | null;
       play(cue: string, opts?: JsonObject): void;
       prepare(group: string): Promise<void>;
+      render(cue: string): Promise<AudioBuffer>;
     };
     /** What a test saw connect straight to the speakers (mute.test.ts). */
     __direct: string[];
     /** Typing while the welcome plays (onboarding/stage/aside/aside.js). */
     Aside: { playing: boolean; thinking: boolean; note: string | null };
+    /** The sound cues a test saw played, [cue, seconds into the finale]. */
+    __cues: [string, number][];
     /** What a test saw on screen, frame by frame (dots.test.ts). */
     __seen: string[];
     /** Long frames a test records, [ms after its start, length]. */

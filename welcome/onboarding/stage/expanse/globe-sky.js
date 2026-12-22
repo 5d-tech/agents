@@ -3,13 +3,11 @@
 // near ones slide past the far ones: parallax).
 //
 //   stars      a deep field of points, twinkling
-//   (the nebulae are a static CSS layer behind the canvas: globe.css)
 //   plexus     points drifting round the globe, linked by faint lines when
 //              they come near each other
 //   rings      two dotted orbit rings at a tilt, a light running round each
 //   arcs       arcs of light leaping between places on the globe, as dots
 //   graticule  faint dotted lines of latitude and longitude on the globe
-//   halo       a wide atmosphere round it
 //
 // window.GlobeSky(T, { scene, spin, uniforms, rand, landDot }) adds them and
 // returns { scale(r), update(t, camera, form), dispose() }. `uniforms` are the
@@ -92,41 +90,6 @@
     return { obj, geo, mat, u };
   }
 
-  // A soft round glow on a quad that faces the camera.
-  const GLOW_VERT = `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv * 2.0 - 1.0;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }`;
-  const GLOW_FRAG = `
-    uniform vec3 uColour;
-    uniform float uAlpha, uInner;
-    varying vec2 vUv;
-    void main() {
-      float r = length(vUv);
-      // From uInner (the globe's edge, for the halo) out to the quad's edge.
-      float a = r < uInner ? smoothstep(uInner * 0.9, uInner, r) * 0.6 : pow(clamp(1.0 - (r - uInner) / (1.0 - uInner), 0.0, 1.0), 3.0) * 0.6;
-      a *= uAlpha;
-      gl_FragColor = vec4(uColour * a, a * 0.8);
-    }`;
-  function glowQuad(T, size, colour, alpha, inner = 0) {
-    const mat = new T.ShaderMaterial({
-      vertexShader: GLOW_VERT,
-      fragmentShader: GLOW_FRAG,
-      uniforms: {
-        uColour: { value: new T.Vector3(...colour) },
-        uAlpha: { value: 0 },
-        uInner: { value: inner },
-        base: { value: alpha },
-      },
-      ...glow(T),
-    });
-    const mesh = new T.Mesh(new T.PlaneGeometry(size, size), mat);
-    mesh.frustumCulled = false;
-    return mesh;
-  }
-
   window.GlobeSky = (T, { scene, spin, uniforms, rand, landDot }) => {
     const parts = [];
     const sphere = (i, k, rMin, rMax) => {
@@ -153,16 +116,6 @@
     );
     scene.add(stars.obj);
     parts.push(stars);
-
-    // Nebulae: not here. Vast quads facing the camera cost a lot of fill
-    // for a soft glow; they're a static layer behind the globe's canvas
-    // instead (.globe-nebula, globe.css).
-    const nebulae = [];
-
-    // The halo: an atmosphere round the globe, from its edge outwards.
-    const halo = glowQuad(T, 2.9, [0.55, 0.45, 1.0], 0.5, 1 / 1.45);
-    halo.renderOrder = -4;
-    scene.add(halo);
 
     // The plexus: points drifting round the globe, linked when near.
     const P = 70,
@@ -404,7 +357,6 @@
       /** The globe's radius in the scene: what's round it scales with it. */
       scale(r) {
         scaleR = r;
-        halo.scale.setScalar(r);
         ringGroup.scale.setScalar(r);
         lines.scale.setScalar(r);
         plexDots.obj.scale.setScalar(r);
@@ -422,13 +374,6 @@
         for (const p of all) p.u.uFade.value = fade;
         lineMat.uniforms.uFade.value = fade;
         arcU2.uFade.value = Math.max(0, form * 2 - 1);
-        for (const n of nebulae) {
-          n.quaternion.copy(camera.quaternion);
-          n.material.uniforms.uAlpha.value =
-            n.material.uniforms.base.value * fade;
-        }
-        halo.quaternion.copy(camera.quaternion);
-        halo.material.uniforms.uAlpha.value = 0.32 * fade;
         // The rings turn; their lights run round.
         for (const r of rings) {
           r.g.rotation.y = t * r.def.speed;
@@ -491,12 +436,6 @@
           p.geo.dispose();
           p.mat.dispose();
         }
-        for (const n of nebulae) {
-          n.geometry.dispose();
-          n.material.dispose();
-        }
-        halo.geometry.dispose();
-        halo.material.dispose();
         lineGeo.dispose();
         lineMat.dispose();
         arcGeo.dispose();

@@ -1,5 +1,7 @@
 # AEX architecture
 
+Online: https://app.agency/docs/cli/architecture
+
 Follow a local launch from profile selection to a running agent, and see where Portal, axe and PIC fit together.
 
 Suppose an agent writes a story and illustrates it. You want Agency to supply the language model and memory, and OpenRouter to supply an image model. Which part of the application needs to change?

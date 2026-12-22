@@ -36,7 +36,7 @@ test("the dots last from the model's work to the bubble, with no gap", async () 
         payload: {
           type: "custom",
           name: "stage",
-          data: { ops: [{ op: "chat.fresh" }] },
+          data: { ops: [{ op: "chat.dress" }] },
         },
       },
       true,

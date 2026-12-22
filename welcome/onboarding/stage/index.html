@@ -19,13 +19,14 @@
                   crack in its glass (break/)
        #gl        the break, the wormhole and the dive (break/rift.js),
                   added by the break when it's needed
-     Agency's composer stays under the scene: the person types there. -->
-<!-- The first frame is the chat's dressed ground (chat.css), never white,
-     in the device's theme -->
+     Agency's composer stays under the scene: the person can type there
+     too. -->
+<!-- The first frame is Agency's own chat background (chat.css), never
+     white, in the device's theme -->
 <style>
-html, body { background: linear-gradient(165deg, #f8e6d8, #f4f1ea 55%, #f1e8db); }
+html, body { background: #f4f1ea; }
 @media (prefers-color-scheme: dark) {
-  html, body { background: linear-gradient(165deg, #1d1511, #121110 55%, #1a1412); }
+  html, body { background: #121110; }
 }
 </style>
 <link rel="stylesheet" href="@engine/kit/tokens.css">
@@ -33,6 +34,7 @@ html, body { background: linear-gradient(165deg, #f8e6d8, #f4f1ea 55%, #f1e8db);
 <link rel="stylesheet" href="@engine/kit/stage.css">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="chat/chat.css">
+<link rel="stylesheet" href="chat/reply.css">
 <link rel="stylesheet" href="break/break.css">
 <link rel="stylesheet" href="words/words.css">
 <link rel="stylesheet" href="look/look.css">
@@ -88,6 +90,7 @@ html, body { background: linear-gradient(165deg, #f8e6d8, #f4f1ea 55%, #f1e8db);
 <script src="@engine/runtime/matter.js"></script>
 <!-- Welcome's chat, the blob's words, and the look receding -->
 <script src="chat/chat.js"></script>
+<script src="chat/reply.js"></script>
 <script src="words/words.js"></script>
 <script src="look/look.js"></script>
 <script src="@engine/scene.js"></script>
@@ -111,6 +114,7 @@ html, body { background: linear-gradient(165deg, #f8e6d8, #f4f1ea 55%, #f1e8db);
 <script src="../beat/arrange.js"></script>
 <script src="beat/world.js"></script>
 <script src="beat/console.js"></script>
+<script src="beat/bot.js"></script>
 <script src="beat/beat.js"></script>
 <!-- After the welcome: the conversation as a trail in the room -->
 <script src="talk/talk.js"></script>

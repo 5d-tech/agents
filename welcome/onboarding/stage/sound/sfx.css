@@ -18,6 +18,12 @@
     opacity 0.2s,
     background 0.2s;
 }
+/* A narrow window: clear of the host's message box, which reaches over it. */
+@media (max-width: 900px) {
+  .sfx-mute {
+    bottom: calc(14px + var(--scene-safe-area-inset-bottom, 0px));
+  }
+}
 .sfx-mute:hover,
 .sfx-mute:focus-visible {
   opacity: 1;

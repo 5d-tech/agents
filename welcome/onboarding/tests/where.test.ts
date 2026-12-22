@@ -70,8 +70,8 @@ test("a spot where nothing is found still gets a full panel, and the globe doesn
       return unused();
     },
     sceneId: "scene",
-    preloaded: true,
     installScene: unused,
+    letSceneIn: () => {},
     showScene: () => {},
     send: (o: Outcome) => {
       sent.push(...o);
@@ -81,10 +81,16 @@ test("a spot where nothing is found still gets a full panel, and the globe doesn
     line: async () => undefined,
     ask: async () => undefined,
   };
-  await visitSpot(io, 23.4, 13.5, { WELCOME_WIKIPEDIA: "off" });
+  await visitSpot(io, 26, 14, { WELCOME_WIKIPEDIA: "off" });
   const panel = sent
     .flatMap((s) => ("ops" in s ? s.ops : []))
     .find((o) => o.op === "panel");
+  // the country, which needs nobody: never "somewhere wild"
+  expect(panel).toMatchObject({
+    name: "Libya",
+    description: "Western Libya",
+  });
+  expect(JSON.stringify(panel)).not.toMatch(/somewhere/i);
   const sections = panel?.sections;
   expect(Array.isArray(sections) && sections.length).toBeGreaterThanOrEqual(3);
   const said = sent.flatMap((s) => ("say" in s ? [s.say] : []));

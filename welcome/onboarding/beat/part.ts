@@ -1,5 +1,6 @@
 // The beatmaker, the agent's side. They tap a row of kicks, add instruments, and
-// press Amplify up to four times, each a step up; the fourth splats and the
+// press Amplify twice, each a big step up, and the scene's robot (the agent)
+// is seen to do it; the second splats and the
 // song plays out. The scene (onboarding/stage/beat/) plays it all; the agent
 // says its few lines (sent with beat.open, so each lands at its moment
 // without a turn), picks Amplify's moves for each press, keeps the state in
@@ -30,13 +31,15 @@ export const BEAT_DONE = "part.beat.done";
 export const LINES = {
   start: "Press some pads!",
   add: "Here, add an instrument.",
-  amp: "Amplifying the beat!",
-  nudge: "Max it out!",
+  // Amplify, pressed: the robot flies out and does it, first and last
+  amp: "Let me add to your beat!",
+  max: "Now let's max it out!",
+  nudge: "Want me to max it out?",
   end: "That is the end",
 } as const;
 
 /** How long they play (s), kept by the scene. If they stop pressing Amplify:
- * after a minute with no tap, or two minutes in, "Max it out!" once; at three
+ * after a minute with no tap, or two minutes in, "Want me to max it out?" once; at three
  * minutes the agent presses it for them until the finale, so they get to
  * play with it for a while first. */
 export const PLAY = { idle: 60, nudge: 120, finale: 180 } as const;

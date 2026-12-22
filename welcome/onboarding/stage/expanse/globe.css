@@ -21,6 +21,11 @@
     0 1px 3px rgba(6, 2, 18, 0.9);
   filter: none;
 }
+/* At the top while it asks to search the web: Agency's approval box rises
+   over the bottom of the scene, and on a small screen it would cover it. */
+.room[data-captions="top"] .caption[data-voice="globe"] {
+  top: 6%;
+}
 /* A soft dark backing, so it reads over the globe's dots. */
 .room .caption[data-voice="globe"]::before {
   content: "";
@@ -54,49 +59,6 @@
     0 0 10px rgba(150, 120, 255, 0.7);
   opacity: 0;
   animation: word 0.6s var(--ease-out) forwards;
-}
-
-/* While the globe is up, the waves step back so its sky reads. */
-.room[data-globe="up"] #world {
-  opacity: 0.45;
-}
-
-/* Far nebulae behind the globe: static glows, composited once. */
-.globe-nebula {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  animation: nebula-in 2.4s ease 0.4s backwards;
-  transition: opacity 1.6s ease;
-  background:
-    radial-gradient(
-      42% 38% at 14% 22%,
-      rgba(150, 90, 255, 0.16),
-      transparent 70%
-    ),
-    radial-gradient(
-      36% 34% at 88% 70%,
-      rgba(80, 120, 255, 0.13),
-      transparent 70%
-    ),
-    radial-gradient(
-      30% 30% at 70% 12%,
-      rgba(170, 110, 255, 0.1),
-      transparent 70%
-    ),
-    radial-gradient(
-      34% 30% at 22% 86%,
-      rgba(90, 110, 255, 0.1),
-      transparent 70%
-    );
-}
-.globe-nebula.out {
-  opacity: 0;
-}
-@keyframes nebula-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* The message box: a dark, glassy field with a dotted, glowing edge, and the

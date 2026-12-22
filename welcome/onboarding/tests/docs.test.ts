@@ -1,5 +1,6 @@
 // The docs Welcome can read (onboarding/reference/, from scripts/docs.ts):
-// the public site's navigation, minus EXCLUDED, with the cut passages gone and
+// the public site's navigation, minus EXCLUDED, and the repository's guide
+// files, each with its online link, with the cut passages gone and
 // nothing internal-looking in it; and the tools read only those pages.
 
 import { expect, test } from "bun:test";
@@ -12,6 +13,8 @@ import {
   guard,
   navPages,
   OUT,
+  REPO_FILES,
+  REPO_URL,
   SITE,
 } from "../../scripts/docs.ts";
 import { docsTools, openDocs } from "../docs-tools.ts";
@@ -26,14 +29,17 @@ async function walk(dir: string): Promise<string[]> {
 
 // Needs a protocols checkout (scripts/docs.ts, PROTOCOLS); skipped without one.
 test.skipIf(!existsSync(SITE))(
-  "the reference is the site's navigation, minus what's left out, and nothing else",
+  "the reference is the site's navigation, minus what's left out, the repository's guides, and nothing else",
   async () => {
     const nav = (await navPages())
       .filter(({ file }) => !EXCLUDED.some((x) => x.page.test(file)))
       .map(({ file }) => file.replace(/\.mdx$/, "").replace(/\/index$/, ""));
     expect(nav.length).toBeGreaterThan(15);
     const files = (await walk(OUT)).sort();
-    expect(files).toEqual([...nav.map((p) => `${p}.md`), "index.json"].sort());
+    const repo = REPO_FILES.map((r) => `${r.path}.md`);
+    expect(files).toEqual(
+      [...nav.map((p) => `${p}.md`), ...repo, "index.json"].sort(),
+    );
     // never the Agency host's internals, nor the raw specifications
     expect(files.some((f) => f.includes("implementation-notes"))).toBe(false);
     expect(files.some((f) => f.includes("specification"))).toBe(false);
@@ -56,6 +62,30 @@ test("the cut passages are gone, and nothing internal is left", async () => {
   expect(all).not.toMatch(/<(Callout|Cards?|CodeBlockTab|include)\b/);
 });
 
+test("every page starts with its online link, and has no other", async () => {
+  for (const f of await walk(OUT)) {
+    if (!f.endsWith(".md")) continue;
+    const text = await readFile(join(OUT, f), "utf8");
+    const path = f.replace(/\.md$/, "");
+    const url = text.match(/^# .+\n\nOnline: (\S+)\n/)?.[1];
+    if (path.startsWith("repo")) expect(url).toStartWith(REPO_URL);
+    else
+      expect(url).toBe(
+        path === "index"
+          ? "https://app.agency/docs"
+          : `https://app.agency/docs/${path}`,
+      );
+    // links in the text are reduced to their words
+    expect(text.match(/\]\((https?:|\.|\/)/g)).toBeNull();
+  }
+  expect(
+    (await readFile(join(OUT, "repo/install.md"), "utf8")).split("\n")[2],
+  ).toBe(`Online: ${REPO_URL}/blob/main/INSTALL.md`);
+  expect((await readFile(join(OUT, "repo.md"), "utf8")).split("\n")[2]).toBe(
+    `Online: ${REPO_URL}`,
+  );
+});
+
 test("the guard catches what it should", () => {
   expect(() => guard("t", "see staging.agency")).toThrow();
   expect(() => guard("t", "mail ops@5d.tech")).toThrow();
@@ -66,6 +96,7 @@ test("the guard catches what it should", () => {
 test("the tools read only pages in the index", async () => {
   const docs = await openDocs(OUT);
   expect(docs.list).toContain("protocols/portal/scenes");
+  expect(docs.list).toContain("repo/install (Repository)");
   expect(await docs.read("protocols/portal/scenes")).toStartWith("# Scenes");
   expect(await docs.read("/docs/tutorials/first-agent.mdx")).toStartWith("# ");
   for (const path of ["../SYSTEM", "../../agent.json", "/etc/passwd", "nope"])

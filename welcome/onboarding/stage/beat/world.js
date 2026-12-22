@@ -21,11 +21,17 @@
 // when it's there (BeatWorld.console).
 //
 //   BeatWorld.open(root, {intro})  → { intro: Promise } (the pad comes in when
-//                       it resolves) or null without WebGL2 or three.js
-//   BeatWorld.close(now) → Promise   back into the room, and gone
+//                       it resolves: once the sunset has formed, and a
+//                       moment more) or null without WebGL2 or three.js
+//   BeatWorld.close(now) → Promise   the way in, backwards, and gone: the
+//                       console lifts off, the sun sets, dusk closes in, and
+//                       the floor's lines rise and bend into the room's own
+//                       waves (W.lines(): each ends exactly on one, so the
+//                       canvas can go with no change to see)
 //   .beat(hits, amped, downbeat)  .kick()  .bomb(color, strength, x, y)
 //   .listen(on)  .level(level, final, live)  .drop(colors, level, final)
-//   .splat(x, y)  .ended()  .layout()  .paint()
+//   .ring(x, y)  .splat(x, y)  .ended()  .layout()  .paint()
+//   .appear()          the pads are coming in: the 3D console comes in too
 //   .stats             { frames, slow, color, morph } for tests
 (() => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -139,6 +145,26 @@
     uniform vec2 uRes;
     uniform float uTime, uMorph, uDark, uHz, uSunX;
     uniform float uLineY[22];
+    // The room's own waves, from the bottom up, for the lines to fall from
+    // and rise into: (i, base, height, brightness), CSS px.
+    uniform float uPx, uAmpB;
+    uniform vec3 uPh, uBg0, uBg1, uNeon;
+    // How far the room is stepped back (kit/world.js, W.back), toward uStage:
+    // the copy is too, so it starts exactly as the room is.
+    uniform float uBack;
+    uniform vec3 uStage;
+    uniform vec4 uWave[22];
+    uniform vec3 uWaveC[22];
+    // The room's background (kit/world.js, BG_F), dithered like it, so a
+    // shift in its colour doesn't jump.
+    vec3 dither(vec2 p) {
+      vec3 a = vec3(dot(p, vec2(0.06711056, 0.00583715)), dot(p + 17.0, vec2(0.06711056, 0.00583715)), dot(p + 41.0, vec2(0.06711056, 0.00583715)));
+      vec3 b = vec3(dot(p + 83.0, vec2(0.06711056, 0.00583715)), dot(p + 113.0, vec2(0.06711056, 0.00583715)), dot(p + 151.0, vec2(0.06711056, 0.00583715)));
+      return (fract(52.9829189 * fract(a)) + fract(52.9829189 * fract(b)) - 1.0) / 255.0;
+    }
+    vec3 roomBg(vec2 p, vec2 res) {
+      return mix(uBg0, uBg1, 0.42) + dither(floor(gl_FragCoord.xy));
+    }
     uniform vec4 uBomb[24];
     uniform vec3 uBombC[24];
     void main() {
@@ -148,29 +174,31 @@
       float m = smoothstep(0.0, 1.0, uMorph);
       vec4 o = vec4(0.0);
       if (uDark > 0.0 || m < 1.0) {
-        // The onboarding's room, dark, before the dawn; the dawn spreads from the sun.
-        vec3 room = mix(vec3(0.035, 0.03, 0.08), vec3(0.09, 0.06, 0.17), uv.y);
+        // The room as it draws itself (W.lines()), dark over the sunset: on
+        // the way in the dawn spreads from the sun and the waves fall into
+        // the floor's lines; on the way out, the same backwards (dusk
+        // closing in from the edges on the setting sun).
+        vec2 res = uRes / uPx, p = vec2(uv.x, 1.0 - uv.y) * res;
         float front = (1.0 - uDark) * 2.6;
         vec2 sc = vec2(0.0, uHz + 0.09 - (1.0 - m) * 0.38);
-        float rd = length(vec2(x, (y - sc.y) * 1.25));
-        float dk = smoothstep(front - 0.6, front, rd) * step(0.0001, uDark);
-        float edge = dk * (1.0 - dk) * 1.2 * step(0.001, uDark);
-        // The waves: stacked sines like the room's, falling into the floor's lines.
-        float lines = 0.0;
+        float dk = smoothstep(front - 0.6, front, length(vec2(x, (y - sc.y) * 1.25))) * step(0.0001, uDark);
+        o = vec4(roomBg(p, res) * dk, dk);
+        o.rgb += vec3(1.0, 0.42, 0.30) * dk * (1.0 - dk) * 0.9;
+        // The floor's lines: neon at first, each rising and bending into one
+        // of the room's waves, and taking its colour.
+        float rise = 1.0 - m, show = smoothstep(0.0, 0.12, rise), turn = smoothstep(0.15, 0.9, rise);
         for (int i = 0; i < 22; i++) {
-          float fi = float(i), f = fi / 22.0;
-          float base = 0.08 + (1.0 - f) * 0.60;
-          float wy = base + sin(uv.x * 6.0 + uTime * 0.35 + fi * 0.35) * 0.04 * (0.4 + f) + sin(uv.x * 2.1 + uTime * 0.2) * 0.02;
-          float dpx = abs(y - mix(wy, uLineY[i], m)) * uRes.y;
-          float a = smoothstep(1.7, 0.3, dpx) + exp(-dpx * 0.35) * 0.22;
-          lines += a * (0.28 + 0.5 * (1.0 - abs(f - 0.5) * 2.0));
+          vec4 q = uWave[i];
+          float wy = q.y + sin(uv.x * 6.0 + uPh.x + q.x * 0.35) * q.z + sin(uv.x * 13.0 - uPh.y + q.x) * uAmpB + sin(uv.x * 2.1 + uPh.z) * 20.0;
+          float ly = mix((1.0 - uLineY[i]) * res.y, wy, rise);
+          float dpx = abs(p.y - ly) / length(vec2(dFdx(ly) * uPx, 1.0));
+          float core = clamp(0.6 * uPx + 0.5 - dpx * uPx, 0.0, 1.0);
+          float a = core * mix(0.75, q.w, turn) + exp(-dpx * 0.4) * 0.3 * (1.0 - turn);
+          a = min(1.0, a) * show;
+          o = o * (1.0 - a) + vec4(mix(uNeon, uWaveC[i], turn), 1.0) * a;
         }
-        lines = min(lines, 1.0) * (1.0 - m);
-        vec3 wavec = mix(vec3(0.55, 0.45, 1.0), vec3(0.85, 0.55, 1.0), uv.x);
-        o = vec4(room * dk, dk);
-        o.rgb += vec3(1.0, 0.86, 0.94) * edge;
-        o.a = max(o.a, edge);
-        o = o * (1.0 - lines) + vec4(wavec, 1.0) * lines;
+        if (uBack < 0.999)
+          o.rgb = mix(uStage * o.a, o.rgb, uBack) + dither(floor(gl_FragCoord.xy) + 7.0) * o.a;
       }
       // Bombs: soft discs of colour, laid over.
       for (int i = 0; i < 24; i++) {
@@ -207,6 +235,7 @@
     sunUp: 1,
     introT: -1,
     outT: -1,
+    from: 1, // how far in it was as it left
     push: 0,
     sink: 0,
     listen: 0,
@@ -224,7 +253,15 @@
     outDone = null;
   const INTRO_HOLD = 1.0,
     INTRO = 4.2,
-    OUT = 2.2;
+    INTRO_REST = 0.3,
+    // It fades in over the room, which looks the same but for the stars.
+    FADE_IN = 1.0,
+    // The way out, from its start: the console lifts off; the sunset turns
+    // into the waves; and the canvas goes, over the same waves.
+    LIFT = 0.9,
+    DUSK_AT = 0.45,
+    DUSK = 3.0,
+    FADE = 0.5;
   let last = 0;
 
   // ── Building it ──
@@ -310,6 +347,9 @@
     } catch {
       return false;
     }
+    // No error check after each shader links: it waits for the link on the
+    // main thread, which undoes compiling ahead (a frozen frame per shader).
+    renderer.debug.checkShaderErrors = false;
     if (!renderer.capabilities.isWebGL2) {
       renderer.dispose();
       renderer = null;
@@ -380,6 +420,20 @@
           uHz: { value: HZ },
           uSunX: { value: 0.5 },
           uLineY: { value: new Array(22).fill(0) },
+          uPx: { value: 1 },
+          uAmpB: { value: 0 },
+          uPh: { value: new THREE.Vector3() },
+          uBg0: { value: new THREE.Vector3() },
+          uBg1: { value: new THREE.Vector3() },
+          uNeon: { value: new THREE.Vector3() },
+          uBack: { value: 1 },
+          uStage: { value: new THREE.Vector3() },
+          uWave: {
+            value: Array.from({ length: 22 }, () => new THREE.Vector4()),
+          },
+          uWaveC: {
+            value: Array.from({ length: 22 }, () => new THREE.Vector3()),
+          },
           uBomb: {
             value: Array.from(
               { length: 24 },
@@ -435,6 +489,47 @@
     st.py = (e.clientY / innerHeight) * 2 - 1;
   };
 
+  // ── The way out's hand-over ──
+  // The page's console and the 3D one lift off together.
+  function lift(dy) {
+    const app = root?.querySelector(".app");
+    if (app) app.style.transform = `translateY(${-dy.toFixed(1)}px)`;
+    W.console?.away?.(dy);
+    window.BeatBot?.away(dy);
+  }
+  // The console gone, the canvas goes under the blob (and its sparks), over
+  // the room's waves.
+  function under() {
+    const shot = document.getElementById("shot");
+    if (cv.parentNode !== shot) shot?.append(cv);
+  }
+  // The room's waves as they are now, for the lines to end on: the floor's
+  // nearest line is the lowest wave, and so on up. The lines left over fade.
+  const NEON = [0.99, 0.28, 0.83];
+  function aimAtWaves(o) {
+    const L = window.W.lines();
+    const n = L.waves.length;
+    o.uPx.value = renderer.getPixelRatio();
+    o.uAmpB.value = L.ampB;
+    o.uPh.value.set(L.ph, L.ph2, L.ph4);
+    o.uBg0.value.fromArray(L.bg[0]);
+    o.uBg1.value.fromArray(L.bg[1]);
+    // The room's dim, as it is, lifting as the sunset forms (and coming back
+    // on the way out, to whatever the room's is by then).
+    const m = st.morph * st.morph * (3 - 2 * st.morph);
+    o.uBack.value = (L.back ?? 1) + (1 - (L.back ?? 1)) * m;
+    if (L.stage) o.uStage.value.fromArray(L.stage);
+    const c = st.color;
+    o.uNeon.value.set(
+      ...NEON.map((v, i) => [0.5, 0.54, 0.62][i] * (1 - c) + v * c),
+    );
+    for (let i = 0; i < 22; i++) {
+      const w = L.waves[Math.max(0, n - 1 - i)];
+      o.uWave.value[i].set(w.i, w.base, w.amp, i < n ? w.a : 0);
+      o.uWaveC.value[i].fromArray(w.rgb);
+    }
+  }
+
   // Where things are on screen, through the camera.
   const v3 = () => new (T().Vector3)();
   let tmp = null;
@@ -459,19 +554,31 @@
       st.morph = Math.min(1, k);
       st.dark = 1 - Math.min(1, Math.max(0, (k - 0.1) / 0.75));
       st.sunUp = st.morph;
-      if (k >= 0.7 && introDone) {
-        introDone();
+      // The pads come in once it has formed, after a moment's rest, so
+      // nothing else moves while it does.
+      if (k >= 1) {
+        st.introT = -1;
+        const done = introDone;
         introDone = null;
+        if (done) setTimeout(done, INTRO_REST * 1000);
       }
-      if (k >= 1) st.introT = -1;
     }
-    // The way out: the reverse, faster.
+    // The way out: the way in, backwards.
     if (st.outT >= 0) {
-      const k = Math.min(1, (t - st.outT) / OUT);
-      st.dark = Math.min(1, k / 0.75);
-      st.morph = 1 - Math.max(0, (k - 0.25) / 0.75);
-      st.sunUp = st.morph;
-      if (k >= 1 && outDone) {
+      const s = t - st.outT,
+        k = Math.min(1, Math.max(0, (s - DUSK_AT) / DUSK));
+      const up = Math.min(1, s / LIFT);
+      lift(innerHeight * 1.3 * up * up * up);
+      if (up >= 1) under();
+      st.morph = st.from * (1 - Math.max(0, (k - 0.12) / 0.88));
+      st.dark = Math.max(st.dark, Math.min(1, k / 0.8));
+      st.sunUp = st.from * (1 - Math.min(1, k / 0.75));
+      if (k >= 1) {
+        // The same picture on both by now.
+        document.getElementById("room")?.classList.remove("covered");
+        cv.style.opacity = "0";
+      }
+      if (s >= DUSK_AT + DUSK + FADE + 0.1 && outDone) {
         const d = outDone;
         outDone = null;
         d();
@@ -594,6 +701,7 @@
           (i + 1 - ((st.scroll / GRID) % 1)) * GRID * (1 + i * 0.08);
         o.uLineY.value[i] = toScreen(camera.position.x, 0, z)[1];
       }
+      aimAtWaves(o);
       renderer.render(overScene, quadCam);
     }
     W.console?.frame?.(renderer, t, dt, st);
@@ -621,6 +729,12 @@
   const W = {
     console: null,
     open(r, { intro = true } = {}) {
+      // One still on its way out is gone at once.
+      if (outDone) {
+        const d = outDone;
+        outDone = null;
+        d();
+      }
       root = r;
       if (!window.THREE || !window.BeatArrange) return null;
       if (!renderer && !build()) return null;
@@ -648,7 +762,7 @@
       // on the first frame held it for half a second); it fades in over the
       // room's own waves, which look the same.
       cv.style.opacity = "0";
-      cv.style.transition = "opacity 0.5s ease";
+      cv.style.transition = `opacity ${FADE_IN}s ease`;
       const ready = Promise.race([
         Promise.all([
           renderer.compileAsync?.(scene, camera),
@@ -669,11 +783,15 @@
             cv.style.opacity = "1";
           }),
         );
-        // The room's own waves stop drawing once this covers them.
-        setTimeout(() => {
-          if (root === me)
-            document.getElementById("room")?.classList.add("covered");
-        }, 700);
+        // The room's own waves (and stars) stop drawing once this covers
+        // them.
+        setTimeout(
+          () => {
+            if (root === me)
+              document.getElementById("room")?.classList.add("covered");
+          },
+          (FADE_IN + 0.2) * 1000,
+        );
       };
       ready.then(go);
       if (!intro) {
@@ -690,8 +808,8 @@
       return { intro: new Promise((res) => (introDone = res)) };
     },
     close(now) {
-      document.getElementById("room")?.classList.remove("covered");
       const done = () => {
+        document.getElementById("room")?.classList.remove("covered");
         cancelAnimationFrame(raf);
         removeEventListener("resize", size);
         removeEventListener("pointermove", onPointer);
@@ -703,8 +821,13 @@
         done();
         return Promise.resolve();
       }
+      root.classList.add("out");
+      const app = root.querySelector(".app");
+      if (app) app.style.transition = "none";
+      st.from = st.morph;
       st.outT = performance.now() / 1000;
       st.introT = -1;
+      st.final = false;
       return new Promise(
         (res) =>
           (outDone = () => {
@@ -756,6 +879,9 @@
     bomb(color, strength, x, y) {
       bomb(color, strength, x, y, 0.2);
     },
+    appear() {
+      W.console?.appear?.();
+    },
     listen(on) {
       st.listen = on ? 1 : 0;
       W.console?.listen?.(on);
@@ -784,6 +910,9 @@
           );
         });
       W.console?.drop?.(level, final);
+    },
+    ring(x, y) {
+      W.console?.ring?.(x, y);
     },
     splat(x, y) {
       W.console?.splat?.(x, y);

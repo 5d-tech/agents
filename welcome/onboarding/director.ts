@@ -35,6 +35,7 @@ import {
   firstAside,
   unusedAside,
   withAside,
+  withTyped,
 } from "./aside.ts";
 import { type Handoff, handoffJson, readHandoff } from "./handoff.ts";
 import type { Part, PartInput, PartIO, PartStep } from "./part.ts";
@@ -155,23 +156,28 @@ export class Director {
   }
 
   /** The opening turn: enters the first part, and, when Agency won't ask,
-   * installs the scene hidden at the same time: its files upload while the
-   * first lines are said (the person sees "Hey yo!" at once, not after the
-   * uploads), and the turn ends once it's installed. */
-  async open(ctx: TurnOutputContext): Promise<void> {
+   * installs the scene hidden: its files upload at once, while `page` (the
+   * person's page being there) is waited for, and its `setScene` goes when
+   * the chat says so (PartIO.letSceneIn). */
+  async open(ctx: TurnOutputContext, page?: Promise<void>): Promise<void> {
     const scene = sceneFrom(ctx.history);
     const installing =
       !scene &&
       this.preloads &&
       this.parts[0]?.where !== "scene" &&
       !this.options.startBeat
-        ? this.installScene(ctx, "chat")
+        ? this.installScene(ctx, "chat", true)
         : undefined;
+    // (a failure is thrown below, or by the scene part that waits for it)
+    installing?.catch(() => {});
+    await page;
     await this.advance(ctx, scene, {
       part: 0,
       beat: this.options.startBeat,
       handoff: structuredClone(this.options.start),
     });
+    // (said all it will this turn: the scene can go in, whatever the chat did)
+    this.gates.get(ctx)?.let();
     if (installing) await installing;
   }
 
@@ -223,6 +229,15 @@ export class Director {
     const part = this.parts[at.part];
     if (!part) return false;
     const io = this.io(ctx, sceneId);
+    // The scene never went up (its upload failed): what they type is kept,
+    // and it's tried again.
+    if (part.where === "scene" && !sceneId) {
+      await this.advance(ctx, sceneId, {
+        ...at,
+        handoff: withTyped(at.handoff, text),
+      });
+      return true;
+    }
     if (!part.prompt || !(part.takesPrompt?.(at.beat) ?? false)) {
       await this.aside(io, part, at, text);
       return true;
@@ -298,11 +313,14 @@ export class Director {
     for (;;) {
       const part = this.parts[i];
       if (!part) return;
-      const preloaded = part.where === "scene" && !!scene && this.preloads;
-      const io = this.io(ctx, scene, preloaded);
-      // A scene part shows the scene itself (showScene), when it's ready:
-      // installed hidden, if it isn't yet (Agency asks first, if it asks).
-      if (!preloaded && part.where === "scene") await io.installScene("chat");
+      const io = this.io(ctx, scene);
+      // A scene part shows the scene itself (showScene): installed hidden,
+      // if it isn't yet (Agency asks first, if it asks). In the opening
+      // turn, this waits for the installation already under way.
+      if (part.where === "scene") {
+        io.letSceneIn();
+        await io.installScene("chat");
+      }
       const step: PartStep = await part.enter(io, handoff, beat);
       scene = io.sceneId;
       this.record(ctx, scene, part, step);
@@ -326,13 +344,26 @@ export class Director {
   /** Records that wait for the turn's installation, in order. */
   private held = new WeakMap<TurnOutputContext, JsonObject[]>();
 
-  /** The scene's `setScene`, after publishing its files. */
+  /** Opening turns whose `setScene` waits for the chat, and how to let it
+   * go. */
+  private gates = new WeakMap<
+    TurnOutputContext,
+    { open: Promise<void>; let: () => void }
+  >();
+
+  /** The scene's `setScene`, after publishing its files. `held`: not before
+   * `letSceneIn`. */
   private installScene(
     ctx: TurnOutputContext,
     view: SceneView,
+    held = false,
   ): Promise<string> {
     let p = this.installing.get(ctx);
     if (!p) {
+      if (held) {
+        const { promise, resolve } = Promise.withResolvers<void>();
+        this.gates.set(ctx, { open: promise, let: resolve });
+      }
       p = this.install(ctx, view);
       this.installing.set(ctx, p);
     }
@@ -353,6 +384,7 @@ export class Director {
         view,
       };
       if (fileAccess?.length) scene.fileAccess = fileAccess;
+      await this.gates.get(ctx)?.open;
       ctx.setScene(scene);
     } catch (e) {
       // Nothing to wait for any more: records go out as tool calls.
@@ -374,11 +406,7 @@ export class Director {
   }
 
   /** A part's io for a turn: to send outcomes and use the model. */
-  io(
-    ctx: TurnOutputContext,
-    sceneId: string | undefined,
-    preloaded = false,
-  ): PartIO {
+  io(ctx: TurnOutputContext, sceneId: string | undefined): PartIO {
     const pace = this.options.pace ?? 1;
     const { stage, line, ask } = this.options;
     let scene = sceneId;
@@ -387,11 +415,11 @@ export class Director {
       get sceneId() {
         return scene;
       },
-      preloaded,
       installScene: async (view: SceneView = "scene") => {
         scene ??= await this.installScene(ctx, view);
         return scene;
       },
+      letSceneIn: () => this.gates.get(ctx)?.let(),
       showScene: () => {
         if (scene) ctx.setSceneView(scene, "scene");
       },

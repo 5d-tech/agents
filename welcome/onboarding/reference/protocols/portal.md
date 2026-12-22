@@ -1,5 +1,7 @@
 # Overview
 
+Online: https://app.agency/docs/protocols/portal
+
 How a client talks to an agent over HTTP and Server-Sent Events.
 
 Portal is the protocol between a client and an agent. It is JSON over HTTP, with Server-Sent Events (SSE) for the stream. A client needs one thing to begin: the agent's base URL. How the agent is packed and where it runs don't matter to the client.

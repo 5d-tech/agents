@@ -1,9 +1,11 @@
 // The beatmaker in the scene: one row of kicks to tap ("Press some pads!"); after a few taps
 // the agent offers instruments ("Here, add an instrument."); once there's a
-// beat, a big Amplify button. Each press ("Amplifying the beat!") makes it
-// bigger, and the button more exciting; the fourth (the max-out) bursts in a splat, the
-// console turns to colour, the song plays out and fades ("That is the end"),
-// and it tells the agent it's done.
+// beat, a big Amplify button. It's pressed twice, and each time the agent's
+// robot flies out and does it (bot.js: "Let me add to your beat!"), landing
+// on a pad on the downbeat with the bigger beat; the second, the max-out, in
+// a splat. The console turns to colour, the finished beat plays once through
+// and ends on one last hit ("That is the end"), and it tells the agent it's
+// done.
 //
 // The music is made here, on Web Audio synths, through the
 // beat's own mix into the audio engine's effects bus. Amplify's arrangement
@@ -16,8 +18,8 @@
 //   beat.open {intro, done, amplify, lines, play, rows, free}   up, fresh.
 //            intro: from the room's waves into the sunset. done / amplify:
 //            the inputs it sends. lines: what the agent says ({start, add,
-//            amp, nudge, end}). play: { idle, nudge, finale } in seconds
-//            (when it says "Max it out!", when it presses Amplify for
+//            amp, max, nudge, end}). play: { idle, nudge, finale } in seconds
+//            (when it offers "Want me to max it out?", when it presses Amplify for
 //            them). rows: a beat to start from ([{ id, cells: "y..." }]).
 //            free (played again after the welcome): no nudge, and Amplify
 //            is never pressed for them
@@ -38,13 +40,8 @@
   const STEPS = 16;
   const LEVELS = 5;
   const MAX_ROWS = 10;
-  // the button, by how many times it's been pressed (four in all)
-  const AMP_LABELS = [
-    "✦ Amplify",
-    "✦✦ Amplify again",
-    "✦✦✦ Even more",
-    "✦ MAX IT OUT ✦",
-  ];
+  // the button, by how many times it's been pressed (twice in all)
+  const AMP_LABELS = ["✦ Amplify", "✦ MAX IT OUT ✦"];
   const HALO_COLORS = ["#ff7fd0", "#ffd65c", "#c8ff5a", "#5fe6ff", "#c3a8ff"];
   const INSTR = () => A().INSTR;
   const role = (id) => A().role(id);
@@ -79,6 +76,10 @@
     lastTap: 0,
     nudged: false,
     auto: false, // the agent pressing it for them
+    land: null, // { at, go }: an arrangement, for the downbeat at `at`
+    held: false,
+    landedAt: 0,
+    endAt: 0, // the downbeat the song ends on
   });
 
   // ---------------------------------------------------------------------------
@@ -178,8 +179,10 @@
     timers.add(t);
     return t;
   };
-  function say(text) {
-    if (!root || !text) return;
+  // `flies`: its face isn't in the bubble, as the robot is on its way out of
+  // it. Returns where the face is, in the window's px.
+  function say(text, flies = false) {
+    if (!root || !text) return { x: innerWidth / 2, y: innerHeight / 2 };
     const me = ++sayToken;
     const chat = el("chat"),
       p = el("line"),
@@ -192,6 +195,7 @@
       )
       .join(" ");
     chat.classList.remove("on");
+    chat.classList.toggle("flown", flies);
     void chat.offsetWidth;
     chat.classList.add("on");
     spk.classList.add("talk");
@@ -206,6 +210,8 @@
       talk + 1400 + words.length * 180,
     );
     lines.push(String(text));
+    const r = chat.getBoundingClientRect();
+    return { x: r.left + 40, y: r.top + r.height / 2 };
   }
   const lines = [];
 
@@ -495,11 +501,15 @@
     setMode();
     return true;
   }
-  function teardownAudio() {
-    try {
-      out?.disconnect();
-      volume?.disconnect();
-    } catch {}
+  function teardownAudio(ms = 0) {
+    const nodes = [out, volume];
+    const cut = () => {
+      try {
+        for (const n of nodes) n?.disconnect();
+      } catch {}
+    };
+    if (ms) setTimeout(cut, ms);
+    else cut();
     ctx = null;
     ch = {};
   }
@@ -894,6 +904,16 @@
   function loop() {
     if (!S?.playing) return;
     while (nextTime < ctx.currentTime + 0.12) {
+      if (S.step === 0 && S.land && nextTime > S.land.at - 0.02) {
+        const { go } = S.land;
+        S.land = null;
+        go(nextTime);
+      }
+      if (S.step === 0 && S.endAt && nextTime > S.endAt - 0.02) {
+        S.endAt = 0;
+        lastHit(nextTime);
+        return;
+      }
       scheduleStep(S.step, S.bar, nextTime);
       nextTime += stepDur();
       S.step++;
@@ -969,6 +989,7 @@
       if (kicked) {
         pulse(".tower", "bump");
         if (S.amp) pulse('[data-bm="amp"]', "thump");
+        BeatBot.kick();
         W()?.kick();
       }
       if (ticked) pulse(".tower", "tick");
@@ -1058,7 +1079,8 @@
     g.style.minWidth = "0";
   }
   function paint() {
-    if (!root || !S) return;
+    // (an arrangement about to land isn't shown till it does)
+    if (!root || !S || S.held) return;
     const a = amped();
     const bar = a ? (S.playing ? S.shownBar : 0) : 0;
     const rows = currentRows(bar);
@@ -1090,16 +1112,22 @@
     if (S.stage !== "tap" || totalHits() > 0) return;
     const cell = $('.grid .cell[data-r="0"][data-s="0"]');
     if (!cell) return;
-    const wrap = el("grid-wrap");
+    // On the console itself, over the pads: in the pads' own box, which
+    // scrolls sideways, all but its fingertip was cut off.
+    const face = $(".maker > .in");
+    let x = cell.offsetWidth * 0.35,
+      y = cell.offsetHeight * 0.35;
+    for (let n = cell; n && n !== face; n = n.offsetParent) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
     const hand = document.createElement("div");
     hand.className = "hand";
     hand.innerHTML =
       '<svg viewBox="0 0 24 24" width="44" height="44"><path fill="#fff" stroke="#3a1d0b" stroke-width="1.2" d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10l.5-.1V8.5a1.5 1.5 0 0 1 3 0v1.8l.4-.1a1.5 1.5 0 0 1 2.6 1V15c0 3.3-2.2 6-5.6 6h-1.3c-2 0-3.4-.8-4.6-2.4L4.4 15a1.5 1.5 0 0 1 2.3-1.9L9 15z"/></svg>';
-    const c = cell.getBoundingClientRect(),
-      w = wrap.getBoundingClientRect();
-    hand.style.left = `${c.left - w.left + c.width * 0.35}px`;
-    hand.style.top = `${c.top - w.top + c.height * 0.35}px`;
-    wrap.appendChild(hand);
+    hand.style.left = `${x}px`;
+    hand.style.top = `${y}px`;
+    face.appendChild(hand);
   }
 
   const canAmp = () =>
@@ -1132,7 +1160,8 @@
     }
     btn.classList.toggle("on", show);
     btn.disabled = S.busy;
-    btn.dataset.lvl = lvl;
+    // (before the last press, the look to match)
+    btn.dataset.lvl = lvl ? LEVELS - 1 : 0;
     btn.querySelector(".amp-label").textContent = S.busy
       ? "Amplifying…"
       : (AMP_LABELS[A().PRESSES.indexOf(lvl) + 1] ?? AMP_LABELS[0]);
@@ -1298,66 +1327,164 @@
       id: r.id,
       cells: r.steps.map((on) => (on ? "y" : ".")).join(""),
     }));
-  let waiting = null; // { level, recipe, resolve }
+  let waiting = null; // { recipe }
+  const bar = () => stepDur() * STEPS;
+  // The music's clock while it plays; the page's when there's no sound.
+  const ticking = () => !!S?.playing && ctx?.state === "running";
+  const clock = () => (ticking() ? ctx.currentTime : performance.now() / 1000);
+  const until = async (t) => {
+    const me = root;
+    while (root === me && clock() < t)
+      await sleep(Math.max(4, Math.min(50, (t - clock()) * 1000)));
+  };
   async function amplify() {
     if (!S || S.busy || !canAmp()) return;
     ensureAudio();
+    const me = root;
     const level = A().nextLevel(S.amp?.level ?? 0);
     const last = level === LEVELS;
     S.busy = true;
     S.lastTap = performance.now();
     if (last) S.final = true;
     updateUnder();
-    say(opts.lines.amp);
     el("grid-wrap").classList.add("scan");
     halo.start();
     W()?.listen(true);
     if (!S.playing) start();
-    const wait = last ? 1900 : level === A().PRESSES[0] ? 2000 : 1500;
-    if (ctx && level >= 2)
-      riser(ctx.currentTime + 0.05, wait / 1000, 0.08 + 0.02 * level);
-    // The agent's recipe: at least the riser's length; a little longer if
-    // it's late; the moves for the level on our side if it never comes.
-    const got = new Promise(
-      (resolve) => (waiting = { level, recipe: null, resolve }),
-    );
+    for (let i = 0; i < 10 && ctx && !ticking(); i++) await sleep(30);
+    if (root !== me) return;
+    // It lands on a downbeat, with time for the robot's flight before it.
+    const t0 = clock(),
+      least = last ? 2.1 : 1.8;
+    let at = t0 + least;
+    if (ticking()) {
+      at = nextTime + ((STEPS - S.step) % STEPS) * stepDur();
+      while (at < t0 + least) at += bar();
+    }
+    const swell = (to) =>
+      ctx &&
+      riser(
+        ctx.currentTime + 0.05,
+        Math.max(0.2, to - clock() - 0.05),
+        0.08 + 0.02 * level,
+      );
+    swell(at);
+    const ms = (t) => performance.now() + (t - clock()) * 1000;
+    // The agent: it says so, and out of its bubble it comes.
+    const from = say(last ? opts.lines.max : opts.lines.amp, true);
+    const box = $(".maker").getBoundingClientRect();
+    BeatBot.fly({
+      from,
+      box,
+      target: last ? middle : pad,
+      at: ms(at),
+      big: last,
+    });
+    if (last) BeatBot.stay(below);
+    // The agent's recipe: while there's none the robot circles, a bar at a
+    // time; the moves for the level on our side if it never comes.
+    waiting = { recipe: null };
     E.send(opts.amplify, { rows: rowsJson(), level });
-    await sleep(wait);
-    const recipe = waiting?.recipe ??
-      (await Promise.race([got, sleep(4000).then(() => null)])) ?? {
-        level,
-        moves: A().movesFor(level),
-      };
+    for (;;) {
+      await until(at - BeatBot.DIVE / 1000 - 0.05);
+      if (root !== me || !S) return;
+      if (waiting?.recipe || clock() - t0 > 6) break;
+      at += bar();
+      BeatBot.later(ms(at));
+      swell(at);
+    }
+    const recipe = waiting?.recipe ?? { level, moves: A().movesFor(level) };
     waiting = null;
+    if (last)
+      later(
+        () => $(".maker")?.classList.add("hold"),
+        Math.max(0, (at - clock()) * 1000 - BREATH_MS),
+      );
+    const go = (t) => {
+      arrange(recipe);
+      S.bar = 0;
+      S.held = true;
+      if (last) S.endAt = t + 4 * bar();
+      if (
+        ctx &&
+        !S.amp.fx.some((f) => f.kind === "impact" && !f.bar && !f.step)
+      )
+        impact(t, level);
+      const wait = ctx ? (t - ctx.currentTime) * 1000 : 0;
+      // the mix changes with the downbeat, not with the last of the old bar
+      later(setMode, wait - 5);
+      later(() => landed(last), wait);
+    };
+    if (ticking()) S.land = { at, go };
+    else {
+      await until(at);
+      if (root !== me || !S) return;
+      go(ctx?.currentTime ?? 0);
+      if (last) finish(1500);
+    }
+  }
+  // Where the robot's feet go: the pad it taps (their first row, the third
+  // beat); the middle of the console, for the max-out; and, after that, where
+  // the button was.
+  const middleOf = (r, k = 0.5) => ({
+    x: r.left + r.width / 2,
+    y: r.top + r.height * k,
+  });
+  const pad = () =>
+    middleOf(
+      (
+        $('.grid .cell[data-r="0"][data-s="8"]') ?? root
+      ).getBoundingClientRect(),
+    );
+  const middle = () => middleOf($(".maker").getBoundingClientRect(), 0.62);
+  const below = () => {
+    const r = $(".maker").getBoundingClientRect();
+    return {
+      x: r.left + r.width / 2,
+      y: Math.min(
+        innerHeight - 14,
+        r.bottom + (r.bottom < innerHeight - 150 ? 130 : 0),
+      ),
+    };
+  };
+  /** It lands, on the downbeat: everything at once. */
+  function landed(last) {
     if (!S || !root) return;
+    const at = (last ? middle : pad)();
     if (last) {
-      // the held breath, only once the drop is ready to land (the agent's
-      // answer can take a while: the music mustn't sit hushed waiting on it)
-      holdBreath(BREATH_MS);
-      await sleep(BREATH_MS);
-      if (!S || !root) return;
-      // everything at once: the splat, a flash, a kick
-      $(".maker")?.classList.remove("hold");
-      splat();
+      $(".maker").classList.remove("hold");
+      splat(at.x, at.y);
       kick();
     }
-    drop(recipe, true);
-    if (last) endSong();
+    show(true);
+    ringFrom(at);
   }
-  /** Amplify's level lands (with its show, `live`, or quietly). */
-  function drop(recipe, live) {
+  // The ring from where it landed: the pads jump as it passes, and the rows
+  // it brought come in with it (in deep mode the 3D pads do, console.js).
+  function ringFrom({ x, y }) {
+    if (calm.matches) return;
+    W()?.ring(x, y);
+    for (const row of $$(".row.new")) {
+      const r = row.getBoundingClientRect();
+      row.style.animationDelay = `${(Math.abs(r.top + r.height / 2 - y) / 1500).toFixed(2)}s`;
+    }
+  }
+  /** Their beat, arranged by a recipe: what plays from now on. */
+  function arrange(recipe) {
     S.recipe = recipe;
     S.amp = A().build(S.rows, recipe);
     S.view = "amp";
     S.stage = "amped";
+  }
+  /** And what it looks like (with its show, `live`, or quietly). */
+  function show(live) {
     S.busy = false;
-    setMode();
+    S.held = false;
+    S.landedAt = performance.now();
     el("grid-wrap")?.classList.remove("scan");
     S.newRows = new Set(
       live ? S.amp.rows.filter((r) => r.added).map((r) => r.id) : [],
     );
-    if (live && ctx && S.amp.level >= 2)
-      impact(ctx.currentTime + 0.02, S.amp.level);
     buildGrid();
     updateUnder();
     W()?.listen(false);
@@ -1376,10 +1503,6 @@
   // console dims and draws in). The music isn't turned down: any dip there
   // heard as the max-out going quiet.
   const BREATH_MS = 520;
-  function holdBreath(ms) {
-    const at = Math.max(0, ms - BREATH_MS);
-    later(() => $(".maker")?.classList.add("hold"), at);
-  }
   // As it lands: a flash of light over the console and a kick of the whole
   // of it, out and back.
   function kick() {
@@ -1395,17 +1518,17 @@
     later(() => m.classList.remove("kick"), 900);
   }
 
-  // The last press: the button bursts into a splat of colour, and the whole
+  // The last press: a splat of colour bursts from where the robot lands (x, y
+  // in the window), the button goes with it, and the whole
   // console becomes colour under the pads.
-  function splat() {
+  function splat(x, y) {
     const m = $(".maker"),
       b = el("amp");
-    const mr = m.getBoundingClientRect(),
-      br = b.getBoundingClientRect();
-    const cx = br.left + br.width / 2 - mr.left,
-      cy = br.top + br.height / 2 - mr.top;
+    const mr = m.getBoundingClientRect();
+    const cx = x - mr.left,
+      cy = y - mr.top;
     b.classList.add("burst");
-    W()?.splat(br.left + br.width / 2, br.top + br.height / 2);
+    W()?.splat(x, y);
     if (root.classList.contains("deep")) {
       later(() => m.classList.add("finale"), 260);
       return;
@@ -1449,20 +1572,63 @@
     later(() => s.remove(), 1800);
   }
 
-  // The end: the drop plays on for four bars, then a slow fade ("That is
-  // the end"), then the agent hears it's done.
-  function endSong() {
-    if (!ctx) return finish(0);
-    const hold = stepDur() * 16 * 4,
-      fade = 7;
-    const t = ctx.currentTime + hold;
+  // The end: the finished beat plays once through, its four bars, and the
+  // last of them, which builds, ends on one big hit on the next downbeat. It
+  // rings out ("That is the end") into the way back to the blob's world.
+  function lastHit(t) {
+    const chord = S.amp.harmony[0][0];
+    const top = out.gain.value;
+    trigger("kick", t, { vel: 1 }, 0, 0, stepDur());
+    VOICE.clap(t, 0.9, channel("clap").g);
+    crash(t);
+    impact(t, LEVELS);
+    tone(t, "sine", mtof(chord.root - 12), 0, 0, 0.6, 2.4, comp, 0.004);
+    for (const n of [
+      chord.root,
+      ...chord.notes,
+      ...chord.notes.map((v) => v + 12),
+    ])
+      for (const det of [-7, 7]) {
+        const o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.value = mtof(n);
+        o.detune.value = det;
+        const f = ctx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.setValueAtTime(5200, t);
+        f.frequency.exponentialRampToValueAtTime(420, t + 2.2);
+        const g = ctx.createGain();
+        // struck, then held, fading slowly
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.055, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.02, t + 1.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + RING);
+        o.connect(f).connect(g).connect(channel("keys").g);
+        o.start(t);
+        o.stop(t + RING);
+      }
     S.ending = true;
     out.gain.cancelScheduledValues(ctx.currentTime);
-    out.gain.setValueAtTime(out.gain.value, t);
-    out.gain.linearRampToValueAtTime(0.0001, t + fade);
-    later(() => say(opts.lines.end), (hold + fade * 0.35) * 1000);
-    finish((hold + fade + 0.2) * 1000);
+    out.gain.setValueAtTime(top, t + 2);
+    out.gain.linearRampToValueAtTime(0.0001, t + RING);
+    const wait = (t - ctx.currentTime) * 1000;
+    later(() => {
+      if (!S) return;
+      S.shownStep = -1;
+      paint();
+      kick();
+      BeatBot.kick();
+      W()?.kick();
+      W()?.drop(
+        S.amp.rows.map((r) => INSTR()[r.id].color),
+        LEVELS,
+        true,
+      );
+    }, wait);
+    later(() => say(opts.lines.end), wait + 350);
+    finish(wait + 500);
   }
+  const RING = 4.6; // s, the last hit ringing out
   function finish(ms) {
     later(() => {
       stop();
@@ -1473,7 +1639,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // How long they play: a nudge once ("Max it out!") after a minute with no
+  // How long they play: a nudge once ("Want me to max it out?") after a minute with no
   // tap or two minutes in; at three minutes the agent presses it for them,
   // until the finale.
   let watchT = 0;
@@ -1496,7 +1662,7 @@
         el("amp").classList.add("enter");
         later(() => el("amp")?.classList.remove("enter"), 650);
       }
-      if (since >= p.finale && !S.busy) {
+      if (since >= p.finale && !S.busy && now - S.landedAt > 8000) {
         S.auto = true;
         if (S.stage !== "amped") {
           if (!totalHits())
@@ -1557,7 +1723,12 @@
       const c = e.target.closest(".cell");
       if (c) tapCell(+c.dataset.r, +c.dataset.s);
     });
-    el("play").addEventListener("click", () => (S.playing ? stop() : start()));
+    el("play").addEventListener("click", () => {
+      // (not while Amplify is landing, or as the song plays out)
+      if (S.busy || S.final) return;
+      if (S.playing) stop();
+      else start();
+    });
     el("vol-range").addEventListener("input", (e) =>
       setVolume(+e.target.value),
     );
@@ -1622,6 +1793,7 @@
         start: "",
         add: "",
         amp: "",
+        max: "",
         nudge: "",
         end: "",
         ...(o.lines || {}),
@@ -1642,6 +1814,9 @@
     document.getElementById("room").appendChild(root);
     wire();
     halo.mount();
+    // (its gradients by names of their own: the bubble's face isn't always
+    // there to lend them)
+    BeatBot.mount(root, SPEAKER_FACE.replace(/\bbm-/g, "bot-"));
     setVolume(vol.level);
     buildGrid();
     updateUnder();
@@ -1658,6 +1833,7 @@
       // keys sat 18 px under the pads).
       const app = $(".app");
       app?.classList.remove("arriving");
+      W()?.appear();
       W()?.layout();
       app?.addEventListener("transitionend", () => W()?.layout(), {
         once: true,
@@ -1700,10 +1876,11 @@
     clearInterval(watchT);
     for (const t of timers) clearTimeout(t);
     timers.clear();
-    if (waiting) waiting.resolve(null);
     waiting = null;
+    // The last hit rings on into the waves; anything else stops.
+    const ringing = !!S?.ending && !now;
     stop();
-    if (out && ctx) {
+    if (out && ctx && !ringing) {
       out.gain.cancelScheduledValues(ctx.currentTime);
       out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
     }
@@ -1714,12 +1891,19 @@
     S = null;
     if (!gone) return;
     gone.classList.add("leaving");
+    BeatBot.away(0);
     W()
       ?.close(now)
-      .then(() => gone.remove());
-    if (now || !W()) gone.remove();
+      .then(() => {
+        gone.remove();
+        if (!root) BeatBot.unmount();
+      });
+    if (now || !W()) {
+      gone.remove();
+      BeatBot.unmount();
+    }
     // A fresh mix for next time (its channels are tied to this one's rows).
-    teardownAudio();
+    teardownAudio(ringing ? RING * 1000 : 900);
   }
 
   E.ops["beat.open"] = (o) => {
@@ -1761,7 +1945,6 @@
     };
     if (waiting) {
       waiting.recipe = r;
-      waiting.resolve(r);
       return;
     }
     // Replayed (a reopened chat): their beat and the level as they were,
@@ -1774,7 +1957,9 @@
         S.final = true;
         $(".maker")?.classList.add("finale", "done");
       }
-      drop(r, false);
+      arrange(r);
+      setMode();
+      show(false);
     }
   };
   E.ops["beat.close"] = () => close(E.replaying());

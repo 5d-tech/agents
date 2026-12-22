@@ -41,8 +41,8 @@ function turn() {
       return unused();
     },
     sceneId: "scene",
-    preloaded: true,
     installScene: unused,
+    letSceneIn: () => {},
     showScene: () => {},
     send: (o: Outcome) => {
       sent.push(...o);

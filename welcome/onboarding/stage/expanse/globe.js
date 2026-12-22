@@ -334,6 +334,9 @@
     } catch {
       return null;
     }
+    // No error check after each shader links: it waits for the link on the
+    // main thread, which undoes compiling ahead (a frozen frame per shader).
+    renderer.debug.checkShaderErrors = false;
     renderer.setClearColor(0x000000, 0);
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(30, 1, 0.1, 50);
@@ -534,8 +537,8 @@
     flare.frustumCulled = false;
     spin.add(markMesh, flare);
 
-    // What's round it: stars, nebulae, the plexus, rings, arcs, the
-    // graticule, the halo (globe-sky.js).
+    // What's round it: stars, the plexus, rings, arcs and the graticule
+    // (globe-sky.js); no halo.
     const sky = window.GlobeSky
       ? window.GlobeSky(T, { scene, spin, tilt, uniforms, rand, landDot })
       : null;
@@ -1515,20 +1518,15 @@
 
   // ── Running it ──
   let cv = null;
-  let nebula = null;
   function mount() {
     cv = document.createElement("canvas");
     cv.id = "globe";
     cv.setAttribute("aria-hidden", "true");
     cv.style.cssText =
       "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.2s ease";
-    // The waves step back while it's up, so its sky reads, and far nebulae
-    // glow behind it: static, so they cost nothing a frame (globe.css).
+    // (The waves step back while it's up, so its sky reads: the look's
+    // step 2, look.js.)
     room().dataset.globe = "up";
-    nebula = document.createElement("div");
-    nebula.className = "globe-nebula";
-    nebula.setAttribute("aria-hidden", "true");
-    cv.before(nebula);
     // Over the waves and the playfield, under the blob.
     const field =
       document.getElementById("field") || document.getElementById("world");
@@ -1742,7 +1740,6 @@
   function close(dissolve = 0) {
     if (!st) return;
     const s = st;
-    nebula?.classList.add("out");
     if (dissolve > 0) {
       st.phase = "dissolving";
       st.dissolve = { t0: now(), s: dissolve, from: st.formed };
@@ -1762,8 +1759,6 @@
   }
   function stop() {
     delete room().dataset.globe;
-    nebula?.remove();
-    nebula = null;
     ro?.disconnect();
     ro = null;
     view?.dispose();

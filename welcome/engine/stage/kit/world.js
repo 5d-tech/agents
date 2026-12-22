@@ -22,8 +22,20 @@
 //             the background's brightness
 //   W.phase() the waves' phases now [ph, ph2, ph3], for a copy of the waves
 //             drawn elsewhere (the wormhole's far side, break/rift.js)
+//   W.lines() the waves as they're drawn now, for a picture of them drawn
+//             elsewhere that has to end on them (beat/world.js): { ph, ph2,
+//             ph4 (the slow swell's), ampB, bg: [rgb, rgb], waves: [{ i,
+//             base, amp, a, rgb }] from the top down, back: how far
+//             they're stepped back (W.back), stage: the dark they step back
+//             to }, at rest (no thrash, no ripples, the camera level)
 //   W.ripple(x, y, r0, { s, v, life })   a ripple from (x, y) in the room's
 //             px, as if something broke the surface there
+//   W.back(k, s)   the waves step back to k (1 is fully there; the
+//             onboarding's look steps them back for the globe), over s
+//             seconds: the picture is mixed toward the room's dark behind
+//             it, as CSS opacity would, but in the shader, before the
+//             dither (a CSS fade wiped the dither out, and the colour
+//             jumped a level at a time again)
 //   W.draw()  draw the waves now, for a snapshot that reads the canvas
 //             (creations.js): a WebGL canvas keeps its picture only until
 //             the frame is shown
@@ -67,8 +79,11 @@ uniform vec2 uRes;   // the room, CSS px
 uniform float uDpr;
 vec4 clip(vec2 p) { return vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }
 `;
-  // The background: the two-circle gradient a 2D canvas draws from
-  // createRadialGradient(w/2, 0.42h, 0, w/2, h/2, 0.8·max(w, h)).
+  // The background: one even colour, between uC0 (the light) and uC1 (the
+  // dark). No glow (one fixed in the middle stayed put wherever the blob
+  // went) and no shade: so dark a shade is only a dozen steps of the
+  // screen's colours tall, drawn as bands whose edges crept as the mood
+  // changed the colours. beat/world.js draws the same (roomBg).
   const BG_V = `${SHARED}
 void main() {
   vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
@@ -77,15 +92,32 @@ void main() {
   const BG_F = `${SHARED}
 uniform vec3 uC0, uC1;
 out vec4 o;
+// Dither: under one level of the screen's 256 per channel, fixed to the
+// pixel, each channel on its own (interleaved gradient noise, triangular).
+// A colour between two levels shows as a share of pixels on the higher one,
+// so a dark colour that shifts moves pixel by pixel instead of jumping, all
+// at once, through the few levels it has.
+vec3 dither(vec2 p) {
+  vec3 a = vec3(dot(p, vec2(0.06711056, 0.00583715)), dot(p + 17.0, vec2(0.06711056, 0.00583715)), dot(p + 41.0, vec2(0.06711056, 0.00583715)));
+  vec3 b = vec3(dot(p + 83.0, vec2(0.06711056, 0.00583715)), dot(p + 113.0, vec2(0.06711056, 0.00583715)), dot(p + 151.0, vec2(0.06711056, 0.00583715)));
+  return (fract(52.9829189 * fract(a)) + fract(52.9829189 * fract(b)) - 1.0) / 255.0;
+}
 void main() {
-  vec2 f = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
-  vec2 c0 = vec2(0.5, 0.42) * uRes, c1 = vec2(0.5, 0.5) * uRes;
-  float r1 = max(uRes.x, uRes.y) * 0.8;
-  vec2 d = c1 - c0, pd = f - c0;
-  float a = dot(d, d) - r1 * r1, b = -2.0 * dot(pd, d), c = dot(pd, pd);
-  float s = sqrt(max(b * b - 4.0 * a * c, 0.0));
-  float t = clamp(max((-b + s) / (2.0 * a), (-b - s) / (2.0 * a)), 0.0, 1.0);
-  o = vec4(mix(uC0, uC1, t), 1.0);
+  o = vec4(mix(uC0, uC1, 0.42) + dither(floor(gl_FragCoord.xy)), 1.0);
+}`;
+  // Stepping back: over what's drawn, the room's dark (uS) by 1 - uK, the
+  // picture by uK (the blend: src + dst · uK), then dithered again.
+  const STEP_F = `${SHARED}
+uniform vec3 uS;
+uniform float uK;
+out vec4 o;
+vec3 dither(vec2 p) {
+  vec3 a = vec3(dot(p, vec2(0.06711056, 0.00583715)), dot(p + 17.0, vec2(0.06711056, 0.00583715)), dot(p + 41.0, vec2(0.06711056, 0.00583715)));
+  vec3 b = vec3(dot(p + 83.0, vec2(0.06711056, 0.00583715)), dot(p + 113.0, vec2(0.06711056, 0.00583715)), dot(p + 151.0, vec2(0.06711056, 0.00583715)));
+  return (fract(52.9829189 * fract(a)) + fract(52.9829189 * fract(b)) - 1.0) / 255.0;
+}
+void main() {
+  o = vec4(uS * (1.0 - uK) + dither(floor(gl_FragCoord.xy) + 7.0), 1.0 - uK);
 }`;
   // A wave: vertex 2k and 2k+1 are the k-th point of the line, either side
   // of it. The point is world.js's formula, through the camera, bent by the
@@ -230,6 +262,7 @@ void main() {
       wave: program(WAVE_V, LINE_F),
       ring: program(RING_V, RING_F),
       trail: program(TRAIL_V, TRAIL_F),
+      step: program(BG_V, STEP_F),
     };
     empty = gl.createVertexArray();
     trailVao = gl.createVertexArray();
@@ -417,6 +450,39 @@ void main() {
     return prog;
   }
 
+  // Stepping back (W.back), eased like CSS's `ease`.
+  const ease = (x) => {
+    // cubic-bezier(0.25, 0.1, 0.25, 1): solve for the curve's t at x
+    let t = x;
+    for (let i = 0; i < 6; i++) {
+      const bx =
+        3 * (1 - t) ** 2 * t * 0.25 + 3 * (1 - t) * t * t * 0.25 + t ** 3;
+      const dx = 3 * (1 - t) ** 2 * 0.25 + 3 * t * t * 0.75;
+      if (Math.abs(bx - x) < 1e-4 || dx < 1e-6) break;
+      t = Math.min(1, Math.max(0, t - (bx - x) / dx));
+    }
+    return 3 * (1 - t) ** 2 * t * 0.1 + 3 * (1 - t) * t * t + t ** 3;
+  };
+  let back = { from: 1, to: 1, t0: 0, s: 0 };
+  const backNow = (t) => {
+    const x = back.s > 0 ? Math.min(1, (t - back.t0) / back.s) : 1;
+    return back.from + (back.to - back.from) * ease(x);
+  };
+  W.back = (k, s = 2.6) => {
+    const t = performance.now() / 1000;
+    back = { from: backNow(t), to: k, t0: t, s };
+  };
+  // The room's dark behind the canvas (--stage-bg), for stepping back.
+  let stageBg = null;
+  const readStageBg = () => {
+    const m = getComputedStyle(document.documentElement)
+      .getPropertyValue("--stage-bg")
+      .trim()
+      .match(/^#([0-9a-f]{6})$/i);
+    const n = m ? parseInt(m[1], 16) : 0x121110;
+    return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  };
+
   // One picture of the waves as they are now (t in seconds).
   let tNow = last / 1000;
   function paint() {
@@ -510,8 +576,52 @@ void main() {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, (RING + 1) * 2);
       }
     }
+
+    // Stepped back: toward the room's dark, dithered last.
+    const k = backNow(performance.now() / 1000);
+    if (k < 0.999) {
+      stageBg ??= readStageBg();
+      pr = use(PG.step);
+      gl.uniform3fv(pr.u.uS, stageBg);
+      gl.uniform1f(pr.u.uK, k);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
   }
   W.draw = paint;
+
+  // What paint() works out for each wave, as numbers.
+  W.lines = () => {
+    stageBg ??= readStageBg();
+    const E = Mood.energy,
+      H = Mood.hue,
+      amp = 14 + E * 70,
+      { light } = W.state;
+    const waves = [];
+    for (let i = 0; i < MAX; i++) {
+      const fade = Math.max(0, Math.min(1, 6 + E * 34 - RANK[i]));
+      if (fade <= 0) continue;
+      const f = i / MAX;
+      waves.push({
+        i,
+        base: h * (0.32 + f * 0.6),
+        amp: amp * (0.4 + f),
+        a: fade * (0.16 + 0.5 * (1 - Math.abs(f - 0.5) * 2)),
+        rgb: hsl(H + f * 36 - 12, 80, 60 + f * 15),
+      });
+    }
+    return {
+      ph: mod(ph),
+      ph2: mod(ph2),
+      ph4: mod((performance.now() / 1000) * 0.2),
+      ampB: amp * 0.25 * E,
+      bg: [hsl(H + 6, 40, light * 100 + 5), hsl(H - 6, 30, light * 40)],
+      waves,
+      back: backNow(performance.now() / 1000),
+      stage: stageBg,
+    };
+  };
 
   // One frame of the waves; nothing is drawn while the room isn't dimmed.
   function wavesFrame(now) {

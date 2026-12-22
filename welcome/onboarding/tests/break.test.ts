@@ -25,7 +25,8 @@ import {
   takeSent,
 } from "../../engine/harness/tests/browser.ts";
 import "./scene.ts";
-import { ARRIVAL, BOXED, CRACK } from "../parts/2-scene/lines.ts";
+import { OPENING } from "../parts/1-chat/part.ts";
+import { ARRIVAL, boxed, CRACK } from "../parts/2-scene/lines.ts";
 import { defined } from "./json.ts";
 
 setDefaultTimeout(120_000);
@@ -112,8 +113,12 @@ const early = (i: number) => CRACK.ask[i]?.early ?? "";
 /** The scene live, with the scene's own chat as the agent left it, boxed in. */
 async function chatUp(page: Page) {
   await status(page, false);
-  await ops(page, [{ op: "chat.fresh" }], true);
-  for (const line of BOXED) await says(page, line);
+  await ops(
+    page,
+    [{ op: "chat.carry", messages: OPENING }, { op: "chat.dress" }],
+    true,
+  );
+  for (const line of boxed()) await says(page, line);
   await deliver(
     page,
     {
@@ -128,7 +133,7 @@ async function chatUp(page: Page) {
     true,
   );
   await says(page, "Right? It feels boxed in.");
-  await says(page, "Let's give ourselves some room.");
+  await says(page, "Let's give ourselves some room");
   await says(page, "Could you tap on any of the chat boxes?");
   await takeSent(page);
 }
@@ -332,8 +337,12 @@ test("reopened during the ask, the ask is there at once and the crack is armed",
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   try {
-    await ops(page, [{ op: "chat.fresh" }], true);
-    for (const line of BOXED) await says(page, line);
+    await ops(
+      page,
+      [{ op: "chat.carry", messages: OPENING }, { op: "chat.dress" }],
+      true,
+    );
+    for (const line of boxed()) await says(page, line);
     await ops(page, [{ op: "break.arm" }], true);
     await ops(page, [{ op: "crack.arm", ...CRACK }], true);
     await status(page, false);

@@ -106,10 +106,13 @@ export const SPARSE_TASK = (
     "STRIKING: anything striking about the place (the coldest, driest, highest, emptiest), or NONE.",
   ].join("\n");
 
+/** The report's heading for the country. */
+export const COUNTRY_HEADING = "The country";
+
 const HEADINGS = new Map([
   ["GEOGRAPHY", "The lie of the land"],
   ["NATURE", "Nature"],
-  ["COUNTRY", "The country"],
+  ["COUNTRY", COUNTRY_HEADING],
   ["DESIGNATION", "What it is"],
   ["STRIKING", "Worth knowing"],
 ]);

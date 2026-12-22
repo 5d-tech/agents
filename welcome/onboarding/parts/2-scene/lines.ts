@@ -1,17 +1,60 @@
 // Every word the scene part says, in one place.
-// Lines in the chat are messages; the ones locked to choreography (the
+// Lines in the chat are messages, and end without a full stop, as people
+// text (! ? and ... stay); the ones locked to choreography (the
 // arrival, the reel, the finale) ride in the ops that play them, and the
 // scene sets them beside the blob.
 
 import type { JsonObject } from "@portal-protocol/core/v1";
+import { NAME_LINES } from "../../name.ts";
 import { QUICK_RULES } from "../../quick-reply.ts";
 
-/** In the scene's own chat, which looks like Agency's: boxed in. */
-export const BOXED = [
-  "Chat bubbles and a box to type in.",
-  "It works.",
-  "But honestly, I feel a little boxed in talking to you like this, don't you think?",
+/** A line that ends with their name, if they gave one, with no comma before it: "Nice Sam!". */
+const named = (line: string, name: string | undefined, end: string) =>
+  `${line}${name ? ` ${name}` : ""}${end}`;
+
+/** A question's suggested answers (stage/chat/reply.js), to pick instead of
+ * typing. Each has its own reply, said at once, with no model. */
+export type Ask = {
+  choices: { id: string; label: string; reply: string }[];
+};
+
+/** The scene's own chat, carrying on from Agency's (part 1's lines are
+ * there already): what it is, and what to call them. */
+export const HELLO = [
+  "I'm an agent, which is an intelligent form of software",
+  "and Agency is where you can find more like me",
+  "What can I call you by the way?",
 ];
+export const NAME_ASK: Ask = {
+  choices: [
+    {
+      id: "skip",
+      label: "I'd rather not say for now",
+      reply: NAME_LINES.unnamed,
+    },
+  ],
+};
+
+/** Boxed in. */
+export const boxed = (name?: string) => [
+  `${name ? `So ${name}` : "So"}, I wanted to mention...`,
+  "Chat bubbles and a box to type in. It works",
+  "But honestly, I feel a little boxed in talking to you like this. Don't you think so?",
+];
+export const BOXED_ASK: Ask = {
+  choices: [
+    {
+      id: "old",
+      label: "yes, chat boxes are getting old!",
+      reply: "Glad it's not just me",
+    },
+    {
+      id: "fine",
+      label: "nah it looks fine",
+      reply: "Fair enough! Humor me, though",
+    },
+  ],
+};
 
 /** The model's quick reply to their answer (at most `words`), and the line
  * if it's late or breaks the rules. Then the part goes on. */
@@ -22,7 +65,7 @@ Rules:
 ${QUICK_RULES}
 - Don't suggest doing anything about it: that comes next.`,
   words: 10,
-  fallback: "Either way, I'd like a little more room.",
+  fallback: "Either way, I'd like a little more room",
 };
 
 /** The crack, after the bubbles fall and the glass cracks.
@@ -36,18 +79,18 @@ ${QUICK_RULES}
  * `cheers`: after each tap on the crack but the last. Never "Harder"
  * (people would hit their mouse harder), never "Whoops" (nothing went
  * wrong). */
-const FOUND = "Oh, you found the crack! I'm trying to give us some more room.";
+const FOUND = "Oh, you found the crack! I'm trying to give us some more room";
 const KEEP = "That's it, keep tapping the crack!";
 export const CRACK = {
   ask: [
     { say: "Huh...", wait: 0.5, early: FOUND },
     {
-      say: "Sorry about that, I'm trying to give us some more room.",
+      say: "Sorry about that, I'm trying to give us some more room",
       wait: 1,
       early: FOUND,
     },
     { say: "For the crack that just appeared", wait: 0, early: KEEP },
-    { say: "Go ahead and tap it.", wait: 0, early: KEEP },
+    { say: "Go ahead and tap it", wait: 0, early: KEEP },
   ],
   cheers: ["Again!", "Keep going!", "Almost there!", "One more!"],
 };
@@ -55,9 +98,9 @@ export const CRACK = {
 /** The other side: the blob's first words, each at its moment. */
 export const ARRIVAL = {
   there: "There!",
-  move: "I can finally move around!",
-  scene: "Where we are is called a scene.",
-  boundary: "A scene breaks the boundary between how you and I can interact!",
+  scene: "Welcome to a scene.",
+  // said as it flies its figure of eight
+  freely: "In here, agents can express more freely!",
 };
 
 /** The flurry's flashes, typed as JSON as they're written. */
@@ -188,74 +231,48 @@ export const REEL = {
   },
 };
 
-/** The interactive agents. */
+/** The interactive agents, each with the line that leads into it. */
 export const HOCKEY = {
-  // then air hockey starts at once
-  watch: "And a scene isn't just something you watch...",
+  // carries on from the arrival's last line ("…agents can express more freely!")
+  interactive: "and they're interactive!",
   puck: "I'll be the puck!",
   // after a win only; a loss gets nothing
-  nice: "Nice!",
+  nice: (name?: string) => named("Nice", name, "!"),
 };
 export const GLOBE = {
-  holds: "Let's learn something about the world!",
+  explore: "Let's explore the world with an agent!",
   intro: "I am the globe explorer!",
   pick: "Drag me around, and pick any place you like! Scroll to zoom in.",
 };
 export const BEAT = {
-  // out of the globe, the one line on the way to the beatmaker
-  create: "Now let's get creative!",
+  create: "We can get creative with an agent!",
 };
 
-/** Said in Agency's chat just before the scene is shown. When Agency
- * started the scene without asking (the usual case: it reads no folders),
- * the chat is about to dress up; after Agency asked to okay it, they've just
- * clicked through, so it simply begins. */
-export const BEGIN_LINE = {
-  preloaded: "Let's make things look nicer...",
-  asked: "Let's begin!",
-};
+/** Out of the beatmaker, back in the blob's world, before the reel. */
+export const NO_BOUNDS = "An Agency agent has no bounds!";
 
-/** The title drop: the wall, the categories, out of the wormhole to the
+/** The title drop: the wall, the subjects on the way out of the wormhole, the
  * logo, and back in to the room for the last line. */
-export const FINALE = {
+export const finale = (name?: string) => ({
   lines: [
     "By now you can probably feel it.",
     "A scene is a blank canvas.",
     "Whatever an agent needs it to be.",
   ],
+  // named on the way out, each lighting its own cards (the cards' `cat`);
+  // the last lights them all
   categories: [
     "Gaming",
-    "History",
     "Music",
     "Science",
     "Film",
-    "Story",
     "Art",
-    "Technology",
-    "Engineering",
-    "Mathematics",
-    "Philosophy",
-    "Literature",
-    "Education",
-    "Politics",
-    "Economics",
-    "Business",
-    "Finance",
-    "Psychology",
-    "Health",
-    "Fitness",
     "Sports",
-    "Nature",
     "Food",
     "Travel",
-    "Fashion",
-    "Architecture",
-    "Design",
-    "Religion and spirituality",
-    "Culture and society",
-    "Relationships",
-    "Law",
-    "News and current events",
+    "Nature",
+    "Story",
+    "Anything",
   ],
   mark: "Agency",
   // back in the room, after the logo: the blob's last lines (**word**: lit),
@@ -263,11 +280,11 @@ export const FINALE = {
   // {click} and {sidebar} by its width: "click" and "the sidebar", or on a
   // phone (where the sidebar is a menu) "tap" and "the menu".
   welcome: [
-    "With that, I welcome you to **Agency**!",
+    named("With that, I welcome you to **Agency**", name, "!"),
     "To see what's out there, {click} **Agents** in {sidebar}.",
     "Or {click} **Random** to try a random agent.",
   ],
-};
+});
 
 /** After the welcome: the invitation to ask, as the conversation's first
  * message. From then on the conversation is a trail in the room

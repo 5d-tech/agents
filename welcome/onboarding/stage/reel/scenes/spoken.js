@@ -3,7 +3,10 @@
 // end ("anything, really."), as the last flash washes back to the waves.
 
 /** A moment of the blob in its world: it goes to `spot` (fractions of the
- * room, and a size in px) and says its line, `sayAt` seconds in. */
+ * room, and a size in px) and says its line, `sayAt` seconds in. `stay`:
+ * it stays where it is instead, only easing to the spot's size, and its
+ * form changes over `formS` seconds (as the lead, so the reel starts on
+ * the blob as it was, with no move to a starting place). */
 export function spokenScene({
   id,
   cat = "",
@@ -16,6 +19,8 @@ export function spokenScene({
   flight = 0.7,
   sayAt = 0,
   carry = false,
+  stay = false,
+  formS = 0,
 }) {
   return {
     id,
@@ -26,6 +31,7 @@ export function spokenScene({
     enter(_R, seg) {
       seg.went = false;
       seg.said = false;
+      seg.morph = null;
     },
     // it moves once the cut that brought it in is done (a scene closing
     // into the blob keeps it in place until then)
@@ -34,15 +40,30 @@ export function spokenScene({
         seg.said = true;
         R.say(seg.words, { lead: seg.lead, hold: hold ?? beats * 800 + 300 });
       }
+      const P = window.Pr;
+      // its form, from what it was to the new one, a little at a time
+      const m = seg.morph;
+      if (m) {
+        const k = Math.min(1, (t - m.t0) / formS);
+        const e = k * k * (3 - 2 * k);
+        const w = {};
+        for (let i = 2; i < 16; i++)
+          w[i] = (m.from[i] || 0) + ((m.to[i] || 0) - (m.from[i] || 0)) * e;
+        P.want = w;
+        if (k >= 1) seg.morph = null;
+      }
       if (seg.went || t < (seg.cut?.close ? (seg.cut.dur ?? 0.6) : 0)) return;
       seg.went = true;
-      const P = window.Pr;
       P.hue = null;
+      const from = { ...P.want };
       P.become(form);
+      if (formS > 0) seg.morph = { from, to: { ...P.want }, t0: t };
       const [x, y, size] = spot;
+      // staying: where it is, growing or shrinking on its soft spring
+      if (stay) P.resize(size);
       // carrying on: it keeps the way it was moving and curves round into
       // its spot on its soft spring, as anything with weight would
-      if (carry) P.at(x, y, size);
+      else if (carry) P.at(x, y, size);
       else P.path([[x, y]], flight, size);
       window.Mood?.set(
         hue == null
@@ -53,7 +74,8 @@ export function spokenScene({
   };
 }
 
-/** The lead: the blob in the middle, "Imagine an agent that…". */
+/** The lead: the blob where the world left it, "Imagine an agent that…",
+ * easing into a bloom. The first scene's cut opens on it wherever it is. */
 export const leadScene = () =>
   spokenScene({
     id: "lead",
@@ -62,7 +84,8 @@ export const leadScene = () =>
     form: "bloom",
     energy: 0.42,
     hold: 2500,
-    flight: 0.6,
+    stay: true,
+    formS: 1.8,
   });
 
 /** The end: back to the middle of the blob's world, calm. The blob drifts

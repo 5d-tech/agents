@@ -1,4 +1,6 @@
-# "@5d-tech/agent-core"
+# @5d-tech/agent-core
+
+Online: https://app.agency/docs/sdks/axe-kit
 
 Connect a running axe agent to the host's models, tools, session files, and approvals.
 
@@ -8,7 +10,7 @@ It pairs with @portal-protocol/core, which serves the agent's sessions to client
 
 ## What is in it
 
-- **Models.** `modelAccessFrom` finds the model broker, and `postChatCompletion` sends it a Chat Completions request. `requestImages` sends an image request ([Make images](#make-images)), and `requestSpeech` a speech request ([Speak a text](#speak-a-text)).
+- **Models.** `modelAccessFrom` finds the model broker, and `postChatCompletion` sends it a Chat Completions request. `requestImages` sends an image request (Make images), and `requestSpeech` a speech request (Speak a text).
 - **Runtime tools.** `runtimeAccessFrom` and `createRuntimeTools` list the tools granted for this run and call them. `readPicInfo` reads the run's facts, such as which model each alias points to.
 - **Tool loops.** `createRuntimeRound` and `completeWithToolRounds` run the loop of model call, tool call and result for you, including a tool that fails. Let it do things writes that loop by hand.
 - **Approvals.** When a call needs the owner's decision, its outcome says that it is waiting, and carries the state to try again with `redeem` once the owner has decided. The host enforces the decision. See Approvals.
@@ -22,7 +24,7 @@ The package has four other entry points:
 
 ### A Pi agent with a scene
 
-A Pi agent can install a scene and answer its calls. [`one-file/scene.ts`](https://github.com/5d-tech/agents/blob/main/one-file/scene.ts) in the agents repository is the shortest one, and the [package README](https://github.com/5d-tech/packages/blob/main/packages/agent-core/README.md) describes the scene bridge. In this shape the model handles every action in the scene. When the scene must respond at once, use scene-loop.
+A Pi agent can install a scene and answer its calls. `one-file/scene.ts` in the agents repository is the shortest one, and the package README describes the scene bridge. In this shape the model handles every action in the scene. When the scene must respond at once, use scene-loop.
 
 ## Call the model broker
 
@@ -108,7 +110,7 @@ An agent makes pictures through an alias of type `image` (model types).
 - It saves each picture as a session file, under `images/` or the `path` the model gives, and returns the file references, not the bytes.
 - It sends each request with an `Idempotency-Key` made from the session, the turn, the tool call and the request, so a call that runs again is charged once.
 
-[`painter`](https://github.com/5d-tech/agents/tree/main/painter) in the agents repository is a whole agent built this way. The source of the tool is [`src/pi/generate-image.ts`](https://github.com/5d-tech/packages/blob/main/packages/agent-core/src/pi/generate-image.ts).
+`painter` in the agents repository is a whole agent built this way. The source of the tool is `src/pi/generate-image.ts`.
 
 **In any other agent, call `requestImages`.** It sends the request again after a network fault, a `409`, a `429` or a `5xx`, with the same key. It throws an `ImageRequestError`, with the broker's `status`, `type` and `param`, when the broker refuses the request.
 
@@ -172,10 +174,10 @@ for (const input of splitSpeechInput(text, limits.maxInputChars)) {
 const wav = joinWav(clips);
 ```
 
-[`narrator`](https://github.com/5d-tech/agents/tree/main/narrator) in the agents repository is a whole agent built this way: it speaks each answer, attaches the WAV to it as a session file, and plays it in a scene. Speech aliases lists the rules the broker applies.
+`narrator` in the agents repository is a whole agent built this way: it speaks each answer, attaches the WAV to it as a session file, and plays it in a scene. Speech aliases lists the rules the broker applies.
 
 ## Reference
 
-- The [package README](https://github.com/5d-tech/packages/blob/main/packages/agent-core/README.md) covers model access, session files, Pi modules, and the scene bridge.
+- The package README covers model access, session files, Pi modules, and the scene bridge.
 - Runtime APIs describes broker requests, `pic://info/v3`, and the process environment. Approvals follows an approved runtime call through redemption.
-- [`morphy/src/agent.ts`](https://github.com/5d-tech/agents/blob/main/morphy/src/agent.ts) in the agents repository shows how to assemble a Pi agent with runtime modules.
+- `morphy/src/agent.ts` in the agents repository shows how to assemble a Pi agent with runtime modules.

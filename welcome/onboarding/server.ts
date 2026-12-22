@@ -40,6 +40,7 @@ import type { Part } from "./part.ts";
 import { isPlayInput, Play, playNote, playTool } from "./play/play.ts";
 import { recapFor } from "./recap.ts";
 import { createChatSession } from "./session.ts";
+import { Watching } from "./watching.ts";
 
 export type OnboardingAgent = {
   /** The agent card's name. */
@@ -83,6 +84,8 @@ export function createOnboardingServer(
     docsDir?: string;
     /** How fast paced lines go (`WELCOME_PACE`): 1 as written, 2 twice as fast. */
     pace?: number;
+    /** Whether a page is there to see the opening. */
+    watching?: Watching;
   },
 ): PiAgentServer {
   const stage = new Stage();
@@ -128,7 +131,9 @@ export function createOnboardingServer(
     description: agent.description,
     cwd: env.cwd,
     model: env.runtime.model,
-    opening: (ctx) => director.open(ctx),
+    opening: async (ctx) => {
+      await director.open(ctx, env.watching?.page(ctx.sessionId));
+    },
     customInput: inputText,
     // Once, when the welcome is over: what the tour showed them (recap.ts).
     // After it, before every turn: what's open on their screen (play.ts).
@@ -334,6 +339,7 @@ export async function startOnboarding(
     read("dist/SYSTEM.md"),
   ]);
   const runtime = await connectPiRuntime(process.env, manifest);
+  const watching = Watching.at(root);
   const server = createOnboardingServer(agent, {
     runtime,
     scene: await readScene(root),
@@ -342,11 +348,15 @@ export async function startOnboarding(
     agentDir: join(tmpdir(), "welcome-pi"),
     docsDir: join(root, "dist", "docs"),
     pace: Number(process.env.WELCOME_PACE) || 1,
+    watching,
   });
   const bun = Bun.serve({
     hostname: process.env.HOST ?? "0.0.0.0",
     port: Number.parseInt(process.env.PORT ?? "8082", 10),
-    fetch: server.fetch,
+    fetch: (request) => {
+      watching.saw(request);
+      return server.fetch(request);
+    },
     idleTimeout: 255,
   });
   console.log(`${agent.name} listening on http://localhost:${bun.port}`);

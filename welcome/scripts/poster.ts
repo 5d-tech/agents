@@ -1,5 +1,5 @@
-// Writes onboarding/cards/poster.html, the card in the chat after "My
-// purpose is to introduce Agency": Agency's wordmark over the stage's waves,
+// Writes onboarding/cards/poster.html, the card in the chat after
+// "Welcome to Agency!": Agency's wordmark over the stage's waves,
 // in Agency's colours (its design system: the warm dark, cream and the brand
 // orange). Run: bun scripts/poster.ts
 //
@@ -7,6 +7,7 @@
 // it for the agent's key art on Agency (16:9).
 
 import { join } from "node:path";
+import { POSTER_HEIGHT } from "../onboarding/parts/1-chat/part.ts";
 import { LETTERS, LOGO_BOX } from "../onboarding/stage/finale/logo.js";
 
 /** The poster at W × H px. `mark` is the wordmark's width, as a share of W. */
@@ -75,12 +76,12 @@ export function posterHtml(W: number, H: number, mark = 0.6): string {
   return `<!-- Card: Agency's wordmark over the stage's waves, in Agency's colours (its design system: the warm dark, cream, the brand orange). An inert Agency HTML snippet: no scripts, no network; CSS and inline SVG only, ${W} × ${H}. Made by scripts/poster.ts: edit that, not this. -->
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: ${W}px; height: ${H}px; overflow: hidden; }
-  body {
-    position: relative;
+  .poster {
+    position: relative; width: 100%; max-width: ${W}px; height: ${H}px; overflow: hidden;
     background: radial-gradient(120% 90% at 50% 40%, #2a1d16 0%, #1c1a18 45%, #121110 100%);
   }
-  svg { position: absolute; inset: 0; width: ${W}px; height: ${H}px; }
+  /* in the middle, so a narrower card (a phone) crops both sides alike */
+  svg { position: absolute; top: 0; left: 50%; margin-left: -${W / 2}px; width: ${W}px; height: ${H}px; }
   .glow { fill: url(#glow); }
   .stars circle { fill: #f4f1ea; opacity: .5; animation: twinkle 5s ease-in-out infinite alternate; }
   .wv { fill: none; stroke-width: ${+(1.2 * u).toFixed(2)}; animation: tide linear infinite; }
@@ -92,6 +93,7 @@ export function posterHtml(W: number, H: number, mark = 0.6): string {
   @keyframes rise { from { opacity: 0; transform: translateY(${+(8 * u).toFixed(1)}px); } }
   @media (prefers-reduced-motion: reduce) { .wv, .stars circle, .mark { animation: none; } }
 </style>
+<div class="poster">
 <svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
   <defs>
     <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e2482c" stop-opacity=".28"/><stop offset="1" stop-color="#e2482c" stop-opacity="0"/></radialGradient>
@@ -105,11 +107,12 @@ export function posterHtml(W: number, H: number, mark = 0.6): string {
 <svg class="mark" viewBox="${box}" role="img" aria-label="Agency">
   ${LETTERS.map((d) => `<path d="${d}"/>`).join("")}
 </svg>
+</div>
 `;
 }
 
 if (import.meta.main)
   await Bun.write(
     join(import.meta.dir, "..", "onboarding", "cards", "poster.html"),
-    posterHtml(500, 500),
+    posterHtml(500, POSTER_HEIGHT),
   );

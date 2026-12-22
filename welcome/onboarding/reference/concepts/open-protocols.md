@@ -1,5 +1,7 @@
 # Open protocols
 
+Online: https://app.agency/docs/concepts/open-protocols
+
 Why Agency is built on two open protocols, and what they add to the standards that already exist.
 
 An agent you build should not belong to one app. The person should be able to reach it from any client, and you should be able to run it on any host. That only works if the parts in between are open, so Agency is built on two open protocols.

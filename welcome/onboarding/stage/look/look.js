@@ -35,8 +35,17 @@
   const outCubic = (k) => 1 - (1 - k) ** 3;
   const now = () => performance.now() / 1000;
 
+  // The waves step back at the globe in world.js's shader (W.back), eased
+  // and dithered: a CSS fade there would jump (the break turns the waves'
+  // transitions off) and wipe the dither out. At the beatmaker they stay as
+  // they are: its sunset covers them, starting from a copy of them, dim
+  // as they are, and lifts the dim as it forms (beat/world.js). They come
+  // back fully there after it.
   E.ops.look = ({ step = 0 } = {}) => {
-    room.dataset.look = String(Math.max(0, Math.min(3, Number(step) || 0)));
+    const n = Math.max(0, Math.min(3, Number(step) || 0));
+    room.dataset.look = String(n);
+    if (n === 3) return;
+    window.W?.back(n === 2 ? 0.45 : 1, E.replaying() ? 0 : 2.6);
   };
 
   // words {y}: where the blob's words sit (none: beside it); words {gap}: a

@@ -3,7 +3,7 @@
     "path": "index",
     "section": "Docs",
     "title": "Welcome",
-    "description": ""
+    "description": "Build an agent, run it in Agency or in your terminal, and publish it for anyone to open."
   },
   {
     "path": "concepts/what-is-an-agent",
@@ -14,7 +14,7 @@
   {
     "path": "concepts/pic",
     "section": "Concepts",
-    "title": "Personal Intelligence and Context (PIC)",
+    "title": "Personal Intelligence & Context",
     "description": "How an agent uses your models, memory and connected accounts, and how you control what it can do."
   },
   {
@@ -80,25 +80,25 @@
   {
     "path": "sdks/axe-kit",
     "section": "Build",
-    "title": "\"@5d-tech/agent-core\"",
+    "title": "@5d-tech/agent-core",
     "description": "Connect a running axe agent to the host's models, tools, session files, and approvals."
   },
   {
     "path": "sdks/pic-kit",
     "section": "Build",
-    "title": "\"@pic-protocol/core\"",
+    "title": "@pic-protocol/core",
     "description": "Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions."
   },
   {
     "path": "sdks/portal-protocol",
     "section": "Build",
-    "title": "\"@portal-protocol/core\"",
+    "title": "@portal-protocol/core",
     "description": "Build Portal clients and serve agents with a TypeScript session engine and event stream."
   },
   {
     "path": "sdks/axe-protocol",
     "section": "Build",
-    "title": "\"@axe-protocol/core\"",
+    "title": "@axe-protocol/core",
     "description": "Build Node.js tooling that parses axe manifests and creates, validates, or unpacks agent files."
   },
   {
@@ -208,5 +208,47 @@
     "section": "Docs",
     "title": "FAQ",
     "description": "Short answers to common questions about Agency, Portal, axe and the aex kit."
+  },
+  {
+    "path": "repo",
+    "section": "Repository",
+    "title": "Protocols",
+    "description": "The protocols repository: what it holds, its layout, its status, where the SDKs and example agents are, and why Portal isn't built on JSON-RPC."
+  },
+  {
+    "path": "repo/install",
+    "section": "Repository",
+    "title": "Install",
+    "description": "Install the tools from a clone: Bun, Node, aex, signing in, then making, running and publishing an agent."
+  },
+  {
+    "path": "repo/contributing",
+    "section": "Repository",
+    "title": "Contributing",
+    "description": "How to contribute: setup, the checks before a pull request, and the repository's rules."
+  },
+  {
+    "path": "repo/portal",
+    "section": "Repository",
+    "title": "Portal",
+    "description": "The portal/ folder: what Portal is, its spec files and its implementations."
+  },
+  {
+    "path": "repo/portal/specs",
+    "section": "Repository",
+    "title": "Portal specifications",
+    "description": "The Portal spec folder: the files in it and how to compile the TypeSpec schema."
+  },
+  {
+    "path": "repo/axe",
+    "section": "Repository",
+    "title": "axe — Agent eXecution Environment",
+    "description": "The axe/ folder: what axe is (the bundle, the process contract, PIC) and its spec files."
+  },
+  {
+    "path": "repo/axe/specs",
+    "section": "Repository",
+    "title": "axe specifications",
+    "description": "The axe spec folder: the index of the specs and the definition of PIC."
   }
 ]

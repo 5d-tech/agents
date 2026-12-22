@@ -2,10 +2,10 @@
 // of stars, and the blob, which comes out of the far dark and says its
 // first words beside it, timed to its moves.
 //
-//   arrive {lines: {there, move, scene, boundary}, skip}   waits for the view
+//   arrive {lines: {there, scene, freely}, skip}   waits for the view
 //          to be through (Break.through), then plays. skip, or replayed:
 //          straight to the end state (the blob at (0.5, 0.44), the waves up,
-//          the mood calm), as the reel expects it
+//          the mood calm), as air hockey expects it
 //
 //   Sky.stars          the stars: { x, y (fractions of the room), z (depth),
 //                      tw (twinkle phase), s (size) }, seeded, so the
@@ -141,7 +141,7 @@
     return { plain, strong: new RegExp(`^${esc}[.,!?]?$`, "i") };
   }
 
-  /** Where the arrival leaves everything: what the reel starts from. */
+  /** Where the arrival leaves everything: what air hockey starts from. */
   function land() {
     Motion.stop();
     Cam.move({ x: 0.5, y: 0.5, follow: 0, zoom: 1, roll: 0, ease: 0 });
@@ -164,9 +164,9 @@
     room.classList.add("dim");
   };
 
-  // Cut short by a reload, the arrival plays again (with the reel after
-  // it, reel.js), unless it was a jump past it.
-  E.replayAgain.arrive = (o) => (o.skip ? 0 : 65);
+  // Cut short by a reload, the arrival (about 18 s, after the dive) plays
+  // again, unless it was a jump past it.
+  E.replayAgain.arrive = (o) => (o.skip ? 0 : 25);
 
   E.ops.arrive = async ({ lines = {}, skip = false } = {}) => {
     const fast = skip || E.replaying();
@@ -178,7 +178,7 @@
       Arrive.state = "done";
       return;
     }
-    // A start at the arrival (welcome-reel) has no break to wait for.
+    // A start at the arrival has no break to wait for.
     if (window.Break?.state === "idle") pastBreak();
     await window.Break?.through;
     Arrive.state = "playing";
@@ -197,10 +197,25 @@
     Pr.wander = 6;
     Mood.set({ energy: 0.32, ease: 2 });
     if (lines.there) await E.caption(lines.there, 200);
-    // Free to move: it says so, then flies one big figure of eight over the
-    // whole view.
-    const saying = lines.move ? E.caption(lines.move) : Promise.resolve();
-    await sleep(900);
+    // Air hockey's sounds, and the globe's, long before they're heard.
+    window.Sfx?.after("arrive");
+    if (lines.scene) {
+      // "Welcome to a **scene**": the word lit.
+      const { plain, strong } = lit(lines.scene, "scene");
+      Words.strong = strong;
+      try {
+        await E.caption(plain, 600);
+      } finally {
+        Words.strong = null;
+      }
+    }
+    // "…agents can express more freely!": and it does, flying one big figure
+    // of eight over the whole view as it says so. The line stays a moment
+    // after it's back, to be read at rest.
+    const saying = lines.freely
+      ? E.caption(lines.freely, 2600)
+      : Promise.resolve();
+    await sleep(700);
     Mood.set({ tone: "playful", energy: 0.6, ease: 1 });
     Cam.move({ follow: 0.12, ease: 1 });
     Motion.tune({ area: 1, near: 1.5, far: 0.55 });
@@ -215,19 +230,7 @@
     await sleep(1400);
     Motion.hold();
     await saying;
-    await sleep(700);
     Pr.wander = 4;
-    if (lines.scene) {
-      // "Where we are is called a **scene**": the word lit.
-      const { plain, strong } = lit(lines.scene, "scene");
-      Words.strong = strong;
-      try {
-        await E.caption(plain, 600);
-      } finally {
-        Words.strong = null;
-      }
-    }
-    if (lines.boundary) await E.caption(lines.boundary, 2000);
     Arrive.state = "done";
   };
 })();

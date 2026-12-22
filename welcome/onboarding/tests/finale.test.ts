@@ -1,6 +1,6 @@
 // The title drop (onboarding/stage/finale/) in the built welcome-finale
 // stage, in Chrome at deviceScaleFactor 2: the world opens (arrive, skipped),
-// then the finale op plays the wall, the blob's lines, the categories, the
+// then the finale op plays the wall, the blob's lines, the subjects on the way out, the
 // way out of the wormhole, the logo and the way back in, and resolves with
 // the blob back in the room and its last lines said, the finale's layer
 // gone. Replayed, it's simply there.
@@ -21,7 +21,7 @@ import {
   sceneHtml,
   status,
 } from "../../engine/harness/tests/browser.ts";
-import { FINALE } from "../parts/2-scene/lines.ts";
+import { finale } from "../parts/2-scene/lines.ts";
 import { WALL_CARDS } from "../stage/finale/cards/index.js";
 import type { SceneFinale } from "./scene.ts";
 
@@ -99,8 +99,16 @@ test("the title drop plays the wall, the categories, out of the wormhole to the 
     await Bun.sleep(400);
     // A marker after the finale: the queue reaches it only once the op
     // resolves.
+    await page.evaluate(() => {
+      window.__cues = [];
+      const play = window.Sfx.play;
+      window.Sfx.play = (cue, opts) => {
+        window.__cues.push([cue, window.Finale.t]);
+        play(cue, opts);
+      };
+    });
     await ops(page, [
-      { op: "finale", ...FINALE },
+      { op: "finale", ...finale() },
       { op: "look", step: 1 },
     ]);
     const wall = await at(page, () => 3.2);
@@ -119,10 +127,22 @@ test("the title drop plays the wall, the categories, out of the wormhole to the 
     );
     expect(cats.phase).toBe("categories");
     await shot(page, "03-categories");
+    // the way out has begun: it starts with the first name
+    expect(cats.times?.goAt).toBeNumber();
+    expect(cats.times?.goAt).toBe(cats.times?.catsAt ?? undefined);
+    // the last name is everything: it holds, over every card lit
+    const last = await at(page, (v) =>
+      v.times?.catsEnd != null ? v.times.catsEnd - 0.5 : null,
+    );
+    expect(last.phase).toBe("categories");
+    expect(await page.locator(".finale-cats .fc").textContent()).toBe(
+      "ANYTHING",
+    );
+    await shot(page, "03b-anything");
     // each beat after the names, in turn
     const beats: [string, string, (v: SceneFinale) => number | undefined][] = [
-      ["04-out", "out", (v) => v.times?.outAt && v.times.outAt + 1.6],
-      ["05-out-far", "out", (v) => v.times?.exitAt && v.times.exitAt - 0.4],
+      ["04-out", "out", (v) => v.times?.outAt && v.times.outAt + 0.4],
+      ["05-out-far", "out", (v) => v.times?.exitAt && v.times.exitAt - 0.2],
       ["06-exit", "exit", (v) => v.times?.exitAt && v.times.exitAt + 1.2],
       ["07-vista", "vista", (v) => v.times?.vistaAt && v.times.vistaAt + 2],
       ["08-logo-trace", "logo", (v) => v.times?.logoAt && v.times.logoAt + 1],
@@ -135,6 +155,31 @@ test("the title drop plays the wall, the categories, out of the wormhole to the 
       await shot(page, name);
     }
     const frames = (await view(page)).frames;
+    // Nothing sounds while the names flash: the one cue in there is the
+    // way out's, silent until the last name goes
+    const out = await page.evaluate(async () => {
+      const { exitAt = 0, outAt = 0 } = window.Finale.times ?? {};
+      const a = await window.Sfx.render("finale.out");
+      const d = a.getChannelData(0);
+      // (the cue plays 4.2 s before the mouth)
+      const until = Math.floor((outAt - (exitAt - 4.2) - 0.05) * a.sampleRate);
+      const loudest = (x: Float32Array) =>
+        x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      return {
+        seconds: until / a.sampleRate,
+        before: loudest(d.subarray(0, until)),
+        after: loudest(d.subarray(until)),
+      };
+    });
+    const { catsAt = 0, catsEnd = 0 } = last.times ?? {};
+    expect(
+      (await page.evaluate(() => window.__cues))
+        .filter(([, t]) => t >= (catsAt ?? 0) && t < (catsEnd ?? 0))
+        .map(([cue]) => cue),
+    ).toEqual(["finale.out"]);
+    expect(out.seconds).toBeGreaterThan(2.5);
+    expect(out.before).toBeLessThan(0.0005);
+    expect(out.after).toBeGreaterThan(0.01);
     // The finale's layer goes, then the blob gathers and says its line, then
     // the op resolves (the marker runs).
     await page.waitForFunction(() => window.Finale.done, undefined, {
@@ -198,6 +243,13 @@ test("the title drop plays the wall, the categories, out of the wormhole to the 
   }
 });
 
+test("every subject named has its own cards to light, and the last is everything", () => {
+  const { categories } = finale();
+  expect(categories.at(-1)).toBe("Anything");
+  for (const c of categories.slice(0, -1))
+    expect(WALL_CARDS.filter((w) => w.cat === c).length, c).toBeGreaterThan(3);
+});
+
 test("replayed, it lands at once on its end: the room, the blob, no canvas", async () => {
   if (!browser) return;
   const page = await openScene(
@@ -212,7 +264,7 @@ test("replayed, it lands at once on its end: the room, the blob, no canvas", asy
   page.on("pageerror", (e) => errors.push(String(e)));
   try {
     await ops(page, [{ op: "arrive", skip: true }], true);
-    await ops(page, [{ op: "finale", ...FINALE }], true);
+    await ops(page, [{ op: "finale", ...finale() }], true);
     await page.waitForFunction(() => window.Finale.done, undefined, {
       timeout: 5000,
     });

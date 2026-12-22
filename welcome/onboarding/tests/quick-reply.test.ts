@@ -2,7 +2,7 @@
 // never a question, never long; otherwise the part's own line.
 
 import { expect, test } from "bun:test";
-import { quickReply } from "../quick-reply.ts";
+import { chatReply, quickReply } from "../quick-reply.ts";
 
 test("a question is cut out of the reply", () => {
   // "whaddup" → "Not much, what's up with you?"
@@ -30,4 +30,10 @@ test("a quick reply goes through as it is", () => {
   expect(quickReply("Right? It feels boxed in.", 10)).toBe(
     "It feels boxed in.",
   );
+});
+
+test("in a chat bubble, it ends without a full stop", () => {
+  expect(chatReply("Ha. Glad to hear it.", 6)).toBe("Ha. Glad to hear it");
+  expect(chatReply("Sup!", 6)).toBe("Sup!");
+  expect(chatReply("Well...", 6)).toBe("Well...");
 });

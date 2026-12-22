@@ -1,5 +1,5 @@
 // The docs, for the talk session: two read-only tools over the public docs
-// site, packed into the bundle at dist/docs/ (scripts/docs.ts writes
+// site and the protocols repository's guides, packed into the bundle at dist/docs/ (scripts/docs.ts writes
 // onboarding/reference/, the build copies it). Only the pages in its
 // index can be read.
 
@@ -65,7 +65,7 @@ export async function docsTools(dir: string): Promise<ToolDefinition[]> {
       name: "docs_index",
       label: "Docs",
       description:
-        "List the pages of Agency's public docs (the protocols for building agents: Portal, axe, the runtime APIs, the aex CLI): each page's path, section, title and summary. Use it to find the page for a technical question, then read it with docs_read.",
+        "List the pages of Agency's public docs (the protocols for building agents: Portal, axe, the runtime APIs, the aex CLI) and the protocols repository's guides (repo/…): each page's path, section, title and summary. Use it to find the page for a question, then read it with docs_read.",
       parameters: Type.Object({}),
       async execute() {
         return text(docs.list);
@@ -75,7 +75,7 @@ export async function docsTools(dir: string): Promise<ToolDefinition[]> {
       name: "docs_read",
       label: "Read the docs",
       description:
-        "Read one page of Agency's public docs, as Markdown. `path` is a path from docs_index, such as `protocols/portal/scenes` or `tutorials/first-agent`.",
+        "Read one page of Agency's public docs, as Markdown. Its first lines are its title and its online link. `path` is a path from docs_index, such as `protocols/portal/scenes`, `tutorials/first-agent` or `repo/install`.",
       parameters: Type.Object({
         path: Type.String({
           description: "The page's path, as docs_index lists it.",

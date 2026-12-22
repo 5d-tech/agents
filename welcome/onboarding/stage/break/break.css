@@ -60,10 +60,8 @@ body.cracked .chat .ground .g {
   height: 100%;
   pointer-events: none;
 }
-/* They recede with the look (look.css). */
+/* They recede with the look (look.css), and the beatmaker's sunset covers
+   them (.room.covered). */
 .room[data-look="2"] #stars {
   opacity: 0.45;
-}
-.room[data-look="3"] #stars {
-  opacity: 0;
 }

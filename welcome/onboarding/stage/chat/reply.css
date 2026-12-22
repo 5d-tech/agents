@@ -1,0 +1,115 @@
+/* Where to answer (reply.js): the glow round Agency's message box, and the
+   suggested answers over it, on the right, in the accent colour, so they
+   read as the person's to say, not the agent's. */
+.chat {
+  /* how far Agency's message box comes up over the scene */
+  --over: var(--scene-safe-area-inset-bottom, 0px);
+  --suggest: #a92f18;
+  --suggest-edge: #c93c2299;
+  --suggest-fill: #fbe3d8;
+  --suggest-hover: #f8d3c3;
+}
+@media (prefers-color-scheme: dark) {
+  .chat {
+    --suggest: #ffb39c;
+    --suggest-edge: #e2482caa;
+    --suggest-fill: #3b1d14;
+    --suggest-hover: #52271a;
+  }
+}
+
+/* As wide as Agency's message box: 800px at most, 16px in from the sides. */
+.chat .reply,
+.chat .reply-glow {
+  box-sizing: border-box;
+  width: min(800px, 100% - 32px);
+  margin-inline: auto;
+}
+/* Under the messages, which make room for it. */
+.chat .reply {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 0 calc(var(--over) + 20px);
+  animation: reply-in 420ms var(--ease-enter) both;
+}
+.chat .reply-choice {
+  min-height: 44px;
+  padding: 9px 18px;
+  border-radius: 20px 20px 6px 20px;
+  border: 1.5px solid var(--suggest-edge);
+  background: var(--suggest-fill);
+  color: var(--suggest);
+  font: 500 15px / 22px var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.chat .reply-choice:hover {
+  border-color: var(--c-accent);
+  background: var(--suggest-hover);
+}
+.chat .reply-choice:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.chat .reply.sent {
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+@keyframes reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The same box as Agency's: its top where the inset says, its corners (12px),
+   and the light round it. Its lower half is under the scene's edge. */
+.chat .reply-glow {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: -22px;
+  height: calc(var(--over) + 22px);
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.chat .reply-glow.on {
+  opacity: 1;
+}
+.chat .reply-glow i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 2px var(--c-accent),
+    0 0 14px 4px color-mix(in srgb, var(--c-accent) 60%, transparent),
+    0 0 52px 14px color-mix(in srgb, var(--c-accent) 38%, transparent);
+}
+.chat .reply-glow.on i {
+  animation: reply-glow 2s ease-in-out infinite alternate;
+}
+@keyframes reply-glow {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat .reply,
+  .chat .reply-glow.on i {
+    animation: none;
+  }
+}

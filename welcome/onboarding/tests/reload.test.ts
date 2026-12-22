@@ -21,12 +21,14 @@ import {
 } from "../../engine/harness/tests/browser.ts";
 import {
   ARRIVAL,
-  BOXED,
+  boxed,
   CRACK,
-  FINALE,
+  finale,
   REEL,
   TALK,
 } from "../parts/2-scene/lines.ts";
+import { leaveBeat } from "../parts/2-scene/pushes.ts";
+import { toJsonObject } from "./json.ts";
 import "./scene.ts";
 
 setDefaultTimeout(150_000);
@@ -83,7 +85,7 @@ const finaleLog = (ago: number): JsonObject[] => [
   stage([{ op: "arrive", skip: true }], 600),
   echo("part.beat.done", ago + 0.1),
   stage([{ op: "wait", s: 0.2 }], ago),
-  stage([{ op: "finale", ...FINALE }], ago),
+  stage([{ op: "finale", ...finale() }], ago),
   stage([{ op: "talk", ...TALK }], ago),
 ];
 
@@ -125,45 +127,78 @@ test("reloaded long after the title drop began, it's there at once, and the agen
   }
 });
 
-/** The log to the crack, then the break: the arrival and the reel sent
- * `ago` seconds ago. */
-const reelLog = (ago: number): JsonObject[] => [
-  ...BOXED.map((t) => said(t, 600)),
+/** The log to the crack, then the break: the arrival sent `ago` seconds
+ * ago. */
+const arrivalLog = (ago: number): JsonObject[] => [
+  ...boxed().map((t) => said(t, 600)),
   stage([{ op: "break.arm" }], 600),
   echo("part.fallen", 590),
   stage([{ op: "crack.arm", cheers: CRACK.cheers }], 590),
   echo("part.broken", ago + 0.1),
   stage([{ op: "arrive", lines: ARRIVAL }], ago),
-  stage([{ op: "reel", ...REEL }], ago),
 ];
 
-test("reloaded during the reel, the arrival and the reel play again; the break isn't armed again", async () => {
+test("reloaded during the arrival, it plays again; long after, the world is there at once; the break isn't armed again", async () => {
   if (!browser) return;
-  const { page, errors } = await reopened(reelLog(5));
-  try {
-    await page.waitForFunction(() => window.Arrive.state === "playing", null, {
-      timeout: 8000,
-    });
-    expect(await page.evaluate(() => window.Break.state)).toBe("through");
-    await page.waitForFunction(() => window.Reel.rolling, null, {
-      timeout: 60_000,
-    });
-    expect(errors).toEqual([]);
-  } finally {
-    await page.close();
+  for (const [ago, state] of [
+    [5, "playing"],
+    [600, "done"],
+  ] as const) {
+    const { page, errors } = await reopened(arrivalLog(ago));
+    try {
+      await page.waitForFunction((s) => window.Arrive.state === s, state, {
+        timeout: 8000,
+      });
+      expect(await page.evaluate(() => window.Break.state)).toBe("through");
+      expect(errors).toEqual([]);
+    } finally {
+      await page.close();
+    }
   }
 });
 
-test("reloaded long after the reel, the world is there at once, with no reel", async () => {
+/** The log to the end of the beatmaker, then what's sent together after it,
+ * `ago` seconds ago: the way back, the reel, the title drop, the talk. */
+const reelLog = (ago: number): JsonObject[] => [
+  stage([{ op: "arrive", skip: true }], 600),
+  echo("part.beat.done", ago + 0.1),
+  ...leaveBeat().flatMap((o) => [
+    ...("say" in o && o.say ? [said(o.say, ago)] : []),
+    ...("ops" in o && o.ops ? [stage(o.ops.map(toJsonObject), ago)] : []),
+  ]),
+  stage([{ op: "reel", ...REEL }], ago),
+  stage([{ op: "finale", ...finale() }], ago),
+  stage([{ op: "talk", ...TALK }], ago),
+];
+
+test("reloaded during the reel, or the title drop after it, the reel plays again, in the blob's world", async () => {
+  if (!browser) return;
+  for (const ago of [12, 90]) {
+    const { page, errors } = await reopened(reelLog(ago));
+    try {
+      await page.waitForFunction(() => window.Reel.rolling, null, {
+        timeout: 20_000,
+      });
+      expect(await page.evaluate(() => window.Look.state.step)).toBe(0);
+      expect(await page.evaluate(() => window.Pr.shown)).toBe(true);
+      expect(await talkSent(page)).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test("reloaded long after the reel, the talk is there at once, with no reel", async () => {
   if (!browser) return;
   const { page, errors } = await reopened(reelLog(600));
   try {
-    await page.waitForFunction(() => window.Arrive.state === "done", null, {
+    await page.waitForFunction(() => window.Finale.done, null, {
       timeout: 5000,
     });
-    await Bun.sleep(1000);
+    await Bun.sleep(1500);
     expect(await page.evaluate(() => window.Reel.rolling)).toBe(false);
-    expect(await page.evaluate(() => window.Break.state)).toBe("through");
+    expect(await talkSent(page)).toBe(1);
     expect(errors).toEqual([]);
   } finally {
     await page.close();

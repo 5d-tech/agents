@@ -1,5 +1,7 @@
 # Scenes
 
+Online: https://app.agency/docs/protocols/portal/scenes
+
 What a scene is on the wire, from the offer to its removal.
 
 A scene is an interface that the agent supplies and the client shows. Scenes explains what they are for. This page describes them on the wire.

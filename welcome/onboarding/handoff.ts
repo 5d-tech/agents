@@ -14,8 +14,8 @@ import {
 } from "@portal-protocol/core/v1";
 
 export type Handoff = {
-  /** How they said it's going (part 1). */
-  how?: string;
+  /** What they asked to be called, if they said (name.ts). */
+  name?: string;
   /** The place they picked on the globe. */
   place?: string;
   /** The beatmaker's session (onboarding/beat/part.ts): JSON, read by beat/. */
@@ -35,10 +35,10 @@ export const EMPTY_HANDOFF: Handoff = {};
 export function readHandoff(value: JsonValue | undefined): Handoff {
   if (!isRecord(value)) return structuredClone(EMPTY_HANDOFF);
   const text = (v: JsonValue | undefined) => readString(v)?.trim() || undefined;
-  const how = text(value.how);
+  const name = text(value.name);
   const place = text(value.place);
   const handoff: Handoff = {};
-  if (how) handoff.how = how;
+  if (name) handoff.name = name;
   if (place) handoff.place = place;
   if (isRecord(value.beat)) handoff.beat = value.beat;
   const asides = readNumber(value.asides);

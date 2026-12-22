@@ -1,11 +1,6 @@
 /* The onboarding's look receding, a step at each interactive agent
-   (look.js): the waves dim at the globe, and go at the beatmaker. */
-.room[data-look="2"] #world {
-  opacity: 0.45;
-}
-.room[data-look="3"] #world {
-  opacity: 0;
-}
+   (look.js): the waves dim at the globe (in world.js's shader, W.back), and
+   at the beatmaker its sunset covers them (.room.covered, below). */
 
 /* The blob's particles, going into the globe and coming back out (look.js):
    over the globe, under the blob, only while they fly. */

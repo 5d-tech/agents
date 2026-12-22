@@ -91,7 +91,9 @@
     limit.release.value = 0.12;
     master.connect(glue).connect(limit).connect(dest);
     // The reverb (a large, dark hall) and the noise, made the first time a
-    // cue asks for them: most cues play from buffers rendered ahead.
+    // cue asks for them: most cues play from buffers rendered ahead. Their
+    // buffers are made once per sample rate and shared by every rig (each
+    // cue rendered ahead has its own): making them is most of a rig's cost.
     let verbIn = null,
       white = null,
       brown = null;
@@ -101,7 +103,7 @@
       get verb() {
         if (!verbIn) {
           const verb = ctx.createConvolver();
-          verb.buffer = hall(ctx, 5.5);
+          verb.buffer = shared(`hall:${ctx.sampleRate}`, () => hall(ctx, 5.5));
           verbIn = ctx.createGain();
           verbIn.gain.value = 0.9;
           verbIn.connect(verb).connect(master);
@@ -109,16 +111,23 @@
         return verbIn;
       },
       get white() {
-        white ??= noise(ctx, 3, false);
+        white ??= shared(`white:${ctx.sampleRate}`, () => noise(ctx, 3, false));
         return white;
       },
       get brown() {
-        brown ??= noise(ctx, 6, true);
+        brown ??= shared(`brown:${ctx.sampleRate}`, () => noise(ctx, 6, true));
         return brown;
       },
     };
   }
   // An impulse response: dense noise that decays, darker as it goes.
+  // Buffers that never change once made, shared across rigs (an AudioBuffer
+  // isn't tied to the context that made it, only to its sample rate).
+  const made = new Map();
+  function shared(key, make) {
+    if (!made.has(key)) made.set(key, make());
+    return made.get(key);
+  }
   function hall(ctx, secs) {
     const sr = ctx.sampleRate,
       n = Math.floor(sr * secs);
@@ -664,11 +673,13 @@
         wet: 0.3,
       });
     },
-    // The finale's way out of the wormhole (from the end of the names): a
-    // rumble that builds as the wall pulls away and peaks with the shake,
-    // and a whoosh out through the mouth (finale.js: OUT 4.2, EXIT 2.6).
+    // The finale's way out of the wormhole (from 4.2 s before its mouth): a
+    // rumble that builds and peaks with the shake, and a whoosh out through
+    // the mouth (finale.js: exitAt, EXIT 2.6). Nothing sounds while the
+    // subjects flash: the rumble starts 1.1 s before the mouth (OUT), as the
+    // last of them goes.
     "finale.out"(rig, t) {
-      CUES.rumble(rig, t + 1.6, { dur: 6, peak: 3.6, level: 0.9 });
+      CUES.rumble(rig, t + 3.1, { dur: 4.5, peak: 2.1, level: 0.9 });
       CUES.whoosh(rig, t + 4.3, { dur: 1.8, up: true, level: 0.9 });
     },
     // And back in (BACK 2.8): the dive again, shorter.
@@ -1520,10 +1531,9 @@
     );
   // And the break's and the reel's sounds are rendered then too, in idle
   // time behind the opening chat, long before they're heard (rendered at
-  // their moment, they cost the break frames). The rest wait for the reel to
-  // end (reel.js calls Sfx.after("reel")): rendering competes with the
-  // reel's frames, and they're not needed until air hockey. (Rendering needs
-  // no tap.)
+  // their moment, they cost the break frames). The rest wait until just
+  // before they're needed (`after`), clear of the dive's frames and the
+  // reel's. (Rendering needs no tap.)
   (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(
     () => {
       live();
@@ -1534,10 +1544,11 @@
     },
     { timeout: 4000 },
   );
-  /** A moment's over: what's needed later is rendered now. */
+  /** What each moment is followed by. */
+  const NEXT = { arrive: ["hockey", "globe"], reel: ["finale", "talk"] };
+  /** A moment's over: what's needed next is rendered now. */
   function after(moment) {
-    if (moment === "reel")
-      for (const g of ["hockey", "globe", "finale", "talk"]) prepare(g);
+    for (const g of NEXT[moment] ?? []) prepare(g);
   }
   const quiet = () =>
     muted ||

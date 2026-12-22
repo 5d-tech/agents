@@ -1,5 +1,6 @@
 // Writes onboarding/reference/: the public docs site (docs/content/pages in
-// 5d-tech/protocols, as served at app.agency/docs) as plain Markdown, for the talk session's
+// 5d-tech/protocols, as served at app.agency/docs), and the repository's own
+// guide files (REPO_FILES), as plain Markdown, each with its online link, for the talk session's
 // docs_index and docs_read tools (onboarding/docs-tools.ts). The build copies
 // it into each agent's dist/docs/.
 //
@@ -25,6 +26,68 @@ const ROOT = join(import.meta.dir, "..");
 const PROTOCOLS = process.env.PROTOCOLS ?? join(ROOT, "..", "..", "protocols");
 export const SITE = join(PROTOCOLS, "docs", "content", "pages");
 export const OUT = join(ROOT, "onboarding", "reference");
+
+/** Where the docs site is online. */
+export const DOCS_URL = "https://app.agency/docs";
+/** Where the protocols repository is online. */
+export const REPO_URL = "https://github.com/5d-tech/protocols";
+
+/** The repository's own files that help someone use it (what it holds, how
+ * to install and contribute, where the specs are), packed under "repo/"
+ * after the site's pages. Not the specs themselves: the site's guide pages
+ * explain them. */
+export const REPO_FILES: { file: string; path: string; description: string }[] =
+  [
+    {
+      file: "README.md",
+      path: "repo",
+      description:
+        "The protocols repository: what it holds, its layout, its status, where the SDKs and example agents are, and why Portal isn't built on JSON-RPC.",
+    },
+    {
+      file: "INSTALL.md",
+      path: "repo/install",
+      description:
+        "Install the tools from a clone: Bun, Node, aex, signing in, then making, running and publishing an agent.",
+    },
+    {
+      file: "CONTRIBUTING.md",
+      path: "repo/contributing",
+      description:
+        "How to contribute: setup, the checks before a pull request, and the repository's rules.",
+    },
+    {
+      file: "portal/README.md",
+      path: "repo/portal",
+      description:
+        "The portal/ folder: what Portal is, its spec files and its implementations.",
+    },
+    {
+      file: "portal/specs/README.md",
+      path: "repo/portal/specs",
+      description:
+        "The Portal spec folder: the files in it and how to compile the TypeSpec schema.",
+    },
+    {
+      file: "axe/README.md",
+      path: "repo/axe",
+      description:
+        "The axe/ folder: what axe is (the bundle, the process contract, PIC) and its spec files.",
+    },
+    {
+      file: "axe/specs/README.md",
+      path: "repo/axe/specs",
+      description:
+        "The axe spec folder: the index of the specs and the definition of PIC.",
+    },
+  ];
+
+/** A repository file's page on GitHub: a folder's README is the folder. */
+export function repoUrl(file: string): string {
+  if (file === "README.md") return REPO_URL;
+  const dir = file.match(/^(.*)\/README\.md$/)?.[1];
+  return dir ? `${REPO_URL}/tree/main/${dir}` : `${REPO_URL}/blob/main/${file}`;
+}
 
 /** Cut from the text, in order, before the checks. Each is a passage on the
  * public site that a welcome agent has no reason to repeat. */
@@ -82,6 +145,10 @@ export const CUTS: { why: string; find: RegExp; with?: string }[] = [
     why: "the internal code name in the settings path",
     find: /\n\| `XDG_CONFIG_HOME` \|[^\n]*/g,
   },
+  {
+    why: "the internal code name in an old settings path (INSTALL.md)",
+    find: /\s*An\s+earlier\s+build\s+used\s+`~\/\.config\/silver\/`;[^.]*\./g,
+  },
 ];
 
 /** Nothing like these may be in the packed text. */
@@ -138,7 +205,9 @@ export async function pageText(file: string): Promise<{
   let text = await readFile(path, "utf8");
   const front = text.match(/^---\n([\s\S]*?)\n---\n/);
   const field = (k: string) =>
-    front?.[1]?.match(new RegExp(`^${k}:\\s*(.*)$`, "m"))?.[1]?.trim() ?? "";
+    (front?.[1]?.match(new RegExp(`^${k}:\\s*(.*)$`, "m"))?.[1]?.trim() ?? "")
+      // a quoted value (a title that starts with "@")
+      .replace(/^(["'])(.*)\1$/, "$2");
   const title = field("title");
   const description = field("description");
   text = text.slice(front?.[0].length ?? 0);
@@ -175,12 +244,30 @@ export async function pageText(file: string): Promise<{
     .replace(/<CodeBlockTabsList>[\s\S]*?<\/CodeBlockTabsList>\n?/g, "")
     .replace(/<CodeBlockTab\s+value="([^"]*)"[^>]*>/g, "$1:\n")
     .replace(/<\/?CodeBlockTabs?[^>]*>\n?/g, "")
-    // Links: their words only (the agent never writes a URL)
-    .replace(/\[([^\]]+)\]\((?:\.{0,2}\/)?[^)\s]*\.mdx(#[^)]*)?\)/g, "$1")
-    .replace(/\[([^\]]+)\]\(\/[^)\s]*\)/g, "$1")
+    // Links: their words only (the page's own link is the one the agent
+    // gives)
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return { title, description, body: text };
+}
+
+/** A file of the repository as plain Markdown: its first heading as the
+ * title, the cuts made, links reduced to their words (the page's own link is
+ * the one the agent gives). */
+export async function repoText(
+  file: string,
+): Promise<{ title: string; body: string }> {
+  let text = await readFile(join(PROTOCOLS, file), "utf8");
+  for (const c of CUTS) text = text.replace(c.find, c.with ?? "");
+  const head = text.match(/^#\s+(.+)\n/m);
+  const title = head?.[1]?.trim() ?? file;
+  if (head) text = text.slice((head.index ?? 0) + head[0].length);
+  text = text
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { title, body: text };
 }
 
 /** Every file under `dir`, as paths relative to it. */
@@ -211,10 +298,18 @@ export async function pack(): Promise<Map<string, string>> {
     if (EXCLUDED.some((x) => x.page.test(file))) continue;
     const { title, description, body } = await pageText(file);
     const path = file.replace(/\.mdx$/, "").replace(/\/index$/, "");
-    const text = `# ${title}\n\n${description ? `${description}\n\n` : ""}${body}\n`;
+    const url = path === "index" ? DOCS_URL : `${DOCS_URL}/${path}`;
+    const text = `# ${title}\n\nOnline: ${url}\n\n${description ? `${description}\n\n` : ""}${body}\n`;
     guard(file, text);
     files.set(`${path}.md`, text);
     index.push({ path, section, title, description });
+  }
+  for (const { file, path, description } of REPO_FILES) {
+    const { title, body } = await repoText(file);
+    const text = `# ${title}\n\nOnline: ${repoUrl(file)}\n\n${body}\n`;
+    guard(file, text);
+    files.set(`${path}.md`, text);
+    index.push({ path, section: "Repository", title, description });
   }
   const json = `${JSON.stringify(index, null, 2)}\n`;
   guard("index.json", json);

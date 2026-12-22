@@ -832,7 +832,7 @@ export function houseScene() {
         0,
         -sl / 2,
       );
-      g.rotateX(s > 0 ? -PITCH : PITCH);
+      g.rotateX(-PITCH);
       if (s < 0) g.rotateY(Math.PI);
       g.translate(0, RIDGE + 0.12, 0);
       decks.push(g);
@@ -881,7 +881,7 @@ export function houseScene() {
           0,
           -sl / 2,
         );
-        g.rotateX(s > 0 ? -PITCH : PITCH);
+        g.rotateX(-PITCH);
         if (s < 0) g.rotateY(Math.PI);
         g.translate(x, RIDGE + 0.06, 0);
         boards.push(g);

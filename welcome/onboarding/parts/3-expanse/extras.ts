@@ -6,7 +6,7 @@
 // - "Did you know": with no web finds in time, the facts the globe knew
 //   while it searched (facts.ts), the ones not yet shown first.
 
-import type { Outcome, PartIO } from "../../part.ts";
+import type { Op, Outcome, PartIO } from "../../part.ts";
 import {
   FINDS_TASK,
   type Find,
@@ -35,6 +35,12 @@ import {
 export const ASK_LINE = (name: string) =>
   `Mind if I search the web to learn more about ${name}?`;
 
+/** Where the ask is said: at the top, as Agency's approval box rises over
+ * the bottom of the scene and, on a small screen, would cover it. Once
+ * they've answered, the globe's lines go back to the bottom. */
+const ASK_AT_TOP: Op = { op: "captions", at: "top" };
+const BACK_DOWN: Op = { op: "captions", at: "bottom" };
+
 /** Whether the globe may search the web for `subject`, asking the owner
  * once if it must (search-gate.ts). `name` is what the globe calls it. */
 export function startWeb(
@@ -46,6 +52,7 @@ export function startWeb(
   const access = liveAccess();
   if (!access) return Promise.resolve({ state: "none", asked: false });
   const ctx = io.ctx;
+  let asked = false;
   const rt = gateRuntime(access, (signal) =>
     searchListing(access, fetch, signal),
   );
@@ -58,16 +65,23 @@ export function startWeb(
         ctx.unblock(id, outcome, result);
       },
       waitForRecheck: (id, ms) => ctx.waitForRecheck(id, ms),
-      say: (line) => io.send([{ say: line }]),
+      say: (line) => {
+        asked = true;
+        io.send([{ ops: [ASK_AT_TOP] }, { say: line }]);
+      },
     },
     rt,
     findsQueries(subject)[0],
     ASK_LINE(name),
     log,
-  ).catch((e) => {
-    log(`web: ${e instanceof Error ? e.message : String(e)}`);
-    return { state: "none", asked: false };
-  });
+  )
+    .catch((e): WebAccess => {
+      log(`web: ${e instanceof Error ? e.message : String(e)}`);
+      return { state: "none", asked: false };
+    })
+    .finally(() => {
+      if (asked && !ctx.signal.aborted) io.send([{ ops: [BACK_DOWN] }]);
+    });
 }
 
 /** What a promise gave, or LATE if it didn't by the deadline. */

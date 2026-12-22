@@ -1,5 +1,7 @@
 # Let it do things
 
+Online: https://app.agency/docs/tutorials/permissions
+
 Give your agent web search, and see who decides whether it may use it.
 
 So far your agent can only talk. In this tutorial it searches the web.

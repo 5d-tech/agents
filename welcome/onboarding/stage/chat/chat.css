@@ -1,7 +1,6 @@
 /* The scene's own chat, in Agency's look (Agency's tokens, light and dark), and
-   Welcome's "dressed" look once the scene has it (.scened), scoped to the
-   chat. Agency's composer stays under the scene, so
-   there's none here. */
+   Welcome's "dressed" look once the scene has it (.scened, eased into over
+   --dress), scoped to the chat. Agency's composer stays under the scene. */
 /* Agency's tokens (its design system, "Lines", 19 Nov), light theme. */
 .chat {
   --background: #f4f1ea;
@@ -24,6 +23,7 @@
   --btn-lift: 0 1px 2px 0 rgb(26 23 20 / 8%);
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-loop: cubic-bezier(0.45, 0, 0.55, 1);
+  --dress: 1.1s cubic-bezier(0.4, 0, 0.2, 1);
   --font:
     "Rubik Variable", Rubik, "Inter Variable", Inter, ui-sans-serif, system-ui,
     -apple-system, "Segoe UI", sans-serif;
@@ -37,12 +37,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* Agency's chat background for this agent, which Agency derives from
-       agent.json visuals.creatorColor, so the scene opens looking like
-       Agency's chat. */
   font: 14px / 24px var(--font);
   color: var(--foreground);
-  background: rgb(243 228 214);
+  background: var(--background);
   -webkit-font-smoothing: antialiased;
   transition: opacity 0.6s ease;
 }
@@ -62,16 +59,19 @@
 }
 .chat .column {
   width: 100%;
-  max-width: 75vw;
+  /* Exactly where Agency's messages are, so nothing moves when the scene
+     takes over (measured on its page): as wide as its composer
+     (800px) with 8px of padding a row, 30px on the left for its share
+     checkbox, and 1px less at the top for the line round the scene. */
+  max-width: 816px;
   margin: 0 auto;
-  padding: 24px 32px;
+  padding: 31px 8px 60px 38px;
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-.chat .column > .spacer {
-  flex: none;
-  height: 8px;
+  /* (its size never eases by itself: a hidden frame has no width, so it's a
+     phone's until it's shown, and would slide in from the far left. The
+     ripple moves it: chat.js.) */
 }
 
 /* ── Messages (ChatContentBlocks, TranscriptItem, TypingDots) ── */
@@ -102,6 +102,11 @@
   border-radius: 6px;
   flex: none;
   object-fit: cover;
+  transition:
+    width var(--dress),
+    height var(--dress),
+    border-radius var(--dress),
+    box-shadow var(--dress);
 }
 .chat .stack {
   display: flex;
@@ -113,20 +118,38 @@
 }
 .chat .bubble {
   max-width: 100%;
-  padding: 12px 16px;
+  padding: 11px 15px;
   line-height: 24px;
   overflow-wrap: anywhere;
-  border-radius: 12px;
-  box-shadow: var(--elev1);
+  border-radius: 16px;
+  /* (a clear edge, so the dressed look's takes no room of its own) */
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow: 0 0 0 0 transparent;
   animation: chat-enter 200ms var(--ease-enter);
   transform-origin: left bottom;
+  transition:
+    font-size var(--dress),
+    line-height var(--dress),
+    padding var(--dress),
+    border-radius var(--dress),
+    border-color var(--dress),
+    background-color var(--dress),
+    box-shadow var(--dress);
 }
-/* Welcome's own bubble colours, as Agency derives them from its manifest's
-   visuals.creatorColor. */
+/* Carried over from Agency's chat: there already, so nothing comes in. */
+.chat .bubble.there,
+.chat .snippet.there {
+  animation: none;
+}
+.chat.at-once,
+.chat.at-once * {
+  transition: none;
+}
 .chat .bubble.agent {
   border-bottom-left-radius: 2px;
-  background: rgb(240 196 168);
-  color: rgb(26 23 20);
+  background-color: var(--chat-bubble);
+  color: var(--foreground);
 }
 .chat .bubble.user {
   border-bottom-right-radius: 2px;
@@ -196,7 +219,7 @@
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--card);
   animation: chat-enter 260ms var(--ease-enter);
 }
@@ -226,8 +249,13 @@
   text-underline-offset: 2px;
   font-size: 12px;
 }
-.chat .snippet .chrome .src:hover {
-  text-decoration: none;
+.chat .snippet .chrome .src,
+.chat .snippet .chrome .x {
+  transition: opacity var(--dress);
+}
+.chat.scened .snippet .chrome .src,
+.chat.scened .snippet .chrome .x {
+  opacity: 0;
 }
 .chat .snippet .chrome .x {
   width: 24px;
@@ -239,8 +267,13 @@
   background: none;
   color: var(--subtle-fg);
 }
-.chat .snippet iframe {
+/* (the card is only to look at: a tap on it is a tap on the chat) */
+.chat .snippet iframe,
+.chat .snippet .face {
   display: block;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1c1a18;
   border: 0;
   width: 500px;
   max-width: 100%;
@@ -260,9 +293,6 @@
     monospace;
 }
 
-.chat .column.inscene:not(.now) {
-  animation: chat-fadein 500ms ease both;
-}
 /* Welcome's "dressed" look, as welcome-1-2's scene draws it (engine/stage/chat/chat.css). */
 .chat {
   --c-glass: rgb(255 255 255 / 86%);
@@ -277,6 +307,7 @@
   --c-blob-2: #f6d6a8;
   --c-blob-3: #eec5c0;
   --c-grain: #1a171410;
+  --c-ripple: #f0825f80;
 }
 /* The same, in the dark (Agency's dark theme; a scene can't read the
    host's theme, so it follows the device). */
@@ -307,6 +338,7 @@
     --c-blob-2: #4d3a1c;
     --c-blob-3: #3e2226;
     --c-grain: #ffffff0a;
+    --c-ripple: #e2603f70;
   }
 }
 .chat .ground {
@@ -318,6 +350,9 @@
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  /* Welcome's: not there until it's dressed */
+  opacity: 0;
+  transition: opacity var(--dress);
   background: linear-gradient(
     165deg,
     var(--c-g-a) 0%,
@@ -325,10 +360,8 @@
     var(--c-g-c) 100%
   );
 }
-/* Until the scene's own chat starts (chat.fresh), the conversation from
-     before it, replayed, isn't shown: chat.fresh clears it. */
-.chat .column:not(.inscene) {
-  visibility: hidden;
+.chat.scened .ground {
+  opacity: 1;
 }
 .chat .ground .g {
   position: absolute;
@@ -371,6 +404,61 @@
   background-size: 6px 6px;
   opacity: 0.35;
 }
+/* ── The ripple (chat.js): light spreads from the card, the ground comes in
+   behind it, and each message takes its new look as it's reached. ── */
+@property --rip {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.chat.rippling .ground {
+  transition: none;
+  --rip: var(--rip-to);
+  mask-image: radial-gradient(
+    circle at var(--rip-x) var(--rip-y),
+    #000 calc(var(--rip) - 160px),
+    transparent var(--rip)
+  );
+  /* (at one speed: chat.js works out from it when the ripple reaches each
+     message) */
+  animation: rip-ground var(--rip-s) linear both;
+}
+@keyframes rip-ground {
+  from {
+    --rip: var(--rip-from);
+  }
+  to {
+    --rip: var(--rip-to);
+  }
+}
+.chat.rippling .bubble,
+.chat.rippling .avatar,
+.chat.rippling .chrome span {
+  transition-duration: 0.6s;
+  transition-delay: var(--reached, 0s);
+}
+.chat .ripples {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.chat .ripples i {
+  position: absolute;
+  left: var(--rip-x);
+  top: var(--rip-y);
+  width: 1000px;
+  height: 1000px;
+  margin: -500px 0 0 -500px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 78%,
+    var(--c-ripple) 93%,
+    transparent 100%
+  );
+}
 @keyframes chat-drift {
   to {
     transform: translate(60px, -40px) scale(1.12);
@@ -380,29 +468,12 @@
   position: relative;
   z-index: 1;
 }
-/* As Agency's own chat: a centred column, top down; a little narrower than its 75vw. */
-.chat.scened .column {
-  max-width: max(58vw, 680px);
-  padding: 24px 32px 44px;
-}
-.chat.scened .turn.agent {
-  width: 100%;
-  max-width: 100%;
-}
-.chat.scened .turn.agent .bubble {
-  max-width: 72%;
-}
-.chat.scened .turn.user {
-  max-width: 72%;
-}
-.chat.scened .bubble {
-  font-size: 17px;
-  line-height: 27px;
-  padding: 14px 20px;
-}
+/* Welcome's look changes the colours and the corners only: every message
+   keeps Agency's size and place, so nothing moves as the scene takes over. */
 .chat.scened .bubble.agent {
-  background: var(--c-glass);
-  border: 1px solid var(--c-glass-edge);
+  background-color: var(--c-glass);
+  border-color: var(--c-glass-edge);
+  background-clip: border-box;
   color: var(--c-ink);
   border-radius: 20px 20px 20px 6px;
   box-shadow:
@@ -410,22 +481,18 @@
     0 10px 30px -14px #5a2a1855;
 }
 .chat.scened .bubble.user {
-  background: var(--primary);
-  border: 1px solid #ffffff22;
+  border-color: #ffffff22;
+  background-clip: border-box;
   color: var(--primary-fg);
   border-radius: 20px 20px 6px 20px;
 }
 .chat.scened .avatar {
-  width: 36px;
-  height: 36px;
   border-radius: 12px;
   box-shadow:
     0 0 0 4px var(--c-halo),
     0 8px 22px -8px #5a2a1888;
 }
 .chat.scened .dots {
-  height: 30px;
-  padding: 0 13px;
   border-radius: 16px 16px 16px 6px;
   background: var(--c-glass);
 }
@@ -434,6 +501,7 @@
 }
 /* The bubbles fidget, asking to be tapped; then they fall (fall() in the script). */
 .chat .fidget .bubble,
+.chat .fidget .snippet,
 .chat .fidget .avatar {
   cursor: pointer;
   animation: chat-fidget 520ms ease-in-out infinite;
@@ -461,6 +529,7 @@
   }
 }
 .chat .column.still .bubble,
+.chat .column.still .snippet,
 .chat .column.still .avatar,
 .chat .column.still .turn {
   animation: none;
@@ -482,8 +551,20 @@
   transform-origin: 50% 50%;
 }
 
-@keyframes chat-fadein {
-  from {
-    opacity: 0;
+/* A phone: the messages run nearly edge to edge, in both looks. Agency's
+   turns to it at 767px, with no room for its checkbox. */
+@media (max-width: 767px) {
+  .chat .column {
+    max-width: 100%;
+    padding: 23px 16px 59px;
+  }
+  .chat .turn {
+    max-width: 92%;
+  }
+}
+@media (max-width: 600px) {
+  .chat.scened .column {
+    /* (clear of the mute, in the bottom corner) */
+    padding-bottom: 64px;
   }
 }

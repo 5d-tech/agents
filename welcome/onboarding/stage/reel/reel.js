@@ -268,7 +268,9 @@ function program({
 /** Plays the reel; resolves at its end. */
 async function play(words) {
   const P = window.Pr;
-  window.Cam?.move({ x: 0.5, y: 0.5, zoom: 1, roll: 0, follow: 0, ease: 0.8 });
+  // level and centred, slowly over the lead, so a camera already there
+  // doesn't move and one that isn't drifts back; the blob's drift fades
+  window.Cam?.move({ x: 0.5, y: 0.5, zoom: 1, roll: 0, follow: 0, ease: 2 });
   P.wander = 0;
   const segs = program(words);
   // the first drawn scene must be ready before its cut (it loads when the
@@ -313,8 +315,8 @@ window.E.pausers.push({
   },
 });
 
-// Cut short by a reload, the arrival and the reel (sent together, about
-// 15 s and 47 s) play again, until they'd have ended.
+// Cut short by a reload, the reel plays again, and the title drop after it
+// (they're sent together: finale.js says for how long).
 window.E.replayAgain.reel = 65;
 
 window.E.ops.reel = async (o = {}) => {
@@ -324,7 +326,14 @@ window.E.ops.reel = async (o = {}) => {
 
 // every drawn scene, in order, one after another
 const prepare = () =>
-  R.scenes.reduce((p, s) => p.then(() => R.load(s)), Promise.resolve());
+  R.scenes.reduce(
+    (p, s) =>
+      p
+        // (not during the chat's ripple, chat.js)
+        .then(() => window.Chat?.calm)
+        .then(() => R.load(s)),
+    Promise.resolve(),
+  );
 window.Reel = {
   played: 0,
   get rolling() {

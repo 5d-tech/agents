@@ -76,17 +76,33 @@ export type PlacePage = {
   summary: JsonObject;
 };
 
-/** Fetches JSON from Wikipedia, or undefined (logged) if that fails. */
+/** Answers worth asking for again: it's busy, or we asked too fast. */
+const BUSY = new Set([429, 500, 502, 503, 504]);
+
+/** Fetches JSON from Wikipedia, or undefined (logged) if that fails. Asked
+ * once more, shortly after, when Wikipedia is busy. */
 function getter(o: GetOptions, signal: AbortSignal) {
   const get = o.fetch ?? fetch;
   const log = o.log ?? (() => {});
   return async (url: string): Promise<JsonObject | undefined> => {
     try {
-      const r = await get(url, {
-        headers: { "user-agent": UA, accept: "application/json" },
-        signal,
-      });
-      if (!r.ok) return undefined;
+      const ask = () =>
+        get(url, {
+          headers: { "user-agent": UA, accept: "application/json" },
+          signal,
+        });
+      let r = await ask();
+      if (BUSY.has(r.status)) {
+        log(`wikipedia: ${url.replace(o.base, "")}: ${r.status}, once more`);
+        await new Promise((ok) => setTimeout(ok, 700));
+        r = await ask();
+      }
+      if (!r.ok) {
+        // (404 is only a name with no page)
+        if (r.status !== 404)
+          log(`wikipedia: ${url.replace(o.base, "")}: ${r.status}`);
+        return undefined;
+      }
       const j: JsonValue = await r.json();
       return isRecord(j) ? j : undefined;
     } catch (e) {
@@ -296,6 +312,109 @@ export async function nearbyPages(
   return out.sort((a, b) => a.km - b.km);
 }
 
+/** A page in short: where it is, and its lead picture if that's a view. */
+export type PlaceView = {
+  title: string;
+  description?: string;
+  lat?: number;
+  lon?: number;
+  /** The picture, at a size for the panel. */
+  image?: string;
+};
+
+/** Asks for something about several pages in one request, and gives each
+ * page by the name it was asked by. Names with no page are left out. */
+async function pagesByName(
+  names: readonly string[],
+  props: string,
+  o: Omit<LookUpOptions, "slug">,
+): Promise<Map<string, JsonObject>> {
+  const out = new Map<string, JsonObject>();
+  if (!names.length) return out;
+  const json = getter(o, AbortSignal.timeout(o.timeoutMs ?? 5000));
+  const reply = await json(
+    `${o.base}/w/api.php?action=query&format=json&redirects=1&${props}&titles=${names.map(encodeURIComponent).join("%7C")}`,
+  );
+  const q = isRecord(reply?.query) ? reply.query : undefined;
+  // The titles it used for the ones asked: tidied, then redirected.
+  const moved = new Map<string, string>();
+  for (const list of [q?.normalized, q?.redirects])
+    for (const m of Array.isArray(list) ? list : []) {
+      if (!isRecord(m)) continue;
+      const from = str(m.from),
+        to = str(m.to);
+      if (from && to) moved.set(from, to);
+    }
+  const found = new Map<string, JsonObject>();
+  for (const p of isRecord(q?.pages) ? Object.values(q.pages) : []) {
+    const title = isRecord(p) && !("missing" in p) ? str(p.title) : undefined;
+    if (title && isRecord(p)) found.set(title, p);
+  }
+  for (const name of names) {
+    let title = name;
+    for (let i = 0; i < 3 && !found.has(title); i++)
+      title = moved.get(title) ?? title;
+    const page = found.get(title);
+    if (page) out.set(name, page);
+  }
+  return out;
+}
+
+/** Several pages in short (50 at most), in one request, by the names they
+ * were asked by. */
+export async function placeViews(
+  names: readonly string[],
+  o: Omit<LookUpOptions, "slug">,
+): Promise<Map<string, PlaceView>> {
+  const pages = await pagesByName(
+    names,
+    "prop=pageimages%7Ccoordinates%7Cdescription&piprop=thumbnail&pithumbsize=960&pilimit=50&colimit=50",
+    o,
+  );
+  const out = new Map<string, PlaceView>();
+  for (const [name, p] of pages) {
+    const title = str(p.title) ?? name;
+    const description = str(p.description);
+    // a list of things with that name, not a place
+    if (/^topics referred to by/i.test(description ?? "")) continue;
+    const at =
+      Array.isArray(p.coordinates) && isRecord(p.coordinates[0])
+        ? p.coordinates[0]
+        : undefined;
+    out.set(name, {
+      title,
+      description,
+      lat: readNumber(at?.lat),
+      lon: readNumber(at?.lon),
+      image: imageCandidates(
+        { title, thumbnail: p.thumbnail ?? null },
+        undefined,
+      )[0]?.url,
+    });
+  }
+  return out;
+}
+
+/** Several pages' intros (20 at most), in one request. */
+export async function introsOf(
+  names: readonly string[],
+  o: Omit<LookUpOptions, "slug">,
+): Promise<Map<string, string>> {
+  const pages = await pagesByName(
+    names,
+    "prop=extracts&exintro=1&explaintext=1&exlimit=20",
+    o,
+  );
+  return new Map([...pages].map(([name, p]) => [name, str(p.extract) ?? ""]));
+}
+
+/** Publishes pictures already found, each with what it shows. */
+export const publishViews = (
+  pictures: { url: string; alt: string }[],
+  o: LookUpOptions,
+): Promise<{ path: string; alt: string }[]> =>
+  publishImages(pictures, o, o.fetch ?? fetch, o.log ?? (() => {}));
+
 /** Great-circle distance between two points, in km. */
 export function distanceKm(
   lat1: number,
@@ -350,7 +469,7 @@ const NOT_A_VIEW =
   /\.svg|\.gif$|\.tiff?$|map|flag|coat[_ ]of[_ ]arms|logo|seal|emblem|locator|icon|symbol|location|projection|diagram|chart|signature/i;
 /** Captions of pictures that aren't views of it as it is: history, art, people. */
 const NOT_A_VIEW_CAPTION =
-  /depiction|painting|portrait|engraving|drawing|illustration|\bmap\b|century|invasion|battle|statue of|coin|banknote|stamp|flag|coat of arms|diagram|chart|graph|settler|warship|\bHMS\b|\bship\b|soldier|army|president|prime minister|\bking\b|\bqueen\b|emperor|signing/i;
+  /^location of|drainage basin|\b1[5-8]\d\d\b|depiction|painting|portrait|engraving|drawing|illustration|\bmap\b|century|invasion|battle|statue of|coin|banknote|stamp|flag|coat of arms|diagram|chart|graph|settler|warship|\bHMS\b|\bship\b|soldier|army|president|prime minister|\bking\b|\bqueen\b|emperor|signing/i;
 
 /** The images worth trying, in order: the page's own, then its gallery. */
 export function imageCandidates(

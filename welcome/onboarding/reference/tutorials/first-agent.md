@@ -1,5 +1,7 @@
 # Create your first agent
 
+Online: https://app.agency/docs/tutorials/first-agent
+
 Create an agent, run it on your machine, and get a reply from it.
 
 By the end of this page you will have an agent of your own, running on your machine and answering you. It takes about ten minutes.
@@ -52,7 +54,7 @@ This writes `dist/agent.js`, the one file that runs, and prints its size. `agent
 
 To run the starter entirely on your computer, continue with Run an agent offline with Ollama. You can skip sign-in.
 
-If you already have a working profile, select it with `aex pic use <name>` and skip to [Get a reply](#get-a-reply). For the default Agency profile, sign in with the command below. To use your own providers instead, run `aex setup`, accept the prompt to make the new profile your default and skip to [Get a reply](#get-a-reply).
+If you already have a working profile, select it with `aex pic use <name>` and skip to Get a reply. For the default Agency profile, sign in with the command below. To use your own providers instead, run `aex setup`, accept the prompt to make the new profile your default and skip to Get a reply.
 
 ```sh
 aex login

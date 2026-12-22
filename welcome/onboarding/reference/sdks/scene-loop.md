@@ -1,5 +1,7 @@
 # scene-loop
 
+Online: https://app.agency/docs/sdks/scene-loop
+
 The SDK for agents with a scene. You write the state, the views and the events, and the loop does the rest.
 
 `@5d-tech/scene-loop` is the SDK for an agent with a scene. Use it whenever the agent has an interface of its own: a board, a dashboard, a game, a character.
@@ -117,7 +119,7 @@ Your code decides. An event that only changes the state calls no model. The mode
 
 - **A turn.** `loop.turn(text)` queues a turn in the conversation, using `turns.model`. Nothing waits for it. Its answer is the agent's message, and the tools it calls run your handlers.
 - **A task.** A task can call any model alias in the background.
-- **A decision.** `loop.decide` asks a small, fast model one typed question inside a handler, such as "is this message a command or a question?" See [`triage`](https://github.com/5d-tech/agents/tree/main/triage) in the agents repository.
+- **A decision.** `loop.decide` asks a small, fast model one typed question inside a handler, such as "is this message a command or a question?" See `triage` in the agents repository.
 
 By default, a chat message from the person is a turn. To decide yourself, add a `prompt` handler at the top level of the app, beside `events`. A string it returns is the reply, with no model call. To hand the message to the model, call `loop.turn`.
 
@@ -209,7 +211,7 @@ Put test files under `src/`, so that `npx tsc --noEmit` checks them too.
 
 ## Try one with no account
 
-This is a second way to run a scene app, for the example agents in the [agents repository](https://github.com/5d-tech/agents). They run in a small local page, with a scripted model, no sign-in and no virtual machine. You need Bun 1.3 or later.
+This is a second way to run a scene app, for the example agents in the agents repository. They run in a small local page, with a scripted model, no sign-in and no virtual machine. You need Bun 1.3 or later.
 
 ```sh
 git clone https://github.com/5d-tech/agents.git
@@ -225,14 +227,14 @@ Open `http://localhost:4760`, approve the scene, and click the button. Run the e
 
 These are in the agents repository:
 
-- [`tally`](https://github.com/5d-tech/agents/tree/main/tally) is the smallest app: events, a view, and a turn.
-- [`duet`](https://github.com/5d-tech/agents/tree/main/duet) is the piano from Give it a world: the person and the model play it with one event.
-- [`cube`](https://github.com/5d-tech/agents/tree/main/cube) is a cube in 3D that the keys and the model both move.
-- [`triage`](https://github.com/5d-tech/agents/tree/main/triage) is an inbox where a decision routes each message to code or to the model.
-- [`assistant`](https://github.com/5d-tech/agents/tree/main/assistant) has to-dos and reminders, with timers and background tasks.
-- [`croaker`](https://github.com/5d-tech/agents/tree/main/croaker) is a character in a three.js scene.
+- `tally` is the smallest app: events, a view, and a turn.
+- `duet` is the piano from Give it a world: the person and the model play it with one event.
+- `cube` is a cube in 3D that the keys and the model both move.
+- `triage` is an inbox where a decision routes each message to code or to the model.
+- `assistant` has to-dos and reminders, with timers and background tasks.
+- `croaker` is a character in a three.js scene.
 
 ## Reference
 
-- The [package README](https://github.com/5d-tech/packages/blob/main/packages/scene-loop/README.md) has the full API: turn modes, modules, timers that wake a sleeping agent, approvals, and a shell for the model.
+- The package README has the full API: turn modes, modules, timers that wake a sleeping agent, approvals, and a shell for the model.
 - Scenes in Portal describes what goes over the wire.

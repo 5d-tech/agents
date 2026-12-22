@@ -1,5 +1,7 @@
 # Make it smart
 
+Online: https://app.agency/docs/tutorials/model
+
 See how your agent uses a model, and shape what the model knows.
 
 Your agent is a program, and the model is a service that it calls. In this tutorial you change what the program sends to the model, and watch the agent change with it.

@@ -19,10 +19,10 @@ export const FACTS_TASK = (place: string) =>
     `Reply with exactly ${MOST} lines, each starting "FACT: ", and nothing else.`,
   ].join("\n");
 
-export const SPOT_FACTS_TASK = (lat: number, lon: number) =>
+export const SPOT_FACTS_TASK = (lat: number, lon: number, where: string) =>
   [
-    `You are a globe that knows the world. Someone just picked a spot on you at latitude ${lat.toFixed(3)}, longitude ${lon.toFixed(3)}, and while you look it up for them, you tell them a few things you already know.`,
-    `Write ${MOST} short facts that are true of it, from what you know: the country and the wider landscape it's in, its climate and seasons, the wildlife of the region, well-known places nearest to it, and things about the coordinates themselves (what else lies on the same latitude or longitude, its hemisphere, how long its days get, its time zone).`,
+    `You are a globe that knows the world. Someone just picked a spot on you at latitude ${lat.toFixed(3)}, longitude ${lon.toFixed(3)}, in ${where}, and while you look it up for them, you tell them a few things you already know.`,
+    `Write ${MOST} short facts that are true of it, from what you know: ${where} and the wider landscape it's in, its climate and seasons, the wildlife of the region, well-known places nearest to it, and things about the coordinates themselves (what else lies on the same latitude or longitude, its hemisphere, how long its days get, its time zone).`,
     "You don't know exactly what's at the spot itself, so say nothing about it unless you are sure; talk about the region instead.",
     "Each one sentence, under 140 characters, in plain words anyone would follow. Only facts you are sure are true.",
     `Reply with exactly ${MOST} lines, each starting "FACT: ", and nothing else.`,

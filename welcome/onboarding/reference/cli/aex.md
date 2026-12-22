@@ -1,5 +1,7 @@
 # aex
 
+Online: https://app.agency/docs/cli/aex
+
 Create, run, check and publish agents from the command line.
 
 `aex` is the command line for agent authors. See AEX architecture for how a local run connects a client, a virtual machine, an agent and its PIC session. For every option of your installed version, run `aex --help` or `aex <command> --help`.
@@ -8,7 +10,7 @@ Create, run, check and publish agents from the command line.
 | --- | --- |
 | `aex init <name>` | Creates a chat agent project |
 | `aex run [agent]` | Runs an agent in a local virtual machine |
-| `aex setup`, `aex pic` | Create, edit and select a [PIC profile](#choose-a-pic-profile) |
+| `aex setup`, `aex pic` | Create, edit and select a PIC profile |
 | `aex providers`, `aex credentials` | Manage local provider accounts and their credentials |
 | `aex scenes install` | Install Chromium for terminal and desktop scenes |
 | `aex chat <url>` | Opens a terminal chat with a running Portal server |
@@ -50,7 +52,7 @@ Use `aex pic add work` or `aex pic edit work` to combine Agency and local provid
 
 Choose how to reach the agent.
 
-- **`--tui`** opens a terminal chat, with [scenes](#scenes-in-the-terminal) when the terminal can draw them. This is what you get in a terminal by default. Press Ctrl+C twice within two seconds to stop.
+- **`--tui`** opens a terminal chat, with scenes when the terminal can draw them. This is what you get in a terminal by default. Press Ctrl+C twice within two seconds to stop.
 - **`--web`** opens the web client in your default browser. It shows scenes in any browser. `--chat` is the same flag.
 - **`--serve`** skips the terminal chat and prints the local URL. This is the default outside a terminal. The URL omits the run bearer. Use `aex chat <url>` only for agents that allow unauthenticated sessions.
 
@@ -83,7 +85,7 @@ When the agent offers a scene, "Scene pending" appears above the message field w
 | `window` | Always opens the scene in a desktop window. Closing the window hides it, and Ctrl+] shows it again |
 | `pixel`, `raw`, `png` | Draws in the terminal with one renderer. `pixel` shows the error from the default renderer when a scene won't open |
 
-The flag also reads `AEX_SCENE_RENDERER`. To change the default for every chat, set it in [`aex config`](#settings): `aex config set scene-renderer window`. `aex chat` takes the same flag.
+The flag also reads `AEX_SCENE_RENDERER`. To change the default for every chat, set it in `aex config`: `aex config set scene-renderer window`. `aex chat` takes the same flag.
 
 ### Choose the model
 
@@ -124,7 +126,7 @@ To start from a chat export, use `aex run . --from-export ./chat.tar.gz`. AEX re
 
 ### Run a published agent
 
-A published agent can run on your machine when you can download its agent file. [Publishing with `--open`](#publish) lets anyone download it. For a private agent, or one published with `--public`, sign in as a member of the namespace that published it.
+A published agent can run on your machine when you can download its agent file. Publishing with `--open` lets anyone download it. For a private agent, or one published with `--public`, sign in as a member of the namespace that published it.
 
 ```sh
 aex run @owner/my-agent
@@ -225,7 +227,7 @@ A flag or an environment variable wins over a setting for one command. The setti
 | `platform` | The index that `aex` signs in to, publishes to and runs published agents from. `aex login` sets it | `--platform`, `AEX_PLATFORM_URL` | `https://app.agency` |
 | `chat` | The web client that `aex run --web` opens | `AEX_CHAT_URL` | The platform's web app |
 | `image` | The virtual machine image that `aex run` boots. `local://<repo>:<tag>` names an image in a local registry | `--image`, `AEX_IMAGE` | The kit's image |
-| `scene-renderer` | How the terminal chat shows a [scene](#scenes-in-the-terminal): `auto`, `window`, `pixel`, `raw` or `png` | `--scene-renderer`, `AEX_SCENE_RENDERER` | `auto` |
+| `scene-renderer` | How the terminal chat shows a scene: `auto`, `window`, `pixel`, `raw` or `png` | `--scene-renderer`, `AEX_SCENE_RENDERER` | `auto` |
 
 `aex config set` checks the value first, so a typo fails instead of saving a default that doesn't work. Sign-in credentials are not settings: `aex` keeps them in `~/.config/aex/credentials/`, one file per index.
 

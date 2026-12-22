@@ -1,6 +1,6 @@
 # Welcome: notes for coding agents
 
-Welcome is Agency's onboarding agent; `agents/welcome` is version 2.4.4. It
+Welcome is Agency's onboarding agent; `agents/welcome` is version 2.6.0. It
 follows this repository's rules like any other package (`CONTRIBUTING.md`:
 Biome, the anti-slop gate, the comment rules). `README.md` has how it plays,
 the layout, setup, build, test and run.
@@ -14,12 +14,11 @@ whose scene runs inside the host's web app.
   source of truth. For Welcome: "Sessions", "Subscription and replay",
   "Hydration" (the opening greeting), "Files", and all of "Scenes" (a scene
   installed hidden in the chat view, then shown).
-- The SDKs Welcome's server is built on:
-  [`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol) (`@portal-protocol/core`)
-  and [`portal/packages/ts/src/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi)
-  (`@portal-protocol/core/pi`), from npm.
+- The SDK Welcome's server is built on, from npm at an exact version:
+  [`@portal-protocol/core`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol)
+  and its Pi adapter, [`@portal-protocol/core/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi).
 - [`axe/specs/`](https://github.com/5d-tech/protocols/blob/main/axe/specs/README.md): `agent.json`, the agent file and
-  the PIC APIs; [`axe/packages/agent-core`](https://github.com/5d-tech/packages/tree/main/packages/agent-core) for
+  the PIC APIs; [`@5d-tech/agent-core`](https://github.com/5d-tech/packages/tree/main/packages/agent-core) for
   model access and the Pi connection.
 - [`cli/README.md`](https://github.com/5d-tech/packages/blob/main/cli/README.md): `aex`, to run and pack it.
 
@@ -39,10 +38,20 @@ whose scene runs inside the host's web app.
   conversation after the welcome (`talk/`) and the sound effects
   (`sound/`). The wormhole's look, shared by the dive and the finale, is
   `break/wormhole.js`.
-- **The two open questions** ("How's it going?", and whether they feel
-  boxed in) get the model's own quick reply, held to the rules in
-  `onboarding/quick-reply.ts`. No line is said twice in a row
-  (`engine/harness/src/stage.ts`).
+- **Where a spot on the globe is** comes from `onboarding/place/country.ts`,
+  never from the model: each dot on land has its country, and each country has
+  words and photos ready, so a card is never empty. `scripts/globe-land.ts`
+  makes the dots and their countries; `scripts/country-pages.ts` the words and
+  photos (look at the photos after changing `country-titles.ts`). Wikipedia
+  turns away a burst of requests: ask for pages together (`placeViews`).
+- **The two questions** (what to call them, and whether they feel boxed in)
+  are asked in the scene's chat. Agency's own message box glows, with
+  suggested answers just over it (`onboarding/stage/chat/reply.js`). The box
+  is outside the scene: its height over the scene comes from the safe-area
+  inset, its width from Agency's layout. What they type gets the model's own
+  quick reply, held to the rules in `onboarding/quick-reply.ts`; a picked
+  answer gets a fixed one. `onboarding/name.ts` reads the name. No line is
+  said twice in a row (`engine/harness/src/stage.ts`).
 
 ## Design rules
 
@@ -68,6 +77,22 @@ whose scene runs inside the host's web app.
   `onboarding/` never imports from `agents/` (`scripts/boundary.test.ts`).
 - **No test code in the real agent.** The test agents differ from
   `agents/welcome` only in the beat they start from and their handoff.
+- **Say nothing until the page is there.** `aex run` starts the session
+  before anyone has pressed Connect, so the opening waits for the page
+  (`onboarding/watching.ts`). Agency shows its loading screen, not the chat,
+  while a scene is on its way and nothing has been said: the scene goes in
+  after the card (`PartIO.letSceneIn`).
+- **The switch from Agency's chat to the scene must not show.** The scene's
+  plain look (`onboarding/stage/chat/chat.css`) puts the messages where
+  Agency has them, to the pixel (`onboarding/tests/begin.test.ts` holds the
+  numbers; measure again if Agency's chat changes). The card is drawn in the
+  page, not in a frame, which would blink. A ripple from the card starts in
+  the scene's first frame, with no word from the agent, and covers what
+  Agency itself changes; heavy work waits for it (`Chat.calm`).
+- **Say nothing to the scene until it's open.** What's sent before
+  `part.opened` is replayed to it: drawn at once, not paced. A hidden scene
+  can't send, so it's shown first. And it never gets events from before its
+  installation: `chat.carry` hands it what was said in Agency's chat.
 - **Everything after the chat is one scene installation.** A second
   `setScene` asks the person for approval again.
 - **The scene reads no folders.** With no `fileAccess`, a host can start the
