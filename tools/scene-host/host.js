@@ -216,11 +216,14 @@ function ask(installation) {
 async function reportDecline(sceneId) {
   const saved = decision(sceneId);
   if (saved?.choice !== "declined" || saved.reported) return;
-  // The person may approve the scene while the report is on its way.
-  const stillDeclined = () => {
+  // While the report is on its way, the person may approve the scene, or
+  // another report of the same decline may succeed.
+  const stillUnreported = () => {
     const current = decision(sceneId);
     return (
-      current?.choice === "declined" && current.commandId === saved.commandId
+      current?.choice === "declined" &&
+      current.commandId === saved.commandId &&
+      !current.reported
     );
   };
   try {
@@ -228,9 +231,9 @@ async function reportDecline(sceneId) {
       commandId: saved.commandId,
       reason: saved.reason,
     });
-    if (stillDeclined()) decide(sceneId, { ...saved, reported: true });
+    if (stillUnreported()) decide(sceneId, { ...saved, reported: true });
   } catch (error) {
-    if (stillDeclined())
+    if (stillUnreported())
       $("#hint").textContent =
         `Decline not delivered yet (${error.code ?? error.message}); it is retried on reload.`;
   }

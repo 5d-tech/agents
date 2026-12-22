@@ -12,6 +12,7 @@
 //     success                  marked reported          approval kept    not marked
 //     failure                  "not delivered" hint     no hint          no hint
 //
+// A failure after another report of the same decline succeeded shows no hint.
 // A stopped scene stays stopped until "Remount scene" or a new installation.
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -224,6 +225,19 @@ describe("a decline report that ends late", () => {
     host.report.fail(new Error("offline"));
     await settle();
     expect(host.hint()).toBe("");
+  });
+
+  // Every event reports again until one report succeeds, so two can overlap.
+  test("a failure after another report succeeded shows no hint", async () => {
+    const host = await declinedHost();
+    host.nextEvent();
+    expect(host.declines).toHaveLength(2);
+    host.report.deliver();
+    await settle();
+    host.declines[1]?.fail(new Error("offline"));
+    await settle();
+    expect(host.hint()).toBe("");
+    expect(host.decision("scene-1")).toMatchObject({ reported: true });
   });
 
   test("guard: an unchanged decline becomes reported on success", async () => {
