@@ -38,7 +38,7 @@ let mountedSceneId;
 let mountedInstallation; // the mounted installation: { scene, sequence }
 let stopped; // { sceneId, message } of a scene that stays stopped until remount
 let busy = false;
-let minimized = false; // the scene asked to show the conversation
+let minimized; // sceneId of a scene that asked to show the conversation
 let sending = false;
 
 /** Reads this browser's decision for one installation. */
@@ -177,7 +177,7 @@ function mount(installation) {
       );
     },
     minimize: () => {
-      minimized = true;
+      minimized = scene.sceneId;
       unmount();
       refresh();
       return true;
@@ -264,7 +264,7 @@ function refresh() {
     });
   const unsupported = decision(sceneId)?.reason === "bundle-unsupported";
 
-  if (minimized || !installation) showTranscript();
+  if (!installation || minimized === sceneId) showTranscript();
   else if (unsupported) {
     showTranscript("This demo cannot run a scene that reads files.");
     void reportDecline(sceneId);
@@ -292,6 +292,9 @@ function refresh() {
 
 dialog.addEventListener("close", () => {
   const sceneId = dialog.dataset.sceneId;
+  // `close` arrives after close() returns. If the box is open again, this event
+  // is from the box it replaced, and nobody chose anything.
+  if (dialog.open) return;
   if (!sceneId || dialog.returnValue === "superseded") return;
   if (dialog.returnValue === "open") decide(sceneId, { choice: "approved" });
   else
@@ -312,7 +315,7 @@ $("#reconsider").addEventListener("click", () => {
   refresh();
 });
 $("#replay").addEventListener("click", () => {
-  minimized = false;
+  minimized = undefined;
   stopped = undefined;
   unmount();
   refresh();

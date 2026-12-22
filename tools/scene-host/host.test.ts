@@ -14,6 +14,12 @@
 //
 // A failure after another report of the same decline succeeded shows no hint.
 // A stopped scene stays stopped until "Remount scene" or a new installation.
+// A minimized scene stays minimized until "Remount scene"; a new installation
+// asks for approval.
+//
+// A browser fires the dialog's `close` event after close() returns, and
+// happy-dom fires it inside close(), so the approval box tests hold the event.
+// Only Open, Decline and Escape on the current box record a decision.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import {
@@ -155,6 +161,27 @@ async function openHost() {
     if (!found) throw new Error(`index.html has no ${selector}`);
     return found;
   };
+  const dialog = document.querySelector("dialog");
+  if (!dialog) throw new Error("index.html has no approval dialog");
+  /** Holds the dialog's `close` events, and returns what delivers them. */
+  const holdCloseEvents = () => {
+    const dispatch = dialog.dispatchEvent;
+    let held = 0;
+    const hold: typeof dispatch = (event) => {
+      if (event.type !== "close") return dispatch.call(dialog, event);
+      held += 1;
+      return true;
+    };
+    dialog.dispatchEvent = hold;
+    return () => {
+      // happy-dom dispatches through this property, so put the real one back.
+      dialog.dispatchEvent = dispatch;
+      for (; held > 0; held -= 1)
+        dialog.dispatchEvent(new window.Event("close"));
+      dialog.dispatchEvent = hold;
+    };
+  };
+
   const click = (selector: string) =>
     element(selector).dispatchEvent(new window.Event("click"));
   const key = (sceneId: string) =>
@@ -164,6 +191,10 @@ async function openHost() {
     ...agent,
     mounted: frames.mounted,
     click,
+    dialog,
+    holdCloseEvents,
+    /** The sceneId the open approval box asks about, if one is open. */
+    asking: () => (dialog.open ? dialog.dataset.sceneId : undefined),
     setScene: (sceneId: string) =>
       agent.emit({ type: "setScene", sceneId, html: "<p>scene</p>" }),
     /** Any later durable event, which makes the page reconcile again. */
@@ -177,6 +208,8 @@ async function openHost() {
       localStorage.setItem(key(sceneId), JSON.stringify(value)),
   };
 }
+
+type Host = Awaited<ReturnType<typeof openHost>>;
 
 /** A host whose one scene was declined, with the report still open. */
 async function declinedHost() {
@@ -310,6 +343,83 @@ describe("a stopped scene", () => {
     expect(host.frameShown()).toBe(false);
     expect(host.viewportText()).toBe("");
     host.click("#replay");
+    expect(host.frameShown()).toBe(true);
+  });
+});
+
+/** A host whose approval box for one scene was replaced by a second scene's. */
+async function replacedBoxHost() {
+  const host = await openHost();
+  const deliverClose = host.holdCloseEvents();
+  host.setScene("scene-1");
+  host.setScene("scene-2");
+  deliverClose();
+  return { ...host, deliverClose };
+}
+
+describe("a replaced approval box", () => {
+  // The old box's late `close` saved a decline of the new scene.
+  test("records no decision", async () => {
+    const host = await replacedBoxHost();
+    expect(host.decision("scene-1")).toBeNull();
+    expect(host.decision("scene-2")).toBeNull();
+    expect(host.declines).toEqual([]);
+    expect(host.asking()).toBe("scene-2");
+  });
+
+  test("guard: Open on the current box approves", async () => {
+    const host = await replacedBoxHost();
+    host.click("#open");
+    host.deliverClose();
+    expect(host.decision("scene-2")).toEqual({ choice: "approved" });
+    expect(host.frameShown()).toBe(true);
+  });
+
+  // Escape closes a modal dialog without a return value.
+  test.each([
+    ["Decline", (host: Host) => host.click("#decline")],
+    ["Escape", (host: Host) => host.dialog.close()],
+  ])("guard: %s on the current box declines", async (_, choose) => {
+    const host = await replacedBoxHost();
+    choose(host);
+    host.deliverClose();
+    expect(host.decision("scene-2")).toMatchObject({ choice: "declined" });
+    expect(host.declines.map((report) => report.sceneId)).toEqual(["scene-2"]);
+  });
+});
+
+/** A host whose one scene was approved, mounted and then minimized. */
+async function minimizedHost() {
+  const host = await openHost();
+  host.setScene("scene-1");
+  host.click("#open");
+  const [first] = host.mounted;
+  if (!first) throw new Error("the scene did not mount");
+  first.options.minimize?.();
+  return host;
+}
+
+describe("a minimized scene", () => {
+  // The flag was not tied to a scene, so the next one showed no approval box.
+  test("does not hide the approval box of a new scene", async () => {
+    const host = await minimizedHost();
+    host.setScene("scene-2");
+    expect(host.asking()).toBe("scene-2");
+    host.click("#open");
+    expect(host.mounted.map((frame) => frame.sceneId)).toEqual([
+      "scene-1",
+      "scene-2",
+    ]);
+    expect(host.frameShown()).toBe(true);
+  });
+
+  test("guard: stays minimized until “Remount scene”", async () => {
+    const host = await minimizedHost();
+    host.nextEvent();
+    expect(host.mounted).toHaveLength(1);
+    expect(host.frameShown()).toBe(false);
+    host.click("#replay");
+    expect(host.mounted).toHaveLength(2);
     expect(host.frameShown()).toBe(true);
   });
 });
