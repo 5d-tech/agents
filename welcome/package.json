@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun scripts/build.ts",
+    "run:local": "bun scripts/build.ts welcome && aex run agents/welcome --chat",
     "typecheck": "tsc --noEmit -p .",
     "test": "bun run build:all && bun test ./engine ./onboarding ./agents ./scripts",
     "build:all": "bun scripts/build.ts welcome welcome-scene welcome-reel welcome-push welcome-finale"
