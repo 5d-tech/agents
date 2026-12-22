@@ -107,7 +107,8 @@ whose scene runs inside the host's web app.
   1,000,000 bytes (`engine/build/build-stage.ts`).
 - **Build before you test.** The tests run the built `dist/`:
   `bun scripts/build.ts <agent>`, or `bun run test`, which builds every agent
-  first.
+  first. `aex run` doesn't build either, and a pull leaves `dist/` as it was:
+  play Welcome with `bun run run:local`, which builds first.
 - **Run logs.** `runs/` may be a link to one folder shared by several
   checkouts (`scripts/setup.sh`): read it, but never archive, move or delete a
   log.

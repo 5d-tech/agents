@@ -50,15 +50,16 @@ Needs [Bun](https://bun.sh). Welcome is a member of this repository's Bun worksp
 ## Build, test, run
 
 ```bash
+bun run run:local                         # build Welcome, then play it in a web chat, in a microVM
 bun scripts/build.ts welcome              # one agent (or several): agents/<name>/dist/
 bun run build:all                         # every agent
 bun run test                              # builds every agent, then runs ./engine ./onboarding ./agents ./scripts
 bun run typecheck
-aex run agents/welcome --chat             # play it in a web chat, in a microVM
+aex run agents/welcome --chat             # play what's already in dist/, without building
 aex pack agents/welcome -o welcome.axe && aex check welcome.axe
 ```
 
-`aex run` uses what's in `dist/`, so build again after every change. Each agent's `build.json` names its scene's entry page and the folders copied into `dist/`. Each agent's `src/server.ts` becomes `dist/agent.js`. A bundle ships `dist/**`.
+`bun run run:local` always builds first, and passes any flags you add to `aex run` (for example `--new-session`). `aex run` on its own uses what's in `dist/`, which git ignores, so build again after every change and every pull; `agents/welcome/dist/build.json` says which commit it was built from. Each agent's `build.json` names its scene's entry page and the folders copied into `dist/`. Each agent's `src/server.ts` becomes `dist/agent.js`. A bundle ships `dist/**`.
 
 After the welcome, Welcome answers questions about Agency, everyday or technical, from the public docs site (`docs/content/pages` in 5d-tech/protocols, the pages its navigation lists) and the protocols repository's own guides (README, INSTALL, CONTRIBUTING, the `portal/` and `axe/` READMEs and spec indexes; `REPO_FILES`). Each packed page starts with its online link, and an answer from a page ends with that link, which the talk panel shows as a clickable link. `bun scripts/docs.ts` packs them from a protocols checkout beside this repository, or the one `PROTOCOLS` names, into `onboarding/reference/`, which the build copies to `dist/docs/`. It cuts a few passages about Agency's internals, and fails if anything internal-looking is left. Run it again when the docs change; `onboarding/tests/docs.test.ts` fails while the copy is out of date, and skips that check when it finds no checkout.
 
