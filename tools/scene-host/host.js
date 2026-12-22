@@ -202,7 +202,9 @@ function unmount() {
 /** Asks the user about one installation. Dismissal counts as a decline. */
 function ask(installation) {
   const { sceneId, title } = installation.scene;
-  if (dialog.open && dialog.dataset.sceneId === sceneId) return;
+  // Asked once: the box may already be closed, with its `close` event (and the
+  // choice) still on the way.
+  if (dialog.dataset.sceneId === sceneId) return;
   if (dialog.open) dialog.close("superseded");
   dialog.dataset.sceneId = sceneId;
   $("#approval-agent").textContent =

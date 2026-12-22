@@ -388,6 +388,24 @@ describe("a replaced approval box", () => {
   });
 });
 
+describe("a choice whose close event is late", () => {
+  // An event in between opened the box again, and the choice was lost.
+  test.each([
+    ["Open", "approved", (host: Host) => host.click("#open")],
+    ["Decline", "declined", (host: Host) => host.click("#decline")],
+    ["Escape", "declined", (host: Host) => host.dialog.close()],
+  ])("%s survives another event", async (_, choice, choose) => {
+    const host = await openHost();
+    const deliverClose = host.holdCloseEvents();
+    host.setScene("scene-1");
+    choose(host);
+    host.nextEvent();
+    expect(host.asking()).toBeUndefined();
+    deliverClose();
+    expect(host.decision("scene-1")).toMatchObject({ choice });
+  });
+});
+
 /** A host whose one scene was approved, mounted and then minimized. */
 async function minimizedHost() {
   const host = await openHost();
