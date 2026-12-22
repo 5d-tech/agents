@@ -36,8 +36,9 @@ let card;
 let mounted; // the live iframe controls, when a scene is open
 let mountedSceneId;
 let mountedInstallation; // the mounted installation: { scene, sequence }
+let stopped; // { sceneId, message } of a scene that stays stopped until remount
 let busy = false;
-let minimized = false; // the scene asked to show the conversation
+let minimized; // sceneId of a scene that asked to show the conversation
 let sending = false;
 
 /** Reads this browser's decision for one installation. */
@@ -176,13 +177,14 @@ function mount(installation) {
       );
     },
     minimize: () => {
-      minimized = true;
+      minimized = scene.sceneId;
       unmount();
       refresh();
       return true;
     },
     onReady: refresh,
     onError: (message) => {
+      stopped = { sceneId: scene.sceneId, message };
       unmount();
       showTranscript(`Scene stopped: ${message}`);
     },
@@ -200,7 +202,9 @@ function unmount() {
 /** Asks the user about one installation. Dismissal counts as a decline. */
 function ask(installation) {
   const { sceneId, title } = installation.scene;
-  if (dialog.open && dialog.dataset.sceneId === sceneId) return;
+  // Asked once: the box may already be closed, with its `close` event (and the
+  // choice) still on the way.
+  if (dialog.dataset.sceneId === sceneId) return;
   if (dialog.open) dialog.close("superseded");
   dialog.dataset.sceneId = sceneId;
   $("#approval-agent").textContent =
@@ -214,15 +218,26 @@ function ask(installation) {
 async function reportDecline(sceneId) {
   const saved = decision(sceneId);
   if (saved?.choice !== "declined" || saved.reported) return;
+  // While the report is on its way, the person may approve the scene, or
+  // another report of the same decline may succeed.
+  const stillUnreported = () => {
+    const current = decision(sceneId);
+    return (
+      current?.choice === "declined" &&
+      current.commandId === saved.commandId &&
+      !current.reported
+    );
+  };
   try {
     await session.rejectScene(sceneId, {
       commandId: saved.commandId,
       reason: saved.reason,
     });
-    decide(sceneId, { ...saved, reported: true });
+    if (stillUnreported()) decide(sceneId, { ...saved, reported: true });
   } catch (error) {
-    $("#hint").textContent =
-      `Decline not delivered yet (${error.code ?? error.message}); it is retried on reload.`;
+    if (stillUnreported())
+      $("#hint").textContent =
+        `Decline not delivered yet (${error.code ?? error.message}); it is retried on reload.`;
   }
 }
 
@@ -251,12 +266,14 @@ function refresh() {
     });
   const unsupported = decision(sceneId)?.reason === "bundle-unsupported";
 
-  if (minimized || !installation) showTranscript();
+  if (!installation || minimized === sceneId) showTranscript();
   else if (unsupported) {
     showTranscript("This demo cannot run a scene that reads files.");
     void reportDecline(sceneId);
   } else if (choice === "approved") {
-    if (mountedSceneId !== sceneId) mount(installation);
+    if (stopped?.sceneId === sceneId)
+      showTranscript(`Scene stopped: ${stopped.message}`);
+    else if (mountedSceneId !== sceneId) mount(installation);
   } else if (choice === "declined") {
     showTranscript(
       "You declined this scene. Use “Open declined scene” to change your mind.",
@@ -277,6 +294,9 @@ function refresh() {
 
 dialog.addEventListener("close", () => {
   const sceneId = dialog.dataset.sceneId;
+  // `close` arrives after close() returns. If the box is open again, this event
+  // is from the box it replaced, and nobody chose anything.
+  if (dialog.open) return;
   if (!sceneId || dialog.returnValue === "superseded") return;
   if (dialog.returnValue === "open") decide(sceneId, { choice: "approved" });
   else
@@ -297,7 +317,8 @@ $("#reconsider").addEventListener("click", () => {
   refresh();
 });
 $("#replay").addEventListener("click", () => {
-  minimized = false;
+  minimized = undefined;
+  stopped = undefined;
   unmount();
   refresh();
 });
