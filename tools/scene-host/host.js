@@ -36,6 +36,7 @@ let card;
 let mounted; // the live iframe controls, when a scene is open
 let mountedSceneId;
 let mountedInstallation; // the mounted installation: { scene, sequence }
+let stopped; // { sceneId, message } of a scene that stays stopped until remount
 let busy = false;
 let minimized = false; // the scene asked to show the conversation
 let sending = false;
@@ -183,6 +184,7 @@ function mount(installation) {
     },
     onReady: refresh,
     onError: (message) => {
+      stopped = { sceneId: scene.sceneId, message };
       unmount();
       showTranscript(`Scene stopped: ${message}`);
     },
@@ -214,15 +216,23 @@ function ask(installation) {
 async function reportDecline(sceneId) {
   const saved = decision(sceneId);
   if (saved?.choice !== "declined" || saved.reported) return;
+  // The person may approve the scene while the report is on its way.
+  const stillDeclined = () => {
+    const current = decision(sceneId);
+    return (
+      current?.choice === "declined" && current.commandId === saved.commandId
+    );
+  };
   try {
     await session.rejectScene(sceneId, {
       commandId: saved.commandId,
       reason: saved.reason,
     });
-    decide(sceneId, { ...saved, reported: true });
+    if (stillDeclined()) decide(sceneId, { ...saved, reported: true });
   } catch (error) {
-    $("#hint").textContent =
-      `Decline not delivered yet (${error.code ?? error.message}); it is retried on reload.`;
+    if (stillDeclined())
+      $("#hint").textContent =
+        `Decline not delivered yet (${error.code ?? error.message}); it is retried on reload.`;
   }
 }
 
@@ -256,7 +266,9 @@ function refresh() {
     showTranscript("This demo cannot run a scene that reads files.");
     void reportDecline(sceneId);
   } else if (choice === "approved") {
-    if (mountedSceneId !== sceneId) mount(installation);
+    if (stopped?.sceneId === sceneId)
+      showTranscript(`Scene stopped: ${stopped.message}`);
+    else if (mountedSceneId !== sceneId) mount(installation);
   } else if (choice === "declined") {
     showTranscript(
       "You declined this scene. Use “Open declined scene” to change your mind.",
@@ -298,6 +310,7 @@ $("#reconsider").addEventListener("click", () => {
 });
 $("#replay").addEventListener("click", () => {
   minimized = false;
+  stopped = undefined;
   unmount();
   refresh();
 });
