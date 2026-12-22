@@ -42,8 +42,8 @@ test("a photo sent in pieces loads in the scene", async () => {
       return unused();
     },
     sceneId: "scene",
-    preloaded: false,
     installScene: unused,
+    letSceneIn: () => {},
     showScene: () => {},
     send: (o: Outcome) => {
       for (const s of o)

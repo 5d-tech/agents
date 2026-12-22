@@ -1,5 +1,7 @@
 # Publish to the index
 
+Online: https://app.agency/docs/agency/publish
+
 Put a version of your agent on Agency, and choose who can see it and run it.
 
 Publishing uploads one version of your agent to Agency's index. People can then run it on Agency without your machine being on.

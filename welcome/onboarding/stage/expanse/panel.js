@@ -9,7 +9,7 @@
 // make a row lower down. A place with no images is a panel of text.
 //
 // Ops (E.ops):
-//   panel {name, description, lat, lon, paragraphs, glance, images: [{src, alt}], credit}
+//   panel {name, description, lat, lon, paragraphs, glance, images: [{src, alt, caption}], credit}
 //           it slides in from the right; sent again, its contents change over.
 //           For a spot they picked, also `sections: [{title, text}]`
 //           (the land, its history) and `nearby: [{name, description, km, dir}]`
@@ -197,7 +197,11 @@
         const into = n === 0 ? hero : gallery;
         if (img.parentNode?.parentNode !== into) {
           const fig = img.closest("figure") ?? E.el(`<figure></figure>`);
-          fig.append(img);
+          fig.prepend(img);
+          // where it is, when it isn't the place itself
+          const says = images[i].caption;
+          if (E.is.string(says) && !fig.querySelector("figcaption"))
+            fig.append(E.el(`<figcaption>${E.esc(says)}</figcaption>`));
           into.append(fig);
         }
       });

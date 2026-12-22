@@ -33,6 +33,16 @@ export const ASIDE = {
 export const TYPED_KEPT = 12;
 export const TYPED_CHARS = 500;
 
+/** The handoff with what they typed kept, to answer after the welcome. */
+export function withTyped(handoff: Handoff, text: string): Handoff {
+  const typed = text.trim().slice(0, TYPED_CHARS);
+  if (!typed) return handoff;
+  return {
+    ...handoff,
+    typed: [...(handoff.typed ?? []), typed].slice(-TYPED_KEPT),
+  };
+}
+
 /** The handoff with one more aside and, unless it was answered already
  * (`keep` false), what they typed kept. */
 export function withAside(
@@ -40,14 +50,8 @@ export function withAside(
   text: string,
   keep = true,
 ): Handoff {
-  const typed = keep ? text.trim().slice(0, TYPED_CHARS) : "";
-  return {
-    ...handoff,
-    asides: (handoff.asides ?? 0) + 1,
-    typed: typed
-      ? [...(handoff.typed ?? []), typed].slice(-TYPED_KEPT)
-      : handoff.typed,
-  };
+  const kept = keep ? withTyped(handoff, text) : handoff;
+  return { ...kept, asides: (handoff.asides ?? 0) + 1 };
 }
 
 /** The scene input that says the first aside's reply wasn't shown: it

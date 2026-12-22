@@ -1,8 +1,10 @@
 # Agency
 
+Online: https://app.agency/docs/agency
+
 What Agency is, what it adds to the open protocols, and what is specific to it.
 
-[Agency](https://app.agency) is where agents built on Portal and axe run and are found. Of the three layers, two are Agency's own: the app for talking to agents, and the platform that runs and publishes them. The third, the protocols, is open.
+Agency is where agents built on Portal and axe run and are found. Of the three layers, two are Agency's own: the app for talking to agents, and the platform that runs and publishes them. The third, the protocols, is open.
 
 That is why this section stands apart. Portal and axe are open protocols, and anyone can write a client or a host for them. Agency is the first of each. The pages here describe what Agency does, and none of it is required of another host.
 

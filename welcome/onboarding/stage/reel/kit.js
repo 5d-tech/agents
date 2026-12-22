@@ -279,13 +279,16 @@ export function nudge(p, dx, dy, camera, H, out = new THREE.Vector3()) {
 }
 
 /** Waits for the browser to be idle (or a frame), for work done in slices
- * while something else plays. */
-export const idle = () =>
-  new Promise((r) =>
+ * while something else plays; not during the chat's ripple (chat.js), which
+ * it would make stutter. */
+export const idle = async () => {
+  await window.Chat?.calm;
+  await new Promise((r) =>
     window.requestIdleCallback
       ? requestIdleCallback(() => r(), { timeout: 120 })
       : setTimeout(r, 16),
   );
+};
 
 /** A canvas for drawing textures at a pixel size. */
 export function canvas2d(w, h) {

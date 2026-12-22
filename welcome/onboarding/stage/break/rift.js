@@ -180,6 +180,9 @@ function make() {
     alpha: false,
     powerPreference: "high-performance",
   });
+  // No error check after each shader links: it waits for the link on the
+  // main thread, which undoes compiling ahead (a frozen frame per shader).
+  renderer.debug.checkShaderErrors = false;
   renderer.setPixelRatio(devicePixelRatio || 1);
   renderer.setSize(W, H, false);
   renderer.autoClear = false;
@@ -591,7 +594,8 @@ const Rift = {
     window.Sky?.show(0);
     await nextFrame();
     await nextFrame();
-    active = false;
+    // It keeps drawing as it fades, so its picture doesn't stop while it's
+    // still there (dispose ends it).
     gl.canvas.style.transform = "";
     gl.canvas.classList.add("fading");
     await new Promise((r) => setTimeout(r, 520));

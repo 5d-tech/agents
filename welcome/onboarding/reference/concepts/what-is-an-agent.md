@@ -1,5 +1,7 @@
 # What is an agent?
 
+Online: https://app.agency/docs/concepts/what-is-an-agent
+
 The parts of an agent, and which of them the platform supplies.
 
 An agent is a program that uses a model to decide what to do.

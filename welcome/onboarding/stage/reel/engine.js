@@ -235,6 +235,9 @@ export function createEngine(host) {
       stencil: false,
       depth: false,
     });
+    // No error check after each shader links: it waits for the link on the
+    // main thread, which undoes compiling ahead (a frozen frame per shader).
+    renderer.debug.checkShaderErrors = false;
     renderer.setPixelRatio(devicePixelRatio || 1);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;

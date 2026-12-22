@@ -39,9 +39,10 @@
 (() => {
   const STEPS = 16;
   const LEVELS = 5;
-  // Amplify is pressed four times: to level 2, then 3, 4 and 5 (the
-  // max-out), a step up each time.
-  const PRESSES = [2, 3, 4, 5];
+  // Amplify is pressed twice, each a big step up: to level 3 (their beat
+  // with a full band round it), then 5 (the max-out: the hook, the build and
+  // the drop, all held back till then).
+  const PRESSES = [3, 5];
   /** The level the next press goes to, after `level`. */
   const nextLevel = (level) => PRESSES.find((l) => l > level) ?? LEVELS;
   const AMP_ROWS = 13;
@@ -380,19 +381,13 @@
       "riser",
       "space",
     ],
-    3: [
+    3: ["keys", "openhat", "clap", "voicelead", "crash"],
+    4: [
       "lead",
-      "keys",
-      "openhat",
-      "clap",
-      "voicelead",
       "build",
       "gap",
-      "crash",
       "sweep",
       "reverse",
-    ],
-    4: [
       "sub",
       "conga",
       "shaker",

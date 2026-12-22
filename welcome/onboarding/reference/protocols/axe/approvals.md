@@ -1,5 +1,7 @@
 # Approvals
 
+Online: https://app.agency/docs/protocols/axe/approvals
+
 Follow a runtime call from a permission request through approval and execution.
 
 An axe agent can ask for capabilities. The owner decides what the run can use and may also need to decide whether a particular action may proceed. The host records and enforces those decisions.

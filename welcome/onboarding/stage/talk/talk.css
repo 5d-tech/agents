@@ -1,7 +1,8 @@
 /* After the welcome (talk.js): the conversation as a trail over the waves,
    and the pill back to the latest. Over the
    waves, under the blob (.presence is z-index 20). No backdrop blur: it
-   would re-blur the moving waves every frame; dark washes read as well. */
+   would re-blur the moving waves every frame. The bubbles are nearly solid
+   instead, so an older one behind never shows through the text. */
 .talk-room {
   position: absolute;
   inset: 0;
@@ -41,8 +42,8 @@
 .talk-msg.agent {
   background: linear-gradient(
     160deg,
-    hsla(var(--hue, 20), 60%, 22%, 0.55),
-    rgba(18, 14, 12, 0.72) 70%
+    hsla(var(--hue, 20), 55%, 17%, 0.93),
+    rgba(18, 14, 12, 0.94) 70%
   );
   border: 1px solid hsla(var(--hue, 20), 65%, 70%, 0.3);
   border-bottom-left-radius: 6px;
@@ -53,7 +54,7 @@
 .talk-msg.person {
   max-width: min(440px, 72vw);
   font-size: 19px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(34, 29, 27, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-bottom-right-radius: 6px;
   color: #fff;
@@ -92,6 +93,24 @@
 }
 .talk-msg .talk-link:hover {
   background: hsla(var(--hue, 20), 60%, 45%, 0.38);
+}
+/* A link Agency wouldn't open: its address, to copy. */
+.talk-msg .talk-copy {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid hsla(var(--hue, 20), 65%, 70%, 0.22);
+  font-size: 15px;
+  line-height: 1.4;
+  color: hsl(var(--hue, 20) 30% 82%);
+}
+.talk-msg .talk-addr {
+  font-weight: 600;
+  color: #fff;
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
 }
 /* The model at work: three dots at the front. */
 .talk-msg.dots {
@@ -232,8 +251,20 @@
     top 0.9s cubic-bezier(0.3, 0.8, 0.2, 1),
     opacity 0.6s;
 }
+/* Small in its corner, so it grows under the pointer (from that corner, so
+   it stays under it) to be easy to press; on a touch screen, with no hover,
+   it rests a little bigger instead. */
 .talk-panel.tucked:hover {
+  transform: translate(-100%, 0) scale(0.85);
   opacity: 1;
+  transition:
+    transform 0.3s cubic-bezier(0.3, 0.8, 0.2, 1),
+    opacity 0.2s;
+}
+@media (hover: none) {
+  .talk-panel.tucked {
+    transform: translate(-100%, 0) scale(0.65);
+  }
 }
 .tp-strip {
   margin: 0 -18px 16px;

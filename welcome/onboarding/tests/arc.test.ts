@@ -24,11 +24,18 @@ import {
   recordFrom,
 } from "../director.ts";
 import { EMPTY_HANDOFF, readHandoff } from "../handoff.ts";
+import { OPENING } from "../parts/1-chat/part.ts";
 import {
-  BEGIN_LINE,
-  BOXED,
+  BEAT,
+  BOXED_ASK,
+  boxed,
   CRACK,
-  FINALE,
+  finale,
+  GLOBE,
+  HELLO,
+  HOCKEY,
+  NAME_ASK,
+  NO_BOUNDS,
   TALK,
 } from "../parts/2-scene/lines.ts";
 import { ARC } from "../parts/index.ts";
@@ -127,56 +134,50 @@ async function open(agent: string) {
 
 test("Welcome: the chat, the scene, and the break, as the person goes along", async () => {
   const w = await open("welcome");
-  expect(w.said()).toEqual(["Hey yo!", "How's it going?"]);
-  expect(w.where()).toBe("chat:how");
-  // Agency starts the scene without asking (it reads no folders), so it's
-  // installed at once, hidden in the chat view, to load while the chat plays.
-  const scenes = () =>
-    w.events.flatMap((e) => (e.payload.type === "setScene" ? [e.payload] : []));
-  expect(scenes()).toHaveLength(1);
-  expect(scenes()[0]?.entry).toBe("index.html");
-  expect(scenes()[0]?.view).toBe("chat");
-  expect(scenes()[0]?.fileAccess).toBeUndefined();
-
-  // Their answer: the model's own reply, what it is, the poster, "Let's
-  // begin!", then the scene, shown: it's been open all along, so it goes
-  // straight on, boxed in.
-  await w.type("Pretty good! You?");
-  const said = w.said();
-  expect(said[2]?.split(/\s+/).length).toBeLessThanOrEqual(25);
-  expect(said).toContain("I'm an agent by the way.");
-  expect(said).toContain("My purpose is to introduce **Agency**");
-  expect(said).not.toContain("Agency will ask you to okay it first.");
+  // The opening turn: a line and the card in Agency's own chat, while the
+  // scene installs hidden; then the scene, shown, with both already in it.
+  expect(w.said()).toEqual(["Welcome to Agency!", ""]);
   const cards = w.events.flatMap((e) =>
     e.payload.type === "messageEnd"
       ? e.payload.content.filter((b) => b.type === "html")
       : [],
   );
   expect(cards).toHaveLength(1);
-  const views = w.events.flatMap((e) =>
-    e.payload.type === "setSceneView" ? [e.payload] : [],
-  );
-  expect(views.map((v) => v.view)).toEqual(["scene"]);
-  // "Let's make things look nicer..." (Agency didn't ask) comes before the
-  // scene is shown, and the scene's chat is
-  // made ready (dressed, empty) while it's still hidden.
+  const scenes = () =>
+    w.events.flatMap((e) => (e.payload.type === "setScene" ? [e.payload] : []));
+  expect(scenes()).toHaveLength(1);
+  expect(scenes()[0]?.entry).toBe("index.html");
+  expect(scenes()[0]?.view).toBe("chat");
+  expect(scenes()[0]?.fileAccess).toBeUndefined();
   const at = (f: (e: (typeof w.events)[number]) => boolean) =>
     w.events.findIndex(f);
-  const begin = at(
-    (e) =>
-      e.payload.type === "messageEnd" &&
-      JSON.stringify(e.payload.content).includes(BEGIN_LINE.preloaded),
-  );
-  const fresh = at((e) => JSON.stringify(e.payload).includes("chat.fresh"));
+  const carried = at((e) => stageOps(e).some((o) => o.op === "chat.carry"));
   const shown = at((e) => e.payload.type === "setSceneView");
-  expect(begin).toBeGreaterThan(-1);
-  expect(begin).toBeLessThan(shown);
-  expect(fresh).toBeLessThan(shown);
-  expect(scenes()).toHaveLength(1);
+  expect(carried).toBeGreaterThan(at((e) => e.payload.type === "setScene"));
+  expect(shown).toBeGreaterThan(carried);
+  // Something is said before Agency hears of a scene, or it would show its
+  // loading screen till the scene is in.
+  const hello = at((e) => e.payload.type === "messageEnd");
+  expect(at((e) => e.payload.type === "setScene")).toBeGreaterThan(hello);
+  expect(w.opsOf("chat.carry")[0]?.messages).toEqual(OPENING);
+  // Nothing more is said until the scene is open, or it wouldn't be paced.
+  expect(w.where()).toBe("scene:loading");
+  await w.input("part.opened");
+  expect(w.ops()).toContain("chat.dress");
+  expect(w.said().slice(-HELLO.length)).toEqual(HELLO);
+  expect(w.opsOf("reply.ask").at(-1)?.input).toBe("part.name");
+  expect(w.where()).toBe("scene:name");
 
-  // The scene's own chat, boxed in, and they answer.
-  expect(w.said()).toContain(defined(BOXED.at(-1)));
+  // Their name, typed in Agency's message box: kept, and said from here on.
+  await w.type("I'm Robin");
+  expect(w.handoff().name).toBe("Robin");
+  expect(w.said()).toContain("Nice to meet you!");
+  expect(w.said().slice(-3)).toEqual(boxed("Robin"));
+  // once, over these lines
+  expect(w.said().filter((t) => t.includes("Robin"))).toHaveLength(1);
+  expect(w.opsOf("reply.ask").at(-1)?.input).toBe("part.boxed");
   expect(w.where()).toBe("scene:boxed");
+  // And the answer, typed too.
   await w.type("yeah, kind of");
   expect(w.said()).toContain("Could you tap on any of the chat boxes?");
   expect(w.ops()).toContain("break.arm");
@@ -188,7 +189,9 @@ test("Welcome: the chat, the scene, and the break, as the person goes along", as
   const [arm] = w.opsOf("crack.arm");
   expect(arm).toEqual({ op: "crack.arm", ...CRACK });
   await w.input("part.broken");
-  expect(w.ops()).toEqual(expect.arrayContaining(["arrive", "reel", "hockey"]));
+  expect(w.ops()).toEqual(expect.arrayContaining(["arrive", "hockey"]));
+  // The reel comes after the agents to play with.
+  expect(w.ops()).not.toContain("reel");
   expect(w.where()).toBe("scene:hockey");
 
   // Typing while the welcome plays, at a beat that isn't waiting for it: no
@@ -231,13 +234,24 @@ test("Welcome: the chat, the scene, and the break, as the person goes along", as
   });
   const after = w.ops();
   expect(after).toEqual(
-    expect.arrayContaining(["beat.close", "finale", "talk"]),
+    expect.arrayContaining(["beat.close", "reel", "finale", "talk"]),
   );
-  expect(after.indexOf("talk")).toBeGreaterThan(after.indexOf("finale"));
-  const finale = w.events
+  const order = ["beat.open", "beat.close", "reel", "finale", "talk"];
+  const places = order.map((op) => after.lastIndexOf(op));
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+  expect(w.said()).toEqual(
+    expect.arrayContaining([
+      HOCKEY.interactive,
+      GLOBE.explore,
+      BEAT.create,
+      NO_BOUNDS,
+    ]),
+  );
+  const drop = w.events
     .flatMap((e) => stageOps(e))
     .find((o) => o.op === "finale");
-  expect(finale?.welcome).toEqual(FINALE.welcome);
+  expect(drop?.welcome).toEqual(finale("Robin").welcome);
+  expect(w.said()).toContain("Nice Robin!");
   const talk = w.events
     .flatMap((e) => stageOps(e))
     .find((o) => o.op === "talk");
@@ -266,6 +280,8 @@ test("Welcome: the chat, the scene, and the break, as the person goes along", as
   );
   // With it, once, the recap of the tour: what they did in it.
   expect(heldCall).toContain("The welcome tour has just ended.");
+  expect(heldCall).toContain("call them");
+  expect(heldCall).toContain("Robin");
   expect(heldCall).toContain("They won (they hit you 3 times).");
   expect(heldCall).toContain("Their beat used Kick, Conga.");
   // Past the end, what they type goes to the model, and its answer is said.
@@ -327,11 +343,11 @@ test("progress is read back from the log: a reopened chat carries on", () => {
   expect(progressFrom([], ARC, EMPTY_HANDOFF).part).toBe(0);
   const mid = progressFrom(
     [
-      record({ part: "chat", handoff: { how: "good" }, done: true }),
+      record({ part: "chat", handoff: { name: "Robin" }, done: true }),
       record({
         part: "scene",
         beat: "crack",
-        handoff: { how: "good" },
+        handoff: { name: "Robin" },
         done: false,
       }),
     ],
@@ -340,7 +356,7 @@ test("progress is read back from the log: a reopened chat carries on", () => {
   );
   expect(mid.part).toBe(1);
   expect(mid.beat).toBe("crack");
-  expect(mid.handoff.how).toBe("good");
+  expect(mid.handoff.name).toBe("Robin");
   expect(
     progressFrom(
       [record({ part: "scene", handoff: {}, done: true })],
@@ -371,14 +387,44 @@ test("progress is read back from the log: a reopened chat carries on", () => {
   ).toBeUndefined();
 });
 
-test("the scene's own chat: it listens only for the answer, and typing after it gets the aside in chat, then the note", async () => {
+test("the two questions: picks are answered with no model, a question is kept for later, and nothing is called a name that isn't", async () => {
   const w = await open("welcome-scene");
   await w.input("part.opened");
+  const calls = w.calls.length;
+  await w.input("part.name", { choice: "skip", said: "…" });
+  expect(w.said()).toContain(defined(NAME_ASK.choices[0]).reply);
+  expect(w.said().at(-1)).toEndWith("Don't you think so?");
+  expect(w.handoff().name).toBeUndefined();
+  // An empty answer, or one that comes again, changes nothing.
+  await w.input("part.boxed", {});
+  await w.input("part.name", { choice: "skip" });
   expect(w.where()).toBe("scene:boxed");
+  await w.input("part.boxed", { choice: "fine", said: "…" });
+  expect(w.said()).toContain(defined(BOXED_ASK.choices[1]).reply);
+  expect(w.where()).toBe("scene:tap");
+  expect(w.calls.length).toBe(calls);
+
+  const q = await open("welcome-scene");
+  await q.input("part.opened");
+  await q.type("why do you ask?");
+  expect(q.handoff().name).toBeUndefined();
+  expect(q.handoff().typed).toEqual(["why do you ask?"]);
+  expect(q.handoff().asides).toBeUndefined();
+  expect(q.where()).toBe("scene:boxed");
+}, 60_000);
+
+test("the scene's own chat: it listens only for the answers, and typing after them gets the aside in chat, then the note", async () => {
+  const w = await open("welcome-scene");
+  await w.input("part.opened");
   // The scene's chat shows what they type only while a beat waits for it.
   expect(w.opsOf("listen").map((o) => o.on)).toEqual([true]);
+  await w.type("none of your business");
+  expect(w.opsOf("listen").map((o) => o.on)).toEqual([true, false, true]);
+  expect(w.said()).toContain("No worries!");
+  expect(w.where()).toBe("scene:boxed");
   await w.type("yeah");
-  expect(w.opsOf("listen").map((o) => o.on)).toEqual([true, false]);
+  expect(w.opsOf("listen").at(-1)?.on).toBe(false);
+  expect(w.opsOf("reply.close")).toHaveLength(2);
   expect(w.where()).toBe("scene:tap");
   // Before the break, the aside is a line in the scene's chat: to a
   // reaction, a reply of its own, and on with it.
@@ -398,38 +444,6 @@ test("the scene's own chat: it listens only for the answer, and typing after it 
   await w.input("part.fallen");
   expect(w.ops()).toContain("crack.arm");
   expect(w.where()).toBe("scene:crack");
-}, 60_000);
-
-test("a cancel during the chat's paced lines doesn't rush them", async () => {
-  const w = await open("welcome");
-  const session = w.session;
-  const ends = () =>
-    w.events.filter((e) => e.payload.type === "turnEnd").length;
-  const done = ends();
-  const turn = session.prompt("good");
-  void (async () => {
-    for await (const _ of turn) {
-      // drained
-    }
-  })();
-  // Cancel once the first of its lines is out.
-  const t0 = Date.now();
-  while (!w.said().includes("I'm an agent by the way.")) {
-    if (Date.now() - t0 > 20_000) throw new Error("no line");
-    await Bun.sleep(2);
-  }
-  const turnId = w.events.findLast(
-    (e) => e.payload.type === "turnStart",
-  )?.payload;
-  if (turnId?.type !== "turnStart") throw new Error("no turn");
-  const cancelledAt = Date.now();
-  await session.cancel(turnId.turnId);
-  while (ends() === done) await Bun.sleep(5);
-  // The lines after it still came at their pace: at 40 times as fast, the
-  // rest of the chat part takes well over 100 ms, where a rushed one took
-  // none.
-  expect(Date.now() - cancelledAt).toBeGreaterThan(100);
-  expect(w.said()).toContain("My purpose is to introduce **Agency**");
 }, 60_000);
 
 test("after the welcome: air hockey, the globe and the beatmaker play again when asked, and the tour doesn't go on", async () => {

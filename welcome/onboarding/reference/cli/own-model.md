@@ -1,5 +1,7 @@
 # Configure PIC profiles
 
+Online: https://app.agency/docs/cli/own-model
+
 Use Agency, configure your own providers, combine the two or connect a custom PIC implementation.
 
 Run `aex pic add` in a terminal to choose how to supply Personal Intelligence and Context. Use `aex setup` to go straight to provider configuration. See AEX architecture for how the pieces fit together.
@@ -9,10 +11,10 @@ Run `aex pic add` in a terminal to choose how to supply Personal Intelligence an
 | Profile | Get started | What you control |
 | --- | --- | --- |
 | Agency | `aex login` | Select available models and grant access to Agency capabilities. |
-| Configured | `aex pic add personal` | Choose provider accounts and memory, or [use Agency for models or context](#combine-agency-and-local-providers). |
-| Custom | `aex pic add lab --module ./my-pic.mjs` or [connect to a server](#connect-to-an-existing-server) | Implement your own routing and session policy. |
+| Configured | `aex pic add personal` | Choose provider accounts and memory, or use Agency for models or context. |
+| Custom | `aex pic add lab --module ./my-pic.mjs` or connect to a server | Implement your own routing and session policy. |
 
-Try a profile once with `aex run . --pic personal` or save it with `aex pic use personal`. Publishing an agent leaves profiles and credentials on your machine. For inference alone, a [direct endpoint](#direct-endpoints) bypasses profiles entirely.
+Try a profile once with `aex run . --pic personal` or save it with `aex pic use personal`. Publishing an agent leaves profiles and credentials on your machine. For inference alone, a direct endpoint bypasses profiles entirely.
 
 ## Set up a local profile
 
@@ -68,7 +70,7 @@ aex run . --pic lab
 
 The module exports an async `launch(input)` function. It runs on the host with your account's permissions. Register only code you trust. AEX saves an absolute file path. It imports the module at launch. Registering and listing profiles never executes it. You can change the path with `aex pic edit lab --module ./another.mjs`.
 
-For the story and illustrations example, start at the root of a [5d-tech/packages](https://github.com/5d-tech/packages) checkout with dependencies installed. Set `OPENROUTER_API_KEY` and `PIC_ART_MODEL` to your key and an available OpenRouter image model ID. Replace `./my-agent` with a local agent declaring the `art` image alias.
+For the story and illustrations example, start at the root of a 5d-tech/packages checkout with dependencies installed. Set `OPENROUTER_API_KEY` and `PIC_ART_MODEL` to your key and an available OpenRouter image model ID. Replace `./my-agent` with a local agent declaring the `art` image alias.
 
 ```sh
 bun build cli/examples/agency-images.mjs --target node --outfile ./my-pic.mjs

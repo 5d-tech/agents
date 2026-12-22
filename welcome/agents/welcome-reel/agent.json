@@ -1,11 +1,11 @@
 {
   "name": "welcome-reel",
-  "displayName": "Welcome: arrive",
+  "displayName": "Welcome: reel",
   "version": "0.1.0",
   "manifestVersion": 1,
   "about": {
     "summary": "A first look at Agency: an agent that shows you what agents here can do, by making, playing and building with you.",
-    "description": "From the arrival through the reel, for playtesting."
+    "description": "The reel, then the title drop, for playtesting."
   },
   "visuals": {
     "icon": "dist/icon.png",

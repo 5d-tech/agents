@@ -1,5 +1,7 @@
 # Runtime APIs
 
+Online: https://app.agency/docs/protocols/axe/runtime
+
 Discover what the host gives the running agent through PIC.
 
 **Personal Intelligence and Context (PIC)** combines the model broker and the runtime MCP profile (RT). The host supplies URLs and credentials. Discover capabilities for the actual run before relying on them.
@@ -21,7 +23,7 @@ Use @pic-protocol/core to assemble a PIC server on the host. Use @5d-tech/agent-
 
 Read `PIC_VERSION` at startup to find the PIC revision the host declares for this run. The value is a compatibility date in `YYYY-MM-DD` form. The first revision is `2026-12-11`. It covers the process environment, the model broker and RT when available. Later revisions preserve the guarantees of earlier ones.
 
-The date is available even when the run has no RT endpoint. When the host serves RT, it also puts the date in the top-level `runtimeVersion` field of [session information](#run-information).
+The date is available even when the run has no RT endpoint. When the host serves RT, it also puts the date in the top-level `runtimeVersion` field of session information.
 
 To check a minimum, compare valid calendar dates in that format as strings. An equal or later date passes. Ignore missing or malformed dates. If neither source supplies a valid date, the check fails. If the dates differ during an upgrade, use the earliest valid one.
 
@@ -92,7 +94,7 @@ A v3 response for a session without direct internet access might look like this:
 
 Use `session.id` for this run and `session.userId` (`info.userId` in @5d-tech/agent-core) to recognize a returning person in the same agent. A provider may reset or withhold this UUID at the person's request. Your agent should handle a new or missing ID. It is not an account ID or proof of access. Agency scopes it to the chat when there is no saved agent. Local PIC scopes it to the provider store.
 
-Here `schemaVersion` identifies the document format; `runtimeVersion` is the [PIC compatibility date](#runtime-version). The run can ask to use `web_fetch`, but doesn't hold that grant yet. Look up the tool in `tools/list` to find the required inputs. Preserve any fixed arguments in the descriptor. After redeeming an optional connector request, list tools again.
+Here `schemaVersion` identifies the document format; `runtimeVersion` is the PIC compatibility date. The run can ask to use `web_fetch`, but doesn't hold that grant yet. Look up the tool in `tools/list` to find the required inputs. Preserve any fixed arguments in the descriptor. After redeeming an optional connector request, list tools again.
 
 Read `models.default` instead of the old `config.model`. Skip unavailable or unknown alias types. Check `requestSchemas` for accepted request values; sampling settings on the alias are suggestions. A missing context window or accounting bound is unknown. Platform payment and compaction limits live in `capabilities`, folder persistence in `storage`. The harness controls its own shell and loop limits.
 
@@ -193,7 +195,7 @@ In TypeScript, @5d-tech/agent-core sends these requests for you. See Speak a tex
 
 The host starts the manifest's `entrypoint` with the extracted bundle as its working directory. Bind to `HOST:PORT` and serve the Portal card at `/portal.v1/`. The host treats the agent as ready when the card answers with a valid Portal card. It uses no other route, such as `/health`.
 
-- `PIC_VERSION` gives the [runtime compatibility date](#runtime-version) on every launch. Older hosts may omit it.
+- `PIC_VERSION` gives the runtime compatibility date on every launch. Older hosts may omit it.
 - `HOST`, `PORT` (always set): Network address and port the agent's Portal server binds.
 - `WORKSPACE_ROOT` (always set): Absolute path the agent reads to find the extracted bundle.
 - `BUNDLE_ROOT` (always set): The same path as `WORKSPACE_ROOT`. Agency’s agrt daemon uses it to choose where to extract the bundle.

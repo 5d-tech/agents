@@ -120,7 +120,9 @@ export async function openScene(
           ? "image/png"
           : path.endsWith(".json")
             ? "application/json"
-            : "application/octet-stream";
+            : path.endsWith(".css")
+              ? "text/css"
+              : "application/octet-stream";
       return route.fulfill({
         contentType: type,
         headers: { "content-security-policy": SCENE_DOCUMENT_CSP },
@@ -170,6 +172,8 @@ declare global {
     /** The engine (engine/stage/kit), with the members the tests use. */
     E?: {
       room?: JsonObject;
+      /** What a stage op does, by name. */
+      ops?: Record<string, (op: JsonObject) => void>;
       /** Shows one of the agent's lines; resolves once it is shown. */
       caption(text: string): Promise<void>;
       /** The voice the caption speaks in, or null for the agent's own. */

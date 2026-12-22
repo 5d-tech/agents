@@ -1,6 +1,6 @@
 // The title drop (finale.js): the last op of the scene.
 //
-//   finale {lines: [3], categories: [32], mark, welcome: [lines]}   plays;
+//   finale {lines: [3], categories: [11], mark, welcome: [lines]}   plays;
 //          resolves with the blob back in the room, its last lines said
 //          (a **word** in one is lit). Replayed,
 //          it's simply there.
@@ -14,12 +14,15 @@
 //      agents (air hockey, the globe, the beatmaker) and the reel's frames.
 //   2. The blob comes back, small, in front of the wall, for its last lines
 //      (E.caption puts them beside it, words.js).
-//   3. The categories at speed over the dimmed wall, each lighting its own
-//      scenes on the wall, faster and faster.
-//   4. Out: the camera keeps pulling back, faster, until the cards are a
-//      small mosaic in the stage's orange waves; the view shakes, and we come
-//      out of the wormhole we dived into at the start (the dive, backwards:
-//      the same wormhole, ../break/wormhole.js).
+//   3. The way out starts with the subjects: the camera pulls back as the
+//      first one flashes and doesn't stop until we're outside. Each subject
+//      lights the borders of its own cards; the last, "Anything", lights
+//      every card, from the middle out. The wormhole's throat is lined with
+//      cards too: they come in past the camera, from behind it, all the way,
+//      so it's a long way out of something very big.
+//   4. Then the wall's a mosaic in the stage's orange waves; the view
+//      shakes, and we come out of the wormhole we dived into at the start
+//      (the dive, backwards: the same wormhole, ../break/wormhole.js).
 //   5. The wormhole from outside: Agency inside it (the waves, the cards
 //      turning), an orange halo round it, other wormholes far off. No one knows
 //      where they lead.
@@ -66,8 +69,9 @@ function rng(seed) {
 // ─── Timing, in seconds from the op's start ───
 const LINES_AT = 1.6; // the blob's first line
 const CATS_AT = 10.2; // the categories start (and not before the lines end)
-// After the names, in seconds from their end:
-const OUT = 4.2; // the pull back past the cards, faster and faster
+// The way out starts as the first name does. After the last, in seconds:
+const OUT = 1.1; // the last of the way to the mouth
+const WAVES = 2.8; // how long before the mouth the waves start to show
 const EXIT = 2.6; // out through the wormhole's mouth (the dive, backwards)
 const VISTA = 3.0; // the wormhole from outside, before the wordmark
 const STAGGER = 0.26; // between one letter and the next
@@ -77,8 +81,8 @@ const HOLD = 2.2; // the wordmark, still
 const FADE = 1.0; // the wordmark goes
 const BACK = 2.8; // the dive back in
 const SETTLE = 1.0; // the room takes over under the canvas
-// The beats after the names, from the time the names end (te).
-const beats = (te) => {
+// The beats of the way out: it starts with the names (ts), which end at te.
+const beats = (ts, te) => {
   const exitAt = te + OUT,
     vistaAt = exitAt + EXIT,
     logoAt = vistaAt + VISTA,
@@ -87,6 +91,7 @@ const beats = (te) => {
     backAt = holdEnd + FADE * 0.6,
     landAt = backAt + BACK;
   return {
+    goAt: ts,
     outAt: te,
     exitAt,
     vistaAt,
@@ -105,15 +110,40 @@ const Z_IN = 0.012,
 // looks closely; this takes in all of Agency, the cards and the waves round
 // them), against 1 from inside.
 const M_OUT = 1.0;
-// How long each name is up: from 0.34 s down to 0.06 s.
+// How long each name is up: long enough to read, a little less each time.
+// The last one holds.
+const NAME_FIRST = 0.64,
+  NAME_LAST = 0.4,
+  ALL_HOLD = 1.5;
 const flashes = (n) => {
   const at = [];
   let acc = 0;
   for (let i = 0; i < n; i++) {
     at.push(acc);
-    acc += lerp(0.34, 0.06, (i / Math.max(1, n - 1)) ** 0.8);
+    acc +=
+      i === n - 1
+        ? ALL_HOLD
+        : lerp(NAME_FIRST, NAME_LAST, i / Math.max(1, n - 2));
   }
-  return { at, end: acc + 0.35 };
+  return { at, end: acc };
+};
+// The way out, 0 to 1: off at once, gently, then faster and faster, and
+// easing as we come to rest outside. (The speed, summed.)
+const AWAY = (() => {
+  const N = 240,
+    sum = [0];
+  for (let i = 0; i < N; i++) {
+    const x = (i + 0.5) / N;
+    sum.push(
+      sum[i] + k(x, -0.02, 0.1) * (0.95 + 0.6 * x) * (1 - 0.92 * k(x, 0.8, 1)),
+    );
+  }
+  return sum.map((v) => v / sum[N]);
+})();
+const away = (x) => {
+  const i = clamp(x) * (AWAY.length - 1),
+    j = Math.min(AWAY.length - 2, Math.floor(i));
+  return lerp(AWAY[j], AWAY[j + 1], i - j);
 };
 
 // The layer over the room: the canvas, the names, the wordmark (and its glow).
@@ -126,7 +156,7 @@ function layer(mark) {
     "</svg>";
   el.innerHTML =
     `<canvas class="finale-gl" aria-hidden="true"></canvas>` +
-    `<div class="finale-cats" aria-hidden="true"><span class="fc g2"></span><span class="fc g1"></span><span class="fc"></span></div>` +
+    `<div class="finale-cats" aria-hidden="true"><span class="fc"></span></div>` +
     svg("fl-glow") +
     svg("fl-core") +
     `<span role="img" aria-label="${E.esc(mark)}"></span>`;
@@ -135,7 +165,8 @@ function layer(mark) {
   return {
     el,
     canvas: $(".finale-gl"),
-    names: [...el.querySelectorAll(".fc")].reverse(), // [now, one before, two before]
+    said: $(".finale-cats"),
+    name: $(".fc"),
     logo: $(".fl-core"),
     glow: $(".fl-glow"),
     letters: [...el.querySelectorAll(".fl-core path")],
@@ -144,9 +175,28 @@ function layer(mark) {
 }
 
 // ─── Shaders ───
+// How lit a card is: its subject's light, or, as everything lights, whether
+// the light has reached it (it spreads from the middle, and out along the
+// throat).
+const LIT = /* glsl */ `
+  uniform float uLit[40];
+  uniform float uAll;
+  float lit(float cat, vec3 at) {
+    float own = cat < -0.5 ? 0.0 : uLit[int(cat + 0.5)];
+    float far = length(at.xy) + at.z * 0.7;
+    return max(own, 1.0 - smoothstep(uAll - 5.0, uAll, far));
+  }
+  // Towards the edges of the view everything fades as we go through the
+  // mouth (the picture ends there, and the lens would smear its edge).
+  uniform float uEdge;
+  float within(vec4 p) {
+    vec2 n = abs(p.xy / max(p.w, 0.001));
+    return 1.0 - uEdge * smoothstep(0.62, 0.92, max(n.x, n.y));
+  }`;
 const TILE_VS = /* glsl */ `
   attribute float aBorn;
   attribute float aCat;
+  attribute float aThroat;
   attribute float aHue;
   attribute vec4 aWin;
   uniform float uTime;
@@ -155,9 +205,12 @@ const TILE_VS = /* glsl */ `
   varying vec2 vUv;
   varying float vA;
   varying float vEdge;
-  varying float vCat;
+  varying float vLit;
+  varying float vNear;
+  varying float vIn;
   varying float vHue;
   varying vec2 vTex;
+  ${LIT}
   void main() {
     // in from the dark: it grows into place and comes forward
     float a = clamp((uTime - max(aBorn, uReady)) / 0.9, 0.0, 1.0);
@@ -167,28 +220,32 @@ const TILE_VS = /* glsl */ `
     vec4 w = instanceMatrix * vec4(p, 1.0);
     w.z -= (1.0 - a) * 0.8;
     gl_Position = projectionMatrix * modelViewMatrix * w;
+    vIn = within(projectionMatrix * modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
+    vNear = aThroat;
     vUv = uv;
     // which part of its scene this tile shows (a crop, maybe mirrored)
     vTex = aWin.zw + uv * aWin.xy;
     // (it comes in from dim, not from black, so the wall never goes dark)
     vA = uReady > 1e8 ? 0.0 : mix(0.35, 1.0, a);
-    vCat = aCat;
+    vLit = lit(aCat, instanceMatrix[3].xyz);
     vHue = aHue;
     // how far out on the wall, as an oval, a little ragged (for the mask)
     vec2 at = instanceMatrix[3].xy;
     vEdge = length(at / uHalf) + (fract(sin(dot(at, vec2(12.99, 78.23))) * 43758.55) - 0.5) * 0.45;
+    // (the throat's cards are no part of the wall)
+    vEdge *= 1.0 - aThroat;
   }`;
 const TILE_FS = /* glsl */ `
   uniform sampler2D map;
   uniform vec2 uSize;
   uniform float uDim;
-  uniform float uHot;
-  uniform float uHotOn;
   uniform float uMask;
   varying vec2 vUv;
   varying float vA;
   varying float vEdge;
-  varying float vCat;
+  varying float vLit;
+  varying float vNear;
+  varying float vIn;
   varying float vHue;
   varying vec2 vTex;
   vec3 hue(vec3 c, float a) {
@@ -205,15 +262,65 @@ const TILE_FS = /* glsl */ `
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     float fw = fwidth(d);
     float inside = 1.0 - smoothstep(-fw, fw, d);
-    // the category being named: its scenes lit, a warm rim; the rest dim
-    float hot = uHotOn * (1.0 - step(0.5, abs(vCat - uHot)));
-    c *= mix(uDim, 1.12, hot);
-    float rim = hot * (1.0 - smoothstep(0.0, fw * 2.0 + uSize.y * 0.012, abs(d + uSize.y * 0.006)));
-    c = mix(c, vec3(1.0, 0.86, 0.62), rim * 0.85);
+    // the subject being named: its cards lit, the rest dimmer
+    // (the throat's are nearer, so brighter)
+    c *= mix(min(1.0, uDim * mix(1.0, 1.7, vNear)), 1.12, vLit);
     // pulled far back, the wall frays to an oval of cards in the waves
-    float keep = 1.0 - smoothstep(uMask - 0.35, uMask, vEdge);
+    float keep = (1.0 - smoothstep(uMask - 0.35, uMask, vEdge)) * vIn;
     // (premultiplied, so the wall can be drawn over the waves)
+    if (inside * keep < 0.01) discard;
     gl_FragColor = vec4(c * inside * vA * keep, inside * keep);
+  }`;
+// The light round a card: a bright line on its border and a halo outside it,
+// as thick on the screen however small the card is. One draw for them all.
+const GLOW_VS = /* glsl */ `
+  attribute float aCat;
+  attribute float aThroat;
+  uniform vec2 uSize;
+  uniform vec2 uHalf;
+  uniform float uMask;
+  uniform float uPx;
+  varying vec2 vAt;
+  varying float vGlow;
+  varying float vPx;
+  ${LIT}
+  void main() {
+    vec3 at = instanceMatrix[3].xyz;
+    float on = lit(aCat, at);
+    float edge = length(at.xy / uHalf) * (1.0 - aThroat);
+    vec4 mid = modelViewMatrix * vec4(at, 1.0);
+    // the size of a pixel where the card is
+    vPx = uPx * max(0.1, -mid.z);
+    // (small and close together, all lit at once, they'd run into one white
+    // sheet: less of it then)
+    float small = 1.0 - smoothstep(14.0, 60.0, uSize.y / vPx);
+    float many = 1.0 - smoothstep(uAll - 5.0, uAll, length(at.xy) + at.z * 0.7);
+    vGlow = on * (1.0 - smoothstep(uMask - 0.35, uMask, edge)) * mix(1.0, mix(0.75, 0.34, small), many)
+      * within(projectionMatrix * mid);
+    vec2 size = uSize + 2.0 * max(0.16, 12.0 * vPx);
+    vAt = position.xy * size;
+    // (unlit: nothing to draw)
+    vec4 w = instanceMatrix * vec4(vGlow < 0.01 ? vec3(0.0) : vec3(vAt, 0.0), 1.0);
+    vec4 v = modelViewMatrix * w;
+    gl_Position = projectionMatrix * v;
+    // just in front of its own card and the ones beside it, behind any nearer
+    vec4 front = projectionMatrix * (v + vec4(0.0, 0.0, 0.35, 0.0));
+    gl_Position.z = front.z / front.w * gl_Position.w;
+  }`;
+const GLOW_FS = /* glsl */ `
+  uniform vec2 uSize;
+  varying vec2 vAt;
+  varying float vGlow;
+  varying float vPx;
+  void main() {
+    float r = uSize.y * 0.035;
+    vec2 q = abs(vAt) - (uSize * 0.5 - r);
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    float line = 1.0 - smoothstep(0.6, 1.6, abs(d + 0.4 * vPx) / max(vPx * 1.1, uSize.y * 0.008));
+    float wide = clamp(vPx * 5.0, uSize.y * 0.05, uSize.y * 0.14);
+    float halo = d > 0.0 ? exp(-d / wide) : 0.45 * exp(d / (wide * 0.8));
+    vec3 c = vec3(1.0, 0.80, 0.50) * line + vec3(1.0, 0.50, 0.18) * halo * 0.7;
+    gl_FragColor = vec4(c * vGlow, 0.0);
   }`;
 const QUAD_VS = /* glsl */ `
   varying vec2 vUv;
@@ -231,9 +338,12 @@ const GRADE_FS = /* glsl */ `
   }`;
 // ─── Cards drawn ahead ───
 // From the page's first idle time (behind the opening chat): every card the
-// wall can show, drawn at the sizes it shows them at, and kept as WebP (small;
+// wall can show, drawn at the sizes it shows them at, and kept as JPEG (small;
 // the browser decodes it off the main thread when the wall needs it). So the
-// wall only uploads, and its first frames don't stutter drawing cards.
+// wall only uploads, and its first frames don't stutter drawing cards. JPEG,
+// not WebP: Chrome encodes WebP in one go on the main thread, which froze the
+// opening chat for up to a second a card; JPEG is encoded in small slices.
+// Every card is opaque, so nothing is lost.
 const ahead = new Map(); // cardKey → Blob
 const cardKey = (id, w, h) => `${id}:${w}x${h}`;
 let preparing = null;
@@ -280,8 +390,8 @@ function prepare() {
             if (b) ahead.set(j.key, b);
             c.width = c.height = 1;
           },
-          "image/webp",
-          0.92,
+          "image/jpeg",
+          0.95,
         );
         if (dl.didTimeout) break;
       }
@@ -315,6 +425,10 @@ const COLS = 33,
 const FIRST = 0.4,
   ACROSS = 11,
   FOV = 30;
+// The throat: rings of cards round the way out, from the wall to where the
+// camera ends up just past them, each card leaning towards it. (None are
+// in view while the wall rests: they're out beyond its edges.)
+const THROAT = { from: 1, to: 54, step: 1.9, radius: 7.4, round: 11 };
 // The block round the centre where no scene shows twice: every tile seen
 // while the wall rests (ACROSS, and the slow creep back under the names,
 // about 18% more), on any screen shape. Out past it the camera only passes,
@@ -464,8 +578,10 @@ function wallOf(F, shots, cats) {
     uTime: { value: 0 },
     uSize: { value: new THREE.Vector2(TW, TH) },
     uDim: { value: 1 },
-    uHot: { value: -1 },
-    uHotOn: { value: 0 },
+    uEdge: { value: 0 },
+    uLit: { value: new Array(40).fill(0) },
+    uAll: { value: -1 },
+    uPx: { value: 0.001 },
     uMask: { value: 9 },
     uHalf: {
       value: new THREE.Vector2(
@@ -476,6 +592,36 @@ function wallOf(F, shots, cats) {
   };
   const group = new THREE.Group();
   const order = [];
+  // the throat's cards, by scene: every scene a few times, shuffled
+  const throat = new Map();
+  const glows = []; // every card's place and subject, for the light
+  {
+    const pick = [];
+    const eye = new THREE.Vector3(),
+      at = new THREE.Vector3(),
+      up = new THREE.Vector3(0, 1, 0),
+      one = new THREE.Vector3(1, 1, 1);
+    let ring = 0;
+    for (let z = THROAT.from; z < THROAT.to; z += THROAT.step, ring++) {
+      for (let i = 0; i < THROAT.round; i++) {
+        if (!pick.length) pick.push(...scenes.slice().sort(() => R() - 0.5));
+        const s = pick.pop();
+        const a =
+          ((i + (ring % 2) / 2 + (R() - 0.5) * 0.35) / THROAT.round) *
+          Math.PI *
+          2;
+        const rad = THROAT.radius * (0.94 + R() * 0.42);
+        at.set(Math.cos(a) * rad, Math.sin(a) * rad * 0.94, z + R() * 1.2);
+        // leaning in, to face the camera on its way out
+        eye.set(at.x * 0.25, at.y * 0.25, at.z + rad * 1.1);
+        const m = new THREE.Matrix4().lookAt(eye, at, up);
+        const q = new THREE.Quaternion().setFromRotationMatrix(m);
+        const list = throat.get(s) ?? [];
+        list.push(new THREE.Matrix4().compose(at, q, one));
+        throat.set(s, list);
+      }
+    }
+  }
   for (const s of scenes) {
     const cells = [];
     for (let r = 0; r < ROWS; r++)
@@ -503,10 +649,12 @@ function wallOf(F, shots, cats) {
             hue: 0,
           });
         }
-    if (!cells.length) continue;
-    const n = cells.length;
+    const ours = throat.get(s) ?? [];
+    if (!cells.length && !ours.length) continue;
+    const n = cells.length + ours.length;
     const born = new Float32Array(n),
-      cat = new Float32Array(n),
+      cat = new Float32Array(n).fill(s.cat),
+      inThroat = new Float32Array(n),
       hue = new Float32Array(n),
       win = new Float32Array(n * 4);
     const m = new THREE.Matrix4();
@@ -514,19 +662,28 @@ function wallOf(F, shots, cats) {
       vertexShader: TILE_VS,
       fragmentShader: TILE_FS,
       uniforms: { ...shared, map: { value: null }, uReady: { value: 1e9 } },
-      depthTest: false,
-      depthWrite: false,
     });
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     cells.forEach((cl, i) => {
       m.makeTranslation((cl.c - cc) * (TW + GAP), -(cl.r - cr) * (TH + GAP), 0);
       mesh.setMatrixAt(i, m);
+      glows.push({ m: m.clone(), cat: s.cat, throat: 0 });
       born[i] = cl.born;
-      cat[i] = s.cat;
       hue[i] = cl.hue;
       win.set(cl.win, i * 4);
     });
+    ours.forEach((at, j) => {
+      const i = cells.length + j;
+      mesh.setMatrixAt(i, at);
+      glows.push({ m: at, cat: s.cat, throat: 1 });
+      inThroat[i] = 1;
+      win.set([1, 1, 0, 0], i * 4);
+    });
     mesh.geometry = geo.clone();
+    mesh.geometry.setAttribute(
+      "aThroat",
+      new THREE.InstancedBufferAttribute(inThroat, 1),
+    );
     mesh.geometry.setAttribute(
       "aBorn",
       new THREE.InstancedBufferAttribute(born, 1),
@@ -549,11 +706,46 @@ function wallOf(F, shots, cats) {
     order.push({
       s,
       mesh,
-      first: Math.min(...cells.map((x) => x.born)),
+      // (the throat's own come last: they're seen long after)
+      first: cells.length ? Math.min(...cells.map((x) => x.born)) : 99,
       big: s === centre,
     });
   }
   order.sort((a, b) => a.first - b.first);
+  // The light round the cards, over them all.
+  const glow = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.ShaderMaterial({
+      vertexShader: GLOW_VS,
+      fragmentShader: GLOW_FS,
+      uniforms: shared,
+      transparent: true,
+      depthWrite: false,
+      // added to what's there, its alpha left alone (the wall is drawn
+      // over the waves by its alpha)
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
+    }),
+    glows.length,
+  );
+  glows.forEach((g, i) => {
+    glow.setMatrixAt(i, g.m);
+  });
+  for (const [name, of] of [
+    ["aCat", (g) => g.cat],
+    ["aThroat", (g) => g.throat],
+  ])
+    glow.geometry.setAttribute(
+      name,
+      new THREE.InstancedBufferAttribute(Float32Array.from(glows, of), 1),
+    );
+  glow.frustumCulled = false;
+  glow.renderOrder = 1;
+  glow.visible = false;
+  group.add(glow);
   // Makes one scene's texture: a frame of the reel (kept as it is for the
   // centre, at tile size elsewhere), or a drawn scene, at tile size.
   // Makes one scene's texture, or, for a card drawn ahead (Finale.prepare),
@@ -626,6 +818,7 @@ function wallOf(F, shots, cats) {
   return {
     group,
     shared,
+    glow,
     /** The next textures, within `ms`: decoded ones uploaded first, then
      * more started (no more than a few decodes at once). */
     step(ms) {
@@ -674,7 +867,12 @@ const FACES = [
 
 async function play({ lines, categories, mark, welcome }) {
   stop();
-  await Promise.all(FACES.map((f) => document.fonts.load(f).catch(() => null)));
+  // (the reel ends just before this: its last stills may still be decoding)
+  const stills = Promise.resolve(window.Reel?.shotsReady?.()).catch(() => null);
+  await Promise.all([
+    Promise.race([stills, E.sleep(1500)]),
+    ...FACES.map((f) => document.fonts.load(f).catch(() => null)),
+  ]);
   const dpr = devicePixelRatio || 1;
   const W = room.clientWidth || innerWidth,
     H = room.clientHeight || innerHeight;
@@ -684,6 +882,9 @@ async function play({ lines, categories, mark, welcome }) {
     antialias: false,
     powerPreference: "high-performance",
   });
+  // No error check after each shader links: it waits for the link on the
+  // main thread, which undoes compiling ahead (a frozen frame per shader).
+  renderer.debug.checkShaderErrors = false;
   renderer.setPixelRatio(dpr);
   renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 1);
@@ -723,7 +924,7 @@ async function play({ lines, categories, mark, welcome }) {
   f.wall = wall;
   const scene = new THREE.Scene();
   scene.add(wall.group);
-  const camera = new THREE.PerspectiveCamera(FOV, f.aspect, 0.05, 500);
+  const camera = new THREE.PerspectiveCamera(FOV, f.aspect, 0.5, 300);
   const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
   const dist = (across) => across / (2 * tan * f.aspect);
   const d0 = dist(1 / FIRST),
@@ -784,13 +985,20 @@ async function play({ lines, categories, mark, welcome }) {
   f.cleanup = () => removeEventListener("resize", onResize);
   // Compiled now, while the wall is still coming in, so nothing stalls later.
   renderer.compile(hole, flat);
+  // (the way out's first frame too: the light's shader, and the texture)
+  wall.glow.visible = true;
+  renderer.setRenderTarget(rt);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.render(hole, flat);
+  wall.glow.visible = false;
 
   // ── The names ──
   const cats = categories.map(String);
   const fl = flashes(cats.length);
   // each name scaled to fit the width (long ones, "Religion and spirituality")
   const sizer = document.createElement("canvas").getContext("2d");
-  const fcStyle = getComputedStyle(L.names[0]);
+  const fcStyle = getComputedStyle(L.name);
   sizer.font = `${fcStyle.fontWeight} ${fcStyle.fontSize} ${fcStyle.fontFamily}`;
   const fit = cats.map((c) =>
     Math.min(
@@ -807,19 +1015,31 @@ async function play({ lines, categories, mark, welcome }) {
     if (i !== shown && i >= 0) {
       shown = i;
       f.punch = 1;
-      wall.shared.uHot.value = i;
-      L.names.forEach((n, j) => {
-        n.textContent = i - j >= 0 ? cats[i - j].toUpperCase() : "";
-      });
+      L.name.textContent = cats[i].toUpperCase();
     }
-    // the faster they go, the more the last ones smear behind
-    const speed = clamp(i / Math.max(1, cats.length - 1));
-    L.names.forEach((n, j) => {
-      const s = (i - j >= 0 ? fit[i - j] : 1) * lerp(1, 1.18, speed);
-      const a = j === 0 ? 1 : (k(speed, 0.25, 0.9) * 0.22) / j;
-      n.style.opacity = (a * out * (ct >= 0 ? 1 : 0)).toFixed(3);
-      n.style.transform = `translate(-50%, -50%) translateY(${(j * 9 * speed).toFixed(1)}px) scale(${s.toFixed(4)})`;
-    });
+    const since = i >= 0 ? ct - fl.at[i] : 0;
+    const last = i === cats.length - 1;
+    // each arrives a little large and settles; the last keeps growing
+    const s =
+      (i >= 0 ? fit[i] : 1) *
+      (1 + 0.07 * Math.exp(-since * 11)) *
+      (last ? 1.12 + 0.05 * since : 1);
+    L.said.style.setProperty("--said", (k(ct, 0, 0.2) * out).toFixed(3));
+    L.name.style.opacity = (ct >= 0 ? out : 0).toFixed(3);
+    L.name.style.transform = `translate(-50%, -50%) scale(${s.toFixed(4)})`;
+    // the light: full on the subject's cards as it's named, then a little
+    // stays, so the wall is brighter each time
+    for (let j = 0; j < cats.length - 1; j++) {
+      const t1 = ct - fl.at[j];
+      const up = fl.at[j + 1] - fl.at[j];
+      wall.shared.uLit.value[j] =
+        t1 < 0
+          ? 0
+          : k(t1, 0, 0.09) * lerp(1, 0.2, k(t1, up * 0.9, up * 0.9 + 0.5));
+    }
+    // and for the last, every card, from the middle out
+    const all = ct - fl.at[cats.length - 1];
+    wall.shared.uAll.value = all < 0 ? -1 : 46 * (all / 1.15) ** 1.5;
   };
 
   // ── The blob, back for its last lines ──
@@ -865,11 +1085,14 @@ async function play({ lines, categories, mark, welcome }) {
     // a scene or two a frame, the ones about to come in first
     wall.step(6);
     const b = f.beats;
-    if (b) f.phase = phaseAt(b, t);
+    if (b && !f.landed) f.phase = phaseAt(b, t);
     if (b) sounds(b, t);
-    // the wall: drawn to the screen, then, from the end of the names, into
+    // the wall: drawn to the screen, then, towards the mouth, into
     // the wormhole's far side (until it's seen from outside, then still)
     const live = !b || t < b.vistaAt + 0.1;
+    // (through the wormhole only once its waves show: till then it's the
+    // same picture, drawn twice)
+    const through = !!b && t >= b.exitAt - WAVES;
     if (live) {
       wall.shared.uTime.value = t;
       const u = clamp(t / 11.5);
@@ -880,28 +1103,31 @@ async function play({ lines, categories, mark, welcome }) {
       if (b) {
         // out: further and further, until the wall is a small mosaic
         f.zOut ??= z;
-        z = f.zOut * (dFar / f.zOut) ** io(lin(t, b.outAt, b.vistaAt));
+        z =
+          f.zOut *
+          (dFar / f.zOut) ** away(lin(t, b.goAt, b.vistaAt)) *
+          (1 - 0.01 * f.punch);
       }
+      // the size of a pixel, a unit away
+      wall.shared.uPx.value = (2 * tan) / f.H;
       camera.position.set(0.22 * (1 - p), -0.05 * (1 - p), z);
       camera.lookAt(0.22 * (1 - p) * 0.4, 0, 0);
       wall.group.rotation.set(-0.2 * (1 - p), 0.13 * (1 - p), -0.035 * (1 - p));
       // a little down under the blob's lines, well down under the names,
       // and back up as the wall goes
       wall.shared.uDim.value = 1 - 0.3 * k(t, LINES_AT - 0.6, LINES_AT + 0.4);
-      if (f.catsAt != null) {
+      if (b)
         wall.shared.uDim.value = lerp(
-          lerp(0.7, 0.26, k(t, f.catsAt, f.catsAt + 0.5)),
+          lerp(0.7, 0.42, k(t, b.goAt, b.goAt + 0.5)),
           0.95,
-          b ? k(t, b.outAt - 0.2, b.outAt + 1.4) : 0,
+          k(t, b.outAt - 0.6, b.outAt + 0.8),
         );
-        wall.shared.uHotOn.value =
-          k(t, f.catsAt, f.catsAt + 0.2) *
-          (1 - k(t, f.catsEnd - 0.35, f.catsEnd));
-      }
+      wall.glow.visible = !!b;
+      wall.shared.uEdge.value = b ? k(t, b.exitAt - 0.5, b.exitAt + 0.5) : 0;
       wall.shared.uMask.value = b
-        ? lerp(9, 1.02, outCubic(lin(t, b.outAt, b.exitAt + 0.6)))
+        ? lerp(1.5, 1.02, k(t, b.exitAt - 3.2, b.exitAt + 0.6))
         : 9;
-      if (b) {
+      if (through) {
         renderer.setRenderTarget(rt);
         renderer.setClearColor(0x000000, 0);
         renderer.clear();
@@ -915,15 +1141,17 @@ async function play({ lines, categories, mark, welcome }) {
       for (const o of wall.all) o.tex?.dispose();
     }
     renderer.clear();
-    if (!b) renderer.render(scene, camera);
-    else hole_(b, t, now);
+    if (through) hole_(b, t, now);
+    else renderer.render(scene, camera);
     grade.material.uniforms.uVig.value = b
       ? 0.6 * (1 - k(t, b.exitAt, b.vistaAt))
       : 0.6;
     renderer.render(over, flat);
-    if (f.catsAt != null && (!b || t < b.outAt + 0.6)) names(t);
+    if (b && t < b.vistaAt) names(t);
     if (b) logo(b, t);
-    if (b && t >= b.landAt) return land();
+    // landed, it keeps drawing as it fades off the room, so its picture
+    // doesn't stop while it's still there (still() ends it)
+    if (b && t >= b.landAt && !f.landed) land();
     requestAnimationFrame(frame);
   };
 
@@ -946,8 +1174,14 @@ async function play({ lines, categories, mark, welcome }) {
       m = lerp(M_OUT, 1, io(p));
       press = p < 1 ? Math.sin(Math.PI * Math.min(1, p / 0.85)) ** 2 : 0;
     }
-    // it builds before the way out
-    press = Math.max(press, 0.3 * k(t, b.exitAt - 1.4, b.exitAt));
+    // it builds before the way out, and lets go over the dive back in, so
+    // the last frame is the room as it is (no vignette, no shake)
+    press = Math.max(
+      press,
+      0.3 *
+        k(t, b.exitAt - 1.4, b.exitAt) *
+        (1 - k(t, b.backAt, b.landAt - 0.3)),
+    );
     // a slow drift, so the far wormholes move against it (none inside: there
     // it would be magnified by how close the camera is)
     const drift = clamp(zr);
@@ -962,7 +1196,7 @@ async function play({ lines, categories, mark, welcome }) {
     const open = k(t, b.exitAt, b.exitAt + 1.0);
     U.uOpen.value = open;
     U.uSky.value = open;
-    U.uWaves.value = k(t, b.outAt + 0.3, b.exitAt);
+    U.uWaves.value = k(t, b.exitAt - WAVES, b.exitAt);
     U.uSwirl.value = 0.07 * Math.max(0, t - b.exitAt);
     U.uAura.value =
       k(t, b.vistaAt - 0.8, b.vistaAt + 1.6) *
@@ -1005,6 +1239,8 @@ async function play({ lines, categories, mark, welcome }) {
         if (t < when + 0.5) fn();
       }
     };
+    // (its whoosh comes 4.3 s in, as we go through the mouth)
+    once("out", b.exitAt - 4.2, () => window.Sfx?.play("finale.out"));
     for (let i = 0; i < LETTERS.length; i++)
       once(`ping${i}`, b.logoAt + i * STAGGER, () =>
         window.Sfx?.play("ping", { i }),
@@ -1048,6 +1284,7 @@ async function play({ lines, categories, mark, welcome }) {
   // Back in: the room takes over under the canvas (the same waves, the
   // stars), and the canvas fades off it.
   const land = () => {
+    f.landed = true;
     f.phase = "land";
     room.dataset.look = "0";
     room.classList.remove("covered");
@@ -1091,29 +1328,29 @@ async function play({ lines, categories, mark, welcome }) {
     if (!f.alive) return;
     await E.caption(line);
   }
-  await until(Math.max(CATS_AT, f.t() + 0.5));
-  if (!f.alive) return;
-  f.catsAt = f.t();
-  f.phase = "categories";
-  f.catsEnd = f.catsAt + fl.end;
-  // the blob goes as the names end; it comes back in the room
-  await until(f.catsEnd - 0.7);
-  Pr.show(false, { s: 0.6 });
+  // (its last line is gone before the first name: they'd be read together)
+  await until(Math.max(CATS_AT - 0.5, f.t() + 0.1));
   Words.speak("");
   document.getElementById("caption").replaceChildren();
-  await until(f.catsEnd);
+  await until(f.t() + 0.45);
   if (!f.alive) return;
+  f.catsAt = f.t();
+  f.catsEnd = f.catsAt + fl.end;
+  f.beats = beats(f.catsAt, f.catsEnd);
   // the far side's waves in the stage's own calm orange, as the room will be
   Mood.set({ tone: "calm", energy: 0.3, hue: null, ease: 3 });
-  f.beats = beats(f.catsEnd);
-  window.Sfx?.play("finale.out");
+  // the blob goes as the last name does; it comes back in the room
+  await until(f.catsEnd - 0.7);
+  if (!f.alive) return;
+  Pr.show(false, { s: 0.6 });
   await finished;
   // the blob gathers in the room and says its last lines
   await welcomeBack(welcome);
 }
 
-// The phase at time t, after the names.
+// The phase at time t, from the first name.
 function phaseAt(b, t) {
+  if (t < b.outAt) return "categories";
   if (t < b.exitAt) return "out";
   if (t < b.vistaAt) return "exit";
   if (t < b.logoAt) return "vista";
@@ -1183,9 +1420,10 @@ function stop() {
   F = null;
 }
 
-// Cut short by a reload, the title drop (about 45 s, with the beatmaker's
-// close before it) plays again, until it would have ended.
-E.replayAgain.finale = 60;
+// Cut short by a reload, the title drop (about 45 s) plays again, until it
+// would have ended: sent with the way out of the beatmaker (about 9 s) and
+// the reel (about 47 s) before it, which play again with it.
+E.replayAgain.finale = 110;
 
 E.ops.finale = async ({
   lines = [],

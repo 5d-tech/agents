@@ -1,5 +1,7 @@
 # Common event sequences
 
+Online: https://app.agency/docs/protocols/portal/sequences
+
 Follow HTTP commands and streamed events through a turn, a wait, a scene, and recovery.
 
 Routes below are relative to the agent's `/portal.v1` root. Commands go to `POST /sessions/{id}/commands`. Each example shows one possible order. The HTTP response and SSE stream are separate connections, so the client may see an echo before it receives the HTTP acknowledgement. In these diagrams, `SSE ~` marks live, unsequenced data.

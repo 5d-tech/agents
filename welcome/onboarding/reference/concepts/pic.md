@@ -1,4 +1,6 @@
-# Personal Intelligence and Context (PIC)
+# Personal Intelligence & Context
+
+Online: https://app.agency/docs/concepts/pic
 
 How an agent uses your models, memory and connected accounts, and how you control what it can do.
 

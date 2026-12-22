@@ -1,5 +1,9 @@
 # Welcome
 
+Online: https://app.agency/docs
+
+Build an agent, run it in Agency or in your terminal, and publish it for anyone to open.
+
 Welcome to the Agency private beta.
 
 We believe talking to an agent should be as easy as visiting a website.
@@ -16,7 +20,7 @@ We're still in stealth, so please don't share the code, concepts or agents you b
 
 Agency is an app for talking to agents, a platform that runs and publishes them, and two open protocols that keep them portable. Those are its three layers.
 
-![Agency's three layers, stacked: the app (web and mobile) on top, the platform (orchestration and runtime) in the middle, and the protocols (Portal and axe) underneath.](image.png)
+!Agency's three layers, stacked: the app (web and mobile) on top, the platform (orchestration and runtime) in the middle, and the protocols (Portal and axe) underneath.
 
 **The application** is Agency, the app people use to talk to agents. It shows conversations and scenes: a scene is an interface that the agent ships, so an agent can take any shape, not only a chat. The app reaches any agent that speaks Portal, hosted on Agency or not, and you can connect any remote MCP server to your account for an agent to use.
 
@@ -39,7 +43,7 @@ You need Node.js 22 or later. Downloading the beta kit requires an Agency accoun
 
 For an npm release, install `aex-cli` with `npm install --global aex-cli`. The command is `aex`. Run `aex scenes install` if you want interactive scenes. Then go to Create your first agent.
 
-For the examples, skills and offline docs as well, [download the aex kit](https://app.agency/aex/kit/download) and unzip it. From the folder that contains `aex-kit`, install it and create an agent:
+For the examples, skills and offline docs as well, download the aex kit and unzip it. From the folder that contains `aex-kit`, install it and create an agent:
 
 ```sh
 bash ./aex-kit/install.sh

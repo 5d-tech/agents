@@ -1,4 +1,6 @@
-# "@pic-protocol/core"
+# @pic-protocol/core
+
+Online: https://app.agency/docs/sdks/pic-kit
 
 Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions.
 
@@ -159,7 +161,7 @@ For a local agent with an image alias called `art`, use `await input.openProfile
 
 AEX currently exposes only the built-in `agency` profile through `openProfile`, once per launch. AEX releases that session even if module startup fails. The default model stays with Agency. For a published reference, Agency checks the whole released manifest. Run the local bundle to delegate individual aliases.
 
-See the [complete OpenRouter example](https://github.com/5d-tech/packages/blob/main/cli/examples/agency-images.mjs) and register the module in AEX.
+See the complete OpenRouter example and register the module in AEX.
 
 ## Combine two PIC providers
 

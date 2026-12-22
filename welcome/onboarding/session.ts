@@ -1,6 +1,6 @@
 // The model's side of the onboarding: a plain Pi session that answers what
 // the person types, with Welcome's prompt, two read-only tools over the
-// public docs (docs-tools.ts), for technical questions, and the onboarding's
+// public docs (docs-tools.ts), for questions about Agency, and the onboarding's
 // own tools (`play`, play/). None of the runtime's tools: an onboarding
 // model with Agency's payments, shared memory and services looked for things
 // it had never made and asked the person to approve spending. The parts drive the

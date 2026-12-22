@@ -1,5 +1,7 @@
 # Give it a world
 
+Online: https://app.agency/docs/tutorials/scene
+
 Build an agent with a scene, an interface of its own where you and the model both act.
 
 The agents you have built so far live in a chat. In this tutorial you build one with an interface of its own: a small piano. You play it, and so does the model. Nobody types, and the model never says a word.
@@ -260,6 +262,6 @@ That is what a scene gives you: the agent is whatever its page shows and its act
 ## Next
 
 - scene-loop covers state that survives a restart, timers, longer tasks, and testing an agent without a model.
-- The [agents repository](https://github.com/5d-tech/agents) has finished scenes to run and read. [`duet`](https://github.com/5d-tech/agents/tree/main/duet) is this piano, with tests, and [`tally`](https://github.com/5d-tech/agents/tree/main/tally) is the smallest.
+- The agents repository has finished scenes to run and read. `duet` is this piano, with tests, and `tally` is the smallest.
 - Publish your agent so other people can meet it.
 - Host a remote agent to serve Portal from your own infrastructure and sign people in with OAuth.

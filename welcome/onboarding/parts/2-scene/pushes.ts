@@ -1,5 +1,5 @@
-// The three interactive agents after the reel (air hockey, the globe and
-// the beatmaker), with the onboarding's choreography on top: the blob is the puck; the blob goes into the globe's atmosphere and
+// The three interactive agents after the arrival (air hockey, the globe and
+// the beatmaker), and the way back to the blob's world after them, with the onboarding's choreography on top: the blob is the puck; the blob goes into the globe's atmosphere and
 // comes back out of it; the blob leaves at the beatmaker; the onboarding's
 // look recedes a step at each (the waves dim at the globe and go at the
 // beatmaker).
@@ -16,7 +16,7 @@ import { RALLY } from "../../score.ts";
 import { suggestions } from "../3-expanse/place.ts";
 import { visitSpot } from "../3-expanse/spot.ts";
 import { LEAVE, ONLY_CONTINUE, visit } from "../3-expanse/visit.ts";
-import { BEAT, GLOBE, HOCKEY } from "./lines.ts";
+import { BEAT, GLOBE, HOCKEY, NO_BOUNDS } from "./lines.ts";
 
 /** Where the blob's lines sit while it's the puck (a fraction of the
  * room's height): above the rink, following it only across. */
@@ -28,11 +28,11 @@ const GLOBE_HUE = 272;
 /** Air hockey: the lines, then the blob makes the table (its scan takes
  * about three seconds) and waits in the middle to be launched. */
 export const hockeyOpen = (): Outcome => [
-  // After the reel: a breath, and a slower pace for the lines from here to
-  // the globe's pick, to ease into playing.
+  // A breath after the arrival, and a slower pace for the lines from here
+  // to the globe's pick, to ease into playing.
   {
     ops: [
-      { op: "wait", s: 1.6 },
+      { op: "wait", s: 0.6 },
       { op: "words", gap: 0.5 },
     ],
   },
@@ -50,7 +50,7 @@ export const hockeyOpen = (): Outcome => [
       },
     ],
   },
-  { say: HOCKEY.watch },
+  { say: HOCKEY.interactive },
   {
     ops: [
       { op: "camera", x: 0.5, y: 0.5, zoom: 1, roll: 0, follow: 0, ease: 1.2 },
@@ -67,8 +67,8 @@ export const hockeyOpen = (): Outcome => [
 /** After the rally: the table sinks back, and the blob comes back to the
  * middle. A win (their goal) gets "Nice!"; a loss gets nothing said at all,
  * only a moment's quiet. */
-export const afterHockey = (won: boolean, _goals: boolean): Outcome => [
-  won ? { say: HOCKEY.nice } : { ops: [{ op: "wait", s: 0.8 }] },
+export const afterHockey = (won: boolean, name?: string): Outcome => [
+  won ? { say: HOCKEY.nice(name) } : { ops: [{ op: "wait", s: 0.8 }] },
   {
     ops: [
       { op: "hockey.close" },
@@ -90,12 +90,12 @@ export const afterHockey = (won: boolean, _goals: boolean): Outcome => [
   },
 ];
 
-/** The globe: "Let's learn something about the world!", the waves dim and the
+/** The globe: "Let's explore the world with an agent!", the waves dim and the
  * world turns purple, and the blob goes into the
  * globe as it forms: it flies into where the globe will be and comes apart
  * into its atmosphere. Then the globe speaks, in its own voice. */
 export const globeOpen = (pick = Math.random): Outcome => [
-  { say: GLOBE.holds },
+  { say: GLOBE.explore },
   {
     ops: [
       { op: "look", step: 2 },
@@ -155,7 +155,7 @@ export async function pickPlace(
 }
 
 /** Out of the globe: its panel goes, it dissolves and the blob gathers back
- * out of it. "Now let's get creative!" */
+ * out of it. "We can get creative with an agent!" */
 export const leaveGlobe = (): Outcome => [
   {
     ops: [
@@ -204,4 +204,22 @@ export const beatOpen = (done: string): Outcome => [
       ...openOps({ intro: true, done }),
     ],
   },
+];
+
+/** Out of the beatmaker: its console lifts off and the sunset turns back into
+ * the waves (stage/beat/world.js, about 4 s). The blob gathers in the middle
+ * as they settle, to say what it all comes to. */
+export const leaveBeat = (): Outcome => [
+  {
+    ops: [
+      { op: "beat.close" },
+      { op: "presence", show: false },
+      { op: "look", step: 0 },
+      { op: "mood", tone: "calm", energy: 0.3, hue: null, ease: 0.6 },
+      { op: "wait", s: 2.5 },
+      { op: "presence.gather", x: 0.5, y: 0.44, d: 1, size: 140, s: 2.2 },
+      { op: "wait", s: 2.2 },
+    ],
+  },
+  { say: NO_BOUNDS },
 ];

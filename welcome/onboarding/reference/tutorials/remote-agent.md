@@ -1,19 +1,21 @@
 # Host a remote agent
 
+Online: https://app.agency/docs/tutorials/remote-agent
+
 Run a Portal agent on your own server and sign people in to your service with OAuth.
 
 The first four tutorials build `.axe` agents that run in a sandbox on an axe host such as `aex run` or Agency. Because Portal is plain HTTP and Server-Sent Events, you can also host an agent on your own server — beside your own database, APIs, and accounts — with no `agent.json`, no `.axe` file, and no virtual machine.
 
-In this tutorial you run a remote Portal server with OAuth sign-in ([`bank-auth`](https://github.com/5d-tech/agents/tree/main/bank-auth) in the agents repository), inspect how the server verifies tokens and asks for access mid-conversation, and expose it at a public HTTPS URL so any Portal client can connect to it.
+In this tutorial you run a remote Portal server with OAuth sign-in (`bank-auth` in the agents repository), inspect how the server verifies tokens and asks for access mid-conversation, and expose it at a public HTTPS URL so any Portal client can connect to it.
 
 ## Before you start
 
 You need:
 
-- **Git**, to clone the [agents repository](https://github.com/5d-tech/agents).
+- **Git**, to clone the agents repository.
 - **Bun 1.3 or later**, to run the example directly.
 
-You do not need an Agency account or a model API key for this walkthrough. Leave `OPENROUTER_API_KEY` unset for the local walkthrough. You can [enable model answers](#see-token-usage-for-a-model-answer) once you have tried the OAuth flow.
+You do not need an Agency account or a model API key for this walkthrough. Leave `OPENROUTER_API_KEY` unset for the local walkthrough. You can enable model answers once you have tried the OAuth flow.
 
 ## Run the three roles locally
 
@@ -155,7 +157,7 @@ You can also use a model turn to try `Send 10 bucks to Erik`. The model proposes
 
 ## Host it at a public HTTPS URL
 
-Open the [hosted demo](https://bank.examples.agency) and select **Try it on Agency** to preview the bank in Agency. You can also connect the terminal client from the example folder.
+Open the hosted demo and select **Try it on Agency** to preview the bank in Agency. You can also connect the terminal client from the example folder.
 
 ```sh
 bun src/client.ts https://bank.examples.agency
@@ -163,7 +165,7 @@ bun src/client.ts https://bank.examples.agency
 
 Use fictional details and a throwaway password. Everyone using the same demo login shares its balances and model allowance.
 
-To host your own copy, run `src/server.ts`. It serves the authorization server and the Portal agent on one origin. Keep the SQLite database under `.data/` on a persistent volume so accounts, registered clients and consents survive restarts. For Railway, see the deployment instructions in the [example's README](https://github.com/5d-tech/agents/blob/main/bank-auth/README.md). Set `OPENROUTER_API_KEY` on the server if you want model answers.
+To host your own copy, run `src/server.ts`. It serves the authorization server and the Portal agent on one origin. Keep the SQLite database under `.data/` on a persistent volume so accounts, registered clients and consents survive restarts. For Railway, see the deployment instructions in the example's README. Set `OPENROUTER_API_KEY` on the server if you want model answers.
 
 Expose port `4300` over HTTPS with a tunnel such as ngrok, and pass the tunnel's exact HTTPS origin as `PUBLIC_URL`:
 

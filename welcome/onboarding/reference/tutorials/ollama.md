@@ -1,8 +1,10 @@
 # Run an agent offline with Ollama
 
+Online: https://app.agency/docs/tutorials/ollama
+
 Connect an AEX profile to a model on your machine, then disconnect from the internet and ask the agent a question.
 
-Run the starter chat agent with [Ollama](https://ollama.com/download) on the same computer. You can do this without signing in to Agency or supplying an API key. You'll need internet access for the initial downloads.
+Run the starter chat agent with Ollama on the same computer. You can do this without signing in to Agency or supplying an API key. You'll need internet access for the initial downloads.
 
 ```text
 Terminal ── Portal ──► Agent in the local VM
@@ -26,21 +28,21 @@ npm install
 npm run build
 ```
 
-Stay in the folder containing `agent.json` and `dist/agent.js`. The starter needs only a text model. If your machine can't run a VM, follow the Ollama setup below, then [run the starter directly with Bun](#run-without-a-vm).
+Stay in the folder containing `agent.json` and `dist/agent.js`. The starter needs only a text model. If your machine can't run a VM, follow the Ollama setup below, then run the starter directly with Bun.
 
-Install Ollama and start it. If you use the command line, run `ollama serve` in a separate terminal. With the server running, download [Qwen 2.5 3B](https://ollama.com/library/qwen2.5:3b) once.
+Install Ollama and start it. If you use the command line, run `ollama serve` in a separate terminal. With the server running, download Qwen 2.5 3B once.
 
 ```sh
 ollama pull qwen2.5:3b
 ```
 
-Stop the running Ollama server or quit its desktop app. In the server terminal, restart it with [cloud features disabled](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features). Leave this terminal open.
+Stop the running Ollama server or quit its desktop app. In the server terminal, restart it with cloud features disabled. Leave this terminal open.
 
 ```sh
 OLLAMA_NO_CLOUD=1 ollama serve
 ```
 
-Back in the agent folder, check the [OpenAI-compatible model list](https://docs.ollama.com/api/openai-compatibility).
+Back in the agent folder, check the OpenAI-compatible model list.
 
 ```sh
 curl -fsS http://127.0.0.1:11434/v1/models
@@ -100,7 +102,7 @@ To reuse this profile, pass `--pic offline` on each run or make it the default w
 
 ## Run without a VM
 
-For the same starter, you can run the Portal server directly with [Bun](https://bun.sh/). This route bypasses the PIC profile and VM isolation. Use it only with code you trust. It needs the built agent and local model, but no VM image.
+For the same starter, you can run the Portal server directly with Bun. This route bypasses the PIC profile and VM isolation. Use it only with code you trust. It needs the built agent and local model, but no VM image.
 
 With Ollama running, disconnect from the internet. From the agent folder, start the server.
 
@@ -121,7 +123,7 @@ Stop the agent with Ctrl+C in its server terminal when you're done.
 
 ## If the launch fails
 
-If npm cannot resolve an SDK dependency and you already have a clone of the [agents repository](https://github.com/5d-tech/agents) with dependencies installed, you can build the same chat example from source. From the `local-chat` folder, set `AGENTS` to the clone's path and run `bun build "$AGENTS/one-file/chat.ts" --target bun --outfile dist/agent.js`. Keep the starter's `agent.json`.
+If npm cannot resolve an SDK dependency and you already have a clone of the agents repository with dependencies installed, you can build the same chat example from source. From the `local-chat` folder, set `AGENTS` to the clone's path and run `bun build "$AGENTS/one-file/chat.ts" --target bun --outfile dist/agent.js`. Keep the starter's `agent.json`.
 
 | Symptom | What to check |
 | --- | --- |

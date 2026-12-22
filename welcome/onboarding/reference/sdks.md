@@ -1,5 +1,7 @@
 # Choose a shape
 
+Online: https://app.agency/docs/sdks
+
 Decide what kind of agent to build, and which SDK to build it with.
 
 Every agent is a program that you write. It serves Portal, so any client can reach it, on Agency or anywhere else. There are four common shapes for that program, and each has an SDK that does most of the work. Pick the first one below that fits.
@@ -12,7 +14,7 @@ If your agent has any interface of its own, start with a scene app.
 
 You write a `sceneApp` with scene-loop: the state, the views that the scene shows, and the events that change the state. The person raises events from the scene, and the model raises them as tools. A click that only changes the state is answered by your code at once. An event that needs judgment starts a model turn. scene-loop is built on @portal-protocol/core and @5d-tech/agent-core, so you need all three.
 
-Start from Give it a world, or from [`tally`](https://github.com/5d-tech/agents/tree/main/tally) in the agents repository.
+Start from Give it a world, or from `tally` in the agents repository.
 
 ## A chat agent
 
@@ -30,7 +32,7 @@ You call `createAxeAgent` from `@5d-tech/agent-core/pi` and list the modules you
 
 A Pi agent can show a scene too, and that suits a display the model updates now and then. But the model then handles every action in the scene, and each one takes from a few seconds to a minute. If the scene must respond at once, build a scene app.
 
-Start from [`one-file/pi.ts`](https://github.com/5d-tech/agents/blob/main/one-file/pi.ts) in the agents repository. For an agent that makes or changes pictures, start from [`painter`](https://github.com/5d-tech/agents/tree/main/painter).
+Start from `one-file/pi.ts` in the agents repository. For an agent that makes or changes pictures, start from `painter`.
 
 ## Your own server
 
@@ -38,7 +40,7 @@ Start from [`one-file/pi.ts`](https://github.com/5d-tech/agents/blob/main/one-fi
 
 You write the whole program. In TypeScript, @portal-protocol/core gives you the session engine and @5d-tech/agent-core gives you models and tools. In any other language, implement Portal from the specification. Any client that speaks Portal, the Agency app included, can then reach it.
 
-Start from [`one-file/echo.ts`](https://github.com/5d-tech/agents/blob/main/one-file/echo.ts) in the agents repository, which is a complete agent in about twenty lines.
+Start from `one-file/echo.ts` in the agents repository, which is a complete agent in about twenty lines.
 
 ## If you are unsure
 
@@ -67,7 +69,7 @@ Whatever you choose, the agent should still work in a plain conversation. A pers
 
 ## Install the packages
 
-The SDK packages are on npm. Their source is in the [packages repository](https://github.com/5d-tech/packages).
+The SDK packages are on npm. Their source is in the packages repository.
 
 `aex init` adds `@portal-protocol/core` and `@5d-tech/agent-core` to your project's `package.json`, at the exact versions this `aex` was built with. Keep every SDK package at that one version.
 

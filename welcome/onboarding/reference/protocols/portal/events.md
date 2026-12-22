@@ -1,5 +1,7 @@
 # Event reference
 
+Online: https://app.agency/docs/protocols/portal/events
+
 Every Portal event and what clients should do with it.
 
 Read the event's type from `payload.type`. The envelope identifies the session. Relevant payload IDs tie events to a turn, message, tool call, block, scene, checkpoint, or file. The Portal specification defines the exact envelopes and payloads under **Event payloads**.

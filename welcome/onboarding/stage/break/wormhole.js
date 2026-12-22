@@ -12,7 +12,7 @@
 //   uCards, uCardsOn   a picture over the far side (the wall of cards, drawn
 //                      to a texture the size of the screen), uSwirl turning it
 //   uWaves             how much of the far side's waves show under it
-//   uAura              the halo of the stage's colour round the rim
+//   uAura              a thin bright rim
 //   uInDim             the far side, darker (under the logo)
 //
 //   uniforms(W, H)           the shader's uniforms
@@ -55,6 +55,16 @@ export function uniforms(W, H) {
 
 const COMMON = /* glsl */ `
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Dither: under one level of the screen's 256 per channel, fixed to the
+// pixel, each channel on its own (interleaved gradient noise, triangular).
+// A colour between two levels shows as a share of pixels on the higher one,
+// so a dark colour that shifts moves pixel by pixel instead of jumping, all
+// at once, through the few levels it has.
+vec3 dither(vec2 p) {
+  vec3 a = vec3(dot(p, vec2(0.06711056, 0.00583715)), dot(p + 17.0, vec2(0.06711056, 0.00583715)), dot(p + 41.0, vec2(0.06711056, 0.00583715)));
+  vec3 b = vec3(dot(p + 83.0, vec2(0.06711056, 0.00583715)), dot(p + 113.0, vec2(0.06711056, 0.00583715)), dot(p + 151.0, vec2(0.06711056, 0.00583715)));
+  return (fract(52.9829189 * fract(a)) + fract(52.9829189 * fract(b)) - 1.0) / 255.0;
+}
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
@@ -80,17 +90,12 @@ vec3 hsl(float h, float s, float l) {
   return l + s * (k - 0.5) * (1.0 - abs(2.0 * l - 1.0));
 }
 
-// The far side at f (CSS px, y down), as world.js draws it: the background's
-// two-circle gradient, then the waves, one after another. k: far-side px per
+// The far side at f (CSS px, y down), as world.js draws it: the background,
+// one even colour, then the waves, one after another. k: far-side px per
 // device pixel here, so a line keeps a pixel's worth of antialiasing.
 vec3 farSide(vec2 f, float k) {
-  vec2 c0 = vec2(0.5, 0.42) * uRes, c1 = vec2(0.5, 0.5) * uRes;
-  float r1 = max(uRes.x, uRes.y) * 0.8;
-  vec2 d = c1 - c0, pd = f - c0;
-  float a = dot(d, d) - r1 * r1, b = -2.0 * dot(pd, d), c = dot(pd, pd);
-  float s = sqrt(max(b * b - 4.0 * a * c, 0.0));
-  float t = clamp(max((-b + s) / (2.0 * a), (-b - s) / (2.0 * a)), 0.0, 1.0);
-  vec3 col = mix(hsl(uHue + 6.0, 0.40, 0.12 + 0.05 + uX * 0.05), hsl(uHue - 6.0, 0.30, 0.12 * 0.4), t);
+  // The room's background, one even colour (world.js, BG_F).
+  vec3 col = mix(hsl(uHue + 6.0, 0.40, 0.12 + 0.05 + uX * 0.05), hsl(uHue - 6.0, 0.30, 0.12 * 0.4), 0.42);
   float amp = 14.0 + uE * 70.0, thrash = uX * uX;
   float u = f.x / uRes.x;
   float half_ = 0.6 / k;
@@ -119,11 +124,11 @@ vec3 farSide(vec2 f, float k) {
   return col;
 }
 
-// Our side: deep and dark, a little teal near the wormhole, faint dust, and
+// Our side: deep and dark, even, with faint dust and
 // soft stars at three depths.
 vec3 space(vec2 p) {
-  float far = length(p) / length(uRes);
-  vec3 c = mix(vec3(0.030, 0.050, 0.058), vec3(0.008, 0.010, 0.016), smoothstep(0.0, 0.8, far));
+  // One even dark, with no glow round the wormhole.
+  vec3 c = vec3(0.019, 0.030, 0.037);
   vec2 dp = p * mix(1.0, uZoom, 0.2) / 520.0;
   float dust = noise(dp + 3.0) * 0.6 + noise(dp * 2.3 - 1.7) * 0.4;
   c += vec3(0.05, 0.075, 0.08) * smoothstep(0.45, 1.0, dust) * 0.5;
@@ -175,24 +180,23 @@ void main() {
     // Our side, bent a little round it, with the far side's light on it.
     vec2 pl = r > R ? p * (1.0 - 0.45 * (R * R) / (r * r)) : p;
     vec3 outer = space(pl);
-    outer += vec3(0.30, 0.48, 0.45) * exp(-max(r - R, 0.0) / (R * 0.22 + 8.0)) * 0.22 * uOpen;
     outer *= mix(1.0, smoothstep(0.0, 10.0, r - R) * 0.6 + 0.4, uOpen);
-    if (uAura > 0.0) {
-      // The halo: the stage's colour, streamers turning slowly round the rim.
-      float out_ = max(r - R, 0.0) / R;
-      float s = noise(dir * 2.2 + vec2(out_ * 1.6 - uTime * 0.11, uTime * 0.05));
-      s = 0.55 * s + 0.45 * noise(dir * 5.0 - vec2(out_ * 3.0 + uTime * 0.17, 0.0));
-      vec3 tint = hsl(uHue, 0.62, 0.55);
-      outer += tint * exp(-out_ / 0.32) * (0.18 + 0.42 * smoothstep(0.35, 0.8, s)) * uAura;
-      outer += tint * exp(-out_ / 0.9) * 0.08 * uAura;
-      outer += vec3(0.80, 1.0, 0.92) * exp(-max(r - R, 0.0) / 2.2) * 0.45 * uAura;
-    }
+    // The corona: fine faint wisps out of the rim, turning slowly round it,
+    // in the rim's pale colour, as it opens.
+    float xo = max(r - R, 0.0) / R;
+    vec2 dc = mat2(cos(uTime * 0.025), sin(uTime * 0.025), -sin(uTime * 0.025), cos(uTime * 0.025)) * dir;
+    float n1 = noise(dc * 11.0 + vec2(xo * 2.2, -xo * 1.4) + uTime * 0.04);
+    float n2 = noise(dc * 23.0 - vec2(xo * 3.0) - uTime * 0.03);
+    float wisp = pow(n1, 3.0) * 0.8 + pow(n2, 4.0) * 0.6;
+    outer += vec3(0.75, 0.9, 0.85) * (wisp * exp(-xo / 0.22) * 0.20 + exp(-xo / 0.025) * 0.05) * 0.83 * uOpen;
+    // The finale's thin bright rim (no glow spreading out round it).
+    outer += vec3(0.80, 1.0, 0.92) * exp(-max(r - R, 0.0) / 2.2) * 0.45 * uAura;
     col = r < R + edge ? mix(col, outer, smoothstep(R - edge, R + edge, r)) : outer;
   }
   // Going through: the edges of the view close in, the rim lights a little.
   col += vec3(0.75, 0.9, 0.85) * exp(-abs(r - R) / 3.0) * 0.22 * uPress;
   col *= 1.0 - uPress * 0.5 * smoothstep(0.25, 0.95, length((frag - uRes * 0.5) / uRes.y));
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col + dither(floor(gl_FragCoord.xy)), 1.0);
 }`;
 const vertQuad =
   "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -227,7 +231,7 @@ void main() {
 const starFrag = /* glsl */ `
 precision highp float;
 uniform vec2 uCenter;
-uniform float uRadius, uDpr, uInDim;
+uniform float uRadius, uDpr, uInDim, uWaves;
 varying float vA, vR, vZ, vQ;
 void main() {
   if (length(gl_FragCoord.xy / uDpr - uCenter) > uRadius) discard;
@@ -239,7 +243,7 @@ void main() {
     float cross_ = max(step(abs(d.y), w) * step(abs(d.x), vR * 4.0), step(abs(d.x), w) * step(abs(d.y), vR * 4.0));
     a = max(a, cross_ * 0.25);
   }
-  a *= vA * mix(1.0, 0.72, smoothstep(0.8, 1.0, vQ)) * uInDim;
+  a *= vA * mix(1.0, 0.72, smoothstep(0.8, 1.0, vQ)) * uInDim * uWaves; // (with the waves: never over the cards alone)
   if (a < 0.003) discard;
   vec3 c = vZ > 0.8 ? vec3(0.914, 0.953, 1.0) : vec3(0.725, 0.804, 0.910);
   gl_FragColor = vec4(c, a);
@@ -297,14 +301,12 @@ void main() {
   float q = min(r / R, 1.0);
   vec2 l = (r > 0.0 ? d / r : vec2(0.0)) * lens(q);
   // Far off, so a little muted, but noticeable rather than barely seen: most
-  // of their colour, a bright rim, a soft glow round them.
+  // of their colour, a bright rim, and no glow round them.
   vec3 inner = elsewhere(uKind, l, uTime + float(uKind) * 7.0);
   inner = mix(inner, vec3(dot(inner, vec3(0.333))), 0.15) * 0.95;
   inner += vec3(0.8, 0.9, 0.92) * exp(-(R - min(r, R)) / 1.4) * 0.45;
   float inside = 1.0 - smoothstep(R - 0.75, R + 0.75, r);
-  float halo = exp(-max(r - R, 0.0) / (R * 0.45)) * 0.28 * (1.0 - inside);
-  vec3 col = inside > 0.0 ? inner : vec3(0.6, 0.65, 0.7);
-  gl_FragColor = vec4(col, uFar.w * max(inside, halo));
+  gl_FragColor = vec4(inner, uFar.w * inside);
 }`;
 const farVert =
   "uniform vec4 uFar; uniform vec2 uRes; varying vec2 vUv; void main() { vUv = uv; vec2 c = uFar.xy / uRes * 2.0 - 1.0; vec2 s = uFar.z * 3.0 / uRes * 2.0; gl_Position = vec4(c + position.xy * s, 0.0, 1.0); }";

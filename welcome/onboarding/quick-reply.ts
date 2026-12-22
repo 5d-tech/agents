@@ -1,7 +1,7 @@
 // A quick reply from the model, held to the rules: an answer to what they
-// said, and nothing that holds the conversation up. The parts ask for one
-// at the two open questions ("How's it going?", and whether they feel boxed
-// in too), and then move on with their own lines.
+// said, and nothing that holds the conversation up. The scene part asks for
+// one at its two questions (what to call them, name.ts, and whether they
+// feel boxed in too), and then moves on with its own lines.
 //
 // The prompt asks for it; this makes sure of it:
 //   - no question: any sentence that asks something is cut out;
@@ -35,3 +35,10 @@ export function quickReply(
   const words = kept.split(/\s+/).length;
   return words <= maxWords ? kept : undefined;
 }
+
+/** A quick reply for a chat bubble: with no full stop at its end, as the
+ * chat's own lines (! ? and ... stay). */
+export const chatReply = (
+  line: string | undefined,
+  maxWords: number,
+): string | undefined => quickReply(line, maxWords)?.replace(/(?<!\.)\.$/, "");

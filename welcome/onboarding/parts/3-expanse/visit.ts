@@ -5,6 +5,7 @@
 // there now), a zoom into the place with the panel appearing as it lands.
 
 import type { Op, Outcome, PartIO } from "../../part.ts";
+import type { Where } from "../../place/country.ts";
 import type { Live } from "../../place/live.ts";
 import { imageSrc, sendImage } from "../../place/send-images.ts";
 import {
@@ -25,6 +26,7 @@ import {
   writeHistory,
 } from "./extras.ts";
 import { FACTS_TASK, type Facts, startFacts } from "./facts.ts";
+import { fillPictures, panelPictures } from "./pictures.ts";
 import {
   COORDS_TASK,
   coordsFromReply,
@@ -175,6 +177,8 @@ export type Found = {
   t0: number;
   base: string | undefined;
   log: (line: string) => void;
+  /** Where a picked spot is: its country fills in for missing pictures. */
+  here?: Where;
   /** Its facts while it searches, ended as the zoom begins. */
   facts?: Facts;
 };
@@ -186,12 +190,12 @@ export type Found = {
  * place and a picked spot that's a town (spot.ts).
  */
 export async function showPlace(io: PartIO, f: Found): Promise<void> {
-  const { name, page, lat, lon, t0, base, log, facts } = f;
+  const { name, page, lat, lon, t0, base, log, facts, here } = f;
   // Meanwhile: what's on there now (Agency's web search: asked for once,
   // here, when the run doesn't hold it yet), and its intro and images.
-  const country = page?.description?.match(
-    /\b(?:of|in)\s+([A-Z][\w\s-]+)$/,
-  )?.[1];
+  const country =
+    here?.country ??
+    page?.description?.match(/\b(?:of|in)\s+([A-Z][\w\s-]+)$/)?.[1];
   const subject =
     country && !name.includes(country) ? `${name}, ${country}` : name;
   // And what's worth knowing about it, from the web.
@@ -219,6 +223,19 @@ export async function showPlace(io: PartIO, f: Found): Promise<void> {
     log(
       `wikipedia: ${details.paragraphs.length} paragraphs, ${details.images.length} images published in ${Math.round(performance.now() - t1)} ms`,
     );
+  const pictures =
+    here && base && details.images.length < 2
+      ? await fillPictures(
+          io,
+          details.images,
+          { lat, lon, here },
+          {
+            base,
+            log,
+            slug: `${slugOf(name)}-${Date.now().toString(36)}-more`,
+          },
+        )
+      : details.images;
   // In to it now, while the rest is written.
   const landing = flyIn(io, lat, lon);
   let paragraphs = details.paragraphs;
@@ -266,11 +283,8 @@ export async function showPlace(io: PartIO, f: Found): Promise<void> {
   if (history) panel.sections = [{ title: "History", text: history }];
   if (found !== LATE && found.length) panel.finds = found;
   if (didYouKnow.length) panel.didYouKnow = didYouKnow;
-  panel.images = details.images.map((i) => ({
-    src: imageSrc(i.path),
-    alt: i.alt,
-  }));
-  if (details.paragraphs.length || details.images.length) panel.credit = CREDIT;
+  panel.images = panelPictures(pictures, imageSrc);
+  if (details.paragraphs.length || pictures.length) panel.credit = CREDIT;
 
   // The zoom in, and the panel as it lands.
   io.send([

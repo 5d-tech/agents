@@ -265,6 +265,56 @@ test("replayed, the trail is rebuilt at once, at the front", async () => {
   }
 });
 
+test("a link to Agency's own site goes as a path; refused, its address is shown, selected, to copy", async () => {
+  if (!browser) return;
+  const page = await open();
+  try {
+    await ops(page, [{ op: "arrive", skip: true }], true);
+    await ops(page, [{ op: "talk", ...TALK }], true);
+    await opened(page, true);
+    await asks(page, "What models can I use?", true);
+    await says(
+      page,
+      "Lots of them. [Agency models](https://app.agency/docs/agency/models)",
+      true,
+    );
+    await asks(page, "Where's the repo?", true);
+    await says(
+      page,
+      "On GitHub. [Protocols](https://github.com/5d-tech/protocols)",
+      true,
+    );
+    await Bun.sleep(1200);
+    // Agency refuses its own pages that aren't host pages, as it does
+    // /docs; a link to the web, it asks the person about and opens.
+    // (as text: the test bridge's openLink isn't in the page's types)
+    await page.evaluate(`
+      window.scene.openLink = async (url) => {
+        window.__opened.push(url);
+        if (url.startsWith("/docs")) throw new Error("invalid-url");
+      };
+    `);
+    const docs = page.locator('.talk-link[data-url*="/docs/"]');
+    await docs.click();
+    expect(await takeOpened(page)).toEqual(["/docs/agency/models"]);
+    const note = page.locator(".talk-copy");
+    await note.waitFor();
+    expect(await note.textContent()).toContain("app.agency/docs/agency/models");
+    expect(await page.evaluate(() => String(getSelection()))).toBe(
+      "app.agency/docs/agency/models",
+    );
+    await shot(page, "7-copy");
+    // a web link is asked for as it is, and nothing more is shown
+    await page.locator('.talk-link[data-url*="github"]').click({ force: true });
+    expect(await takeOpened(page)).toEqual([
+      "https://github.com/5d-tech/protocols",
+    ]);
+    expect(await page.locator(".talk-copy").count()).toBe(1);
+  } finally {
+    await page.close();
+  }
+});
+
 test("on a phone, the panel and its two buttons fit", async () => {
   if (!browser) return;
   const page = await openScene(

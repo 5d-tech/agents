@@ -1,18 +1,18 @@
 # Welcome
 
-Agency's onboarding agent. It starts as a plain chat, then breaks the chat open into a scene and shows a new person what an agent with a scene can be: a reel of six agents, three agents to play with (air hockey, a globe, a beatmaker), and a title drop.
+Agency's onboarding agent. It starts as a plain chat, then breaks the chat open into a scene and shows a new person what an agent with a scene can be: three agents to play with (air hockey, a globe, a beatmaker), a reel of many more, and a title drop.
 
-**Status:** `agents/welcome` is version 2.4.4.
+**Status:** `agents/welcome` is version 2.6.0.
 
 ## How it plays
 
-1. **Agency's chat.** Welcome says hello, asks how it's going, reacts in a word or three, says it's an agent and what it's for, and shows a card with Agency's wordmark over the waves. Meanwhile the scene loads, hidden.
-2. **The scene's own chat.** The scene opens on a chat drawn in Agency's look, so nothing seems to change. Welcome says it feels boxed in; the model reacts to the answer.
+1. **Agency's chat.** "Welcome to Agency!", and a card with Agency's wordmark over the waves. Meanwhile the scene loads, hidden.
+2. **The scene's own chat.** The scene opens on a chat in Agency's plain look, with both messages already in it, so nothing seems to change; then a ripple spreads from the card and leaves it in a look of its own. Welcome says what it is and asks what it can call them, then says it feels boxed in and asks if they think so too. At each question Agency's message box glows, with answers to pick just over it. The model reads and answers what they type. A name they give is used from then on.
 3. **The break.** The person taps the chat: the bubbles fall and the glass cracks. They tap the crack until the chat shatters, a wormhole opens and the view goes through it.
-4. **The arrival.** Waves, stars and the blob, which can move now: "Where we are is called a scene."
-5. **The reel.** One sentence across six scenes on one WebGL renderer ("Imagine an agent that… plans your trip, trains with you, plays with you, tells you stories, builds with you, designs with you"), then a flurry of six more.
-6. **Three agents to play with.** Air hockey, with the blob as the puck. A globe the blob dissolves into: the person picks a place, and the globe looks it up live on Wikipedia and the web. A beatmaker, with sound, where the blob leaves them to it.
-7. **The title drop.** A wall of scenes, the categories at speed, the blob's last lines, and a line of light that opens the mark.
+4. **The arrival.** Waves, stars and the blob, which flies a figure of eight over the whole view: "Welcome to a scene. In here, agents can express more freely!"
+5. **Three agents to play with.** Air hockey, with the blob as the puck. A globe the blob dissolves into: the person picks a place, and the globe looks it up live on Wikipedia and the web. A beatmaker, with sound, where the blob leaves them to it: they make a beat, and its robot flies in and amplifies it, twice.
+6. **The reel.** The blob comes back: "An Agency agent has no bounds!" Then one sentence across six scenes on one WebGL renderer ("Imagine an agent that… plans your trip, trains with you, plays with you, tells you stories, builds with you, designs with you"), then a flurry of six more.
+7. **The title drop.** A wall of scenes, and the blob's last lines. Then the camera pulls back out of the wormhole as subjects flash, each lighting its own scenes on the wall, until "Anything" lights them all; outside, the mark is drawn in light.
 8. **Where next.** A panel rises with two buttons, Agents and Random, that open Agency's Agents page or a random agent. The blob stays to answer questions about Agency, and links Agency's developer docs when they ask about building agents.
 9. **Playing again.** When they ask, the blob opens air hockey (now with a score), the globe or the beatmaker (with their beat) again, on its own; "Back to chat" or Esc brings them back. The tour doesn't start over.
 
@@ -30,7 +30,7 @@ onboarding/   Welcome: the two parts (chat, scene), the director, the handoff, t
 agents/       each folder is one bundle:
   welcome/         the whole onboarding
   welcome-scene/   from the scene's own chat         (test agent)
-  welcome-reel/    from the arrival, then the reel    (test agent)
+  welcome-reel/    the reel, then the title drop      (test agent)
   welcome-push/    the three agents to play with      (test agent, from onboarding/handoffs/sample.json)
   welcome-finale/  the title drop                     (test agent)
 scripts/      setup, build, the globe's land data, run logs, and the layer boundary test
@@ -41,7 +41,7 @@ runs/         event logs of runs, one folder per agent (not in git)
 
 ## Setup
 
-Needs [Bun](https://bun.sh). Welcome is a member of this repository's Bun workspace, so `bun install` at the repository root installs it. Its SDKs (`@portal-protocol/core`, `@portal-protocol/core/pi`, `@5d-tech/agent-core`) come from the workspace ([`portal/packages/ts`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol), [`portal/packages/ts/src/pi`](https://github.com/5d-tech/packages/tree/main/packages/portal-protocol/src/pi), [`axe/packages/agent-core`](https://github.com/5d-tech/packages/tree/main/packages/agent-core)). Pi's packages are pinned to 1.0.4, the version `@5d-tech/agent-core` uses.
+Needs [Bun](https://bun.sh). Welcome is a member of this repository's Bun workspace, so `bun install` at the repository root installs it. Its SDKs (`@portal-protocol/core`, `@portal-protocol/core/pi`, `@5d-tech/agent-core`) come from npm at exact versions; their source is in [5d-tech/packages](https://github.com/5d-tech/packages). Pi's packages are pinned to 1.0.4, the version `@5d-tech/agent-core` uses.
 
 ```bash
 ./scripts/setup.sh    # makes ./runs (or links it to $RUNS_DIR), then installs the workspace
@@ -60,7 +60,7 @@ aex pack agents/welcome -o welcome.axe && aex check welcome.axe
 
 `aex run` uses what's in `dist/`, so build again after every change. Each agent's `build.json` names its scene's entry page and the folders copied into `dist/`. Each agent's `src/server.ts` becomes `dist/agent.js`. A bundle ships `dist/**`.
 
-After the welcome, Welcome answers technical questions from the public docs site (`docs/content/pages` in 5d-tech/protocols, the pages its navigation lists). `bun scripts/docs.ts` packs them from a protocols checkout beside this repository, or the one `PROTOCOLS` names, into `onboarding/reference/`, which the build copies to `dist/docs/`. It cuts a few passages about Agency's internals, and fails if anything internal-looking is left. Run it again when the docs change; `onboarding/tests/docs.test.ts` fails while the copy is out of date, and skips that check when it finds no checkout.
+After the welcome, Welcome answers questions about Agency, everyday or technical, from the public docs site (`docs/content/pages` in 5d-tech/protocols, the pages its navigation lists) and the protocols repository's own guides (README, INSTALL, CONTRIBUTING, the `portal/` and `axe/` READMEs and spec indexes; `REPO_FILES`). Each packed page starts with its online link, and an answer from a page ends with that link, which the talk panel shows as a clickable link. `bun scripts/docs.ts` packs them from a protocols checkout beside this repository, or the one `PROTOCOLS` names, into `onboarding/reference/`, which the build copies to `dist/docs/`. It cuts a few passages about Agency's internals, and fails if anything internal-looking is left. Run it again when the docs change; `onboarding/tests/docs.test.ts` fails while the copy is out of date, and skips that check when it finds no checkout.
 
 Welcome's key art on Agency (the wide image on its agent page) is `onboarding/listing/key-art.png`, the chat's Agency card at 1920 × 1080: `bun scripts/key-art.ts` draws it from `scripts/poster.ts`. Agency takes it in the agent's edit page (Look, Key art), not from the bundle.
 

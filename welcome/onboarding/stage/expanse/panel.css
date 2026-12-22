@@ -235,6 +235,25 @@
   box-shadow: 0 0 0 1px rgba(160, 140, 255, 0.2);
 }
 
+/* Where a picture is, when it's of somewhere near or in the same country. */
+.globe-panel figure {
+  position: relative;
+}
+.globe-panel figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 18px 8px 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #e9e2ff;
+  background: linear-gradient(180deg, transparent, rgba(16, 8, 32, 0.82));
+}
+.globe-panel .hero figcaption {
+  padding: 24px 14px 10px;
+  font-size: 12px;
+}
+
 /* The words. */
 .globe-panel .label {
   font-family: "Doto", ui-monospace, monospace;

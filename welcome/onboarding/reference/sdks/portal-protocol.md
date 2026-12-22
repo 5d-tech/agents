@@ -1,4 +1,6 @@
-# "@portal-protocol/core"
+# @portal-protocol/core
+
+Online: https://app.agency/docs/sdks/portal-protocol
 
 Build Portal clients and serve agents with a TypeScript session engine and event stream.
 
@@ -60,6 +62,6 @@ Use `session.prompt("Hello, Portal.")` as an async iterator when you want to ren
 
 ## Reference
 
-- The [package README](https://github.com/5d-tech/packages/blob/main/packages/portal-protocol/README.md) covers session recovery, files, scenes, and conformance tests.
+- The package README covers session recovery, files, scenes, and conformance tests.
 - Portal v1 specification and event reference describe the wire contract and event payloads.
-- In the agents repository, [`one-file`](https://github.com/5d-tech/agents/tree/main/one-file) has the echo agent, [`morphy`](https://github.com/5d-tech/agents/tree/main/morphy) uses the `@portal-protocol/core/pi` adapter, and [`bank-auth`](https://github.com/5d-tech/agents/tree/main/bank-auth) shows a remote Portal server with OAuth sign-in (Authentication, Host a remote agent).
+- In the agents repository, `one-file` has the echo agent, `morphy` uses the `@portal-protocol/core/pi` adapter, and `bank-auth` shows a remote Portal server with OAuth sign-in (Authentication, Host a remote agent).

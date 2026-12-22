@@ -351,7 +351,8 @@
     return roomSize || { width: 0, height: 0 };
   };
   let last = performance.now(),
-    skip = false;
+    skip = false,
+    aimedAt = 0;
   // Phases advanced by their rate each frame, so a change of speed changes
   // how fast things turn, never where they are: the outline's churn, the
   // drift, the colour's swing, and each ring's tilt and spark.
@@ -375,7 +376,14 @@
     requestAnimationFrame(presenceFrame);
     const dt = Math.min(0.05, (now - last) / 1000);
     const t = now / 1000;
-    if (target?.el) aim(); // a docked presence follows its element
+    // A docked presence follows its element, measured a few times a second,
+    // not every frame: a measure forces a layout, and docked it's small and
+    // just out of frame (#home, behind the opening chat, whose every new
+    // message would otherwise be laid out twice a frame).
+    if (target?.el && now - aimedAt > 200) {
+      aimedAt = now;
+      aim();
+    }
     // Flying a path: the target runs along it, eased in and out.
     let stiff = 5,
       damp = 3.2;

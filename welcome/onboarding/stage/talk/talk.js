@@ -79,16 +79,44 @@
     trail.style.perspective = `${PERSPECTIVE}px`;
     // Links in a message, and the panel's buttons, open through the host
     // (it asks the person about a link to the web; a host page opens).
-    host.addEventListener("click", (e) => {
+    host.addEventListener("click", async (e) => {
       const a = e.target.closest?.("[data-url]");
       if (!a) return;
       e.preventDefault();
-      E.openLink?.(a.dataset.url);
+      const url = a.dataset.url;
+      const got = await E.openLink?.(hostPath(url));
+      // Refused (Agency opens none of its own pages from a scene but a few):
+      // the address, selected, to copy. Not when the person said no.
+      if (got && got !== "opened" && !/declined/.test(got)) copyNote(a, url);
     });
     addEventListener("wheel", onWheel, { passive: false });
     addEventListener("keydown", onKey);
     addEventListener("pointerdown", onDown);
     addEventListener("resize", kick);
+  }
+
+  // A link to one of Agency's own pages (its docs, the Agents page) goes to
+  // the host as a path ("/docs/agency/models"), a host page, which it opens
+  // if it lists it; it refuses a full URL to its own site.
+  const AGENCY = /^https:\/\/app\.agency(\/[\w./@-]*)$/;
+  const hostPath = (url) => url.match(AGENCY)?.[1] ?? url;
+  // Under the message: the link's address, selected, for the person to copy.
+  function copyNote(a, url) {
+    const msg = a.closest(".talk-msg");
+    if (!msg) return;
+    let note = msg.querySelector(".talk-copy");
+    if (!note) {
+      note = document.createElement("div");
+      note.className = "talk-copy";
+      msg.append(note);
+    }
+    const shown = url.replace(/^https:\/\//, "");
+    note.innerHTML = `Agency can't open this one from here. Copy it into a new tab:<span class="talk-addr">${esc(shown)}</span>`;
+    const range = document.createRange();
+    range.selectNodeContents(note.querySelector(".talk-addr"));
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
   }
 
   // ── A message's text: **strong**, [links](https://…) and bare links;

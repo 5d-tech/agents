@@ -2,7 +2,8 @@
 // over the 3D sunset with its console in 3D; every pad is the button under
 // its centre (the 3D keys are drawn under the tilted page); a few kicks bring
 // the instruments; Amplify sends their beat and takes the agent's recipe;
-// five presses reach the finale, the song plays out and it says it's done.
+// two presses, each the robot's, reach the finale, the song plays out and it
+// says it's done.
 // Replayed (a reopened chat), it opens with their beat at the level it had,
 // quietly, and Play asks to be pressed; reopened as the song played out, it
 // says it's done.
@@ -42,8 +43,9 @@ const ops = (page: Page, list: JsonObject[], replay = false) =>
 const LINES = {
   start: "Press some pads!",
   add: "Here, add an instrument.",
-  amp: "Amplifying the beat!",
-  nudge: "Max it out!",
+  amp: "Let me add to your beat!",
+  max: "Now let's max it out!",
+  nudge: "Want me to max it out?",
   end: "That is the end",
 };
 const OPEN = {
@@ -59,6 +61,9 @@ const state = async (page: Page) =>
     (await page.evaluate(() => window.Beat.state)) ?? undefined,
     "the beatmaker",
   );
+/** Amplify has landed at a level (its music is set a moment before). */
+const landedAt = (level: number) =>
+  window.Beat.state?.level === level && !window.Beat.state.busy;
 const cell = (page: Page, r: number, s: number) =>
   page.click(`.bm .grid .cell[data-r="${r}"][data-s="${s}"]`, { force: true });
 
@@ -72,7 +77,7 @@ async function scene(): Promise<Page> {
   return page;
 }
 
-test("it opens deep, every pad is under its own centre, and four Amplifies reach the end", async () => {
+test("it opens deep, every pad is under its own centre, and two Amplifies reach the end", async () => {
   if (!browser) return;
   const page = await scene();
   const errors: string[] = [];
@@ -80,6 +85,21 @@ test("it opens deep, every pad is under its own centre, and four Amplifies reach
   await ops(page, [OPEN]);
   await page.waitForFunction(() => window.Beat.state?.deep === true);
   await page.waitForTimeout(1500);
+  // The hand that points at the first pad shows whole: nothing it's in
+  // scrolls or cuts it off.
+  const hand = await page.evaluate(() => {
+    const el = document.querySelector(".bm .hand");
+    if (!el) return "no hand";
+    const r = el.getBoundingClientRect();
+    for (let n = el.parentElement; n; n = n.parentElement) {
+      const b = n.getBoundingClientRect();
+      const cuts = getComputedStyle(n).overflowY !== "visible";
+      if (cuts && (r.bottom > b.bottom || r.right > b.right))
+        return `cut off by ${n.className}`;
+    }
+    return "whole";
+  });
+  expect(hand).toBe("whole");
   // A few kicks: the agent offers instruments.
   for (const s of [0, 6, 8]) await cell(page, 0, s);
   await page.waitForSelector(".bm .picker.on", { timeout: 6000 });
@@ -122,7 +142,8 @@ test("it opens deep, every pad is under its own centre, and four Amplifies reach
   await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 4000 });
   for (const level of globalThis.BeatArrange.PRESSES) {
     await page.click('.bm [data-bm="amp"]', { force: true });
-    await page.waitForTimeout(200);
+    // The robot does it.
+    await page.waitForFunction(() => window.BeatBot.state?.mode === "fly");
     const sent = await takeSent(page);
     const amp = sent.find((x) => x.name === "part.beat.amplify");
     expect(amp?.data).toMatchObject({
@@ -135,9 +156,12 @@ test("it opens deep, every pad is under its own centre, and four Amplifies reach
         recipe: { level, moves: globalThis.BeatArrange.movesFor(level) },
       },
     ]);
-    await page.waitForFunction((l) => window.Beat.state?.level === l, level, {
-      timeout: 5000,
+    await page.waitForFunction(landedAt, level, {
+      timeout: 8000,
     });
+    expect((await page.evaluate(() => window.Beat.lines)).at(-1)).toBe(
+      level === 5 ? LINES.max : LINES.amp,
+    );
     await page.waitForTimeout(level === 5 ? 300 : 2500);
   }
   const s = await state(page);
@@ -148,19 +172,41 @@ test("it opens deep, every pad is under its own centre, and four Amplifies reach
       document.querySelector(".bm .maker")?.classList.contains("finale"),
     ),
   ).toBe(true);
-  // The song plays out (the drop's four bars and the fade), then it's done.
+  // The song plays once through (four bars, 10 s) and ends on its last hit.
+  const landed = Date.now();
   await page.waitForFunction(
     () => document.querySelector(".bm .maker")?.classList.contains("done"),
     null,
-    { timeout: 45_000 },
+    { timeout: 25_000 },
   );
+  expect(Date.now() - landed).toBeGreaterThan(9000);
   await page.waitForTimeout(2000);
   expect((await takeSent(page)).map((x) => x.name)).toContain("part.beat.done");
   expect(await page.evaluate(() => window.Beat.lines)).toContain(
     "That is the end",
   );
+  // The way out is the way in, backwards: the page never fades, and the
+  // console lifts off it.
   await ops(page, [{ op: "beat.close" }]);
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(1200);
+  const leaving = await page.evaluate(() => ({
+    faded: getComputedStyle(document.querySelector(".bm") ?? document.body)
+      .opacity,
+    world: getComputedStyle(
+      document.querySelector(".bm-world") ?? document.body,
+    ).opacity,
+    console:
+      document.querySelector(".bm .maker")?.getBoundingClientRect().bottom ?? 0,
+  }));
+  expect(leaving.faded).toBe("1");
+  expect(leaving.world).toBe("1");
+  expect(leaving.console).toBeLessThan(0);
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(".bm") && !document.querySelector(".bm-world"),
+    null,
+    { timeout: 8000 },
+  );
   expect(await page.evaluate(() => !!document.querySelector(".bm"))).toBe(
     false,
   );
@@ -261,7 +307,7 @@ test("after Amplify, a tap on a row it brought makes the row theirs, and they ca
     await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 4000 });
     await page.click('.bm [data-bm="amp"]', { force: true });
     await ops(page, [amp(1, "kick:y...y...y...y...")]);
-    await page.waitForFunction(() => window.Beat.state?.level === 1, null, {
+    await page.waitForFunction(landedAt, 1, {
       timeout: 8000,
     });
     const before = await state(page);
@@ -304,6 +350,40 @@ test("after Amplify, a tap on a row it brought makes the row theirs, and they ca
         "the adopted row",
       ).cells[off],
     ).toBe(".");
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("the robot circles until the agent answers, then lands on a downbeat", async () => {
+  if (!browser) return;
+  const page = await scene();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  try {
+    const rows = [{ id: "kick", cells: "y...y...y...y..." }];
+    await ops(page, [{ ...OPEN, rows, free: true }]);
+    await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 8000 });
+    await page.click('.bm [data-bm="amp"]', { force: true });
+    // No answer for longer than any flight it had planned.
+    await page.waitForTimeout(4600);
+    expect(await state(page)).toMatchObject({ level: 0 });
+    expect(await page.evaluate(() => window.BeatBot.state?.mode)).toBe("fly");
+    await ops(page, [amp(3, "kick:y...y...y...y...")]);
+    await page.waitForFunction(
+      () => window.BeatBot.state?.mode === "stand",
+      null,
+      {
+        timeout: 6000,
+      },
+    );
+    // The first thing the amplified beat plays is the first step of its
+    // first bar, and nothing of the old beat comes after it.
+    const first = await page.evaluate(() =>
+      window.Beat.played.find((p) => p.by === "agent"),
+    );
+    expect(first).toMatchObject({ step: 0, bar: 0 });
     expect(errors).toEqual([]);
   } finally {
     await page.close();

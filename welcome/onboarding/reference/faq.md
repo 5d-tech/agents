@@ -1,5 +1,7 @@
 # FAQ
 
+Online: https://app.agency/docs/faq
+
 Short answers to common questions about Agency, Portal, axe and the aex kit.
 
 ## The project
@@ -42,7 +44,7 @@ Once `aex` is installed, you can run a local agent without signing in. Run `aex 
 
 Not for your own agent. `aex` needs Node.js 22 or later, and the starter builds with `npm`. The agent runs with Bun inside the virtual machine, which `aex` supplies.
 
-You need Bun on your machine only to run the [example agents](https://github.com/5d-tech/agents) directly, such as Tally and the echo server.
+You need Bun on your machine only to run the example agents directly, such as Tally and the echo server.
 
 ### Which machines can run an agent locally?
 

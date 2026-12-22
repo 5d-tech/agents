@@ -1,5 +1,7 @@
 # Agency models
 
+Online: https://app.agency/docs/agency/models
+
 Model IDs served by Agency's broker and how to select them for an agent.
 
 These are the models that Agency's model broker can serve. The list is a snapshot from November 18, 2026, so it may be behind. When you start an agent on Agency, the model picker shows what is available now, and what each of the agent's aliases requires.

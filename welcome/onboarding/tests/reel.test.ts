@@ -183,10 +183,7 @@ test("reloaded, the blob's old lines aren't read out again: it's at once where i
     await page.waitForFunction(() => "Reel" in window);
     await ops(page, [{ op: "arrive", lines: ARRIVAL, skip: true }], true);
     // the lines it said before the reload, replayed
-    for (const text of [
-      "And a scene isn't just something you watch...",
-      "I'll be the puck!",
-    ])
+    for (const text of ["and they're interactive!", "I'll be the puck!"])
       await deliver(
         page,
         {

@@ -4,8 +4,8 @@
 // Air hockey to its result, with the blob's lines above the rink; the globe,
 // the waves dimmed, and the blob dissolving into its atmosphere (no words
 // while it's particles); Continue, and the blob gathering back out of it;
-// then the blob drifting off and the waves going into the beatmaker. No
-// page errors. The globe's place look-up (network and model) is left out:
+// then the blob drifting off and the waves going into the beatmaker, and
+// both coming back after it. No page errors. The globe's place look-up (network and model) is left out:
 // the test just delivers the ops either side of it.
 // Set PUSHES_SHOTS to a folder to save screenshots (device scale 2) mid-
 // dissolve and mid-gather.
@@ -29,6 +29,7 @@ import {
   beatOpen,
   globeOpen,
   hockeyOpen,
+  leaveBeat,
   leaveGlobe,
 } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
@@ -125,7 +126,7 @@ test("hockey to its result, the globe's dissolve and gather, and the beatmaker's
     );
     const result = (await takeSent(page)).find((s) => s.name === "part.hockey");
     expect(result?.data.result).toBeDefined();
-    await play(page, afterHockey(result?.data.result === "won", false));
+    await play(page, afterHockey(result?.data.result === "won"));
     await until(page, () => window.Hockey.state === null, 15_000);
     expect(await get(page, () => window.Words.opts.y)).toBeUndefined();
 
@@ -159,7 +160,7 @@ test("hockey to its result, the globe's dissolve and gather, and the beatmaker's
       page,
       () => window.Look.state.effect === null && window.Globe.state === null,
     );
-    // "Now let's get creative!" beside the blob.
+    // "We can get creative with an agent!" beside the blob.
     await until(page, () =>
       [...document.querySelectorAll(".mwords .mline")].some((e) =>
         e.textContent?.includes("get creative"),
@@ -176,7 +177,63 @@ test("hockey to its result, the globe's dissolve and gather, and the beatmaker's
       () => window.Pr.sx - window.Pr.sr > window.innerWidth,
       15_000,
     );
+
+    // ── Out of the beatmaker: the waves are back, and so is the blob ──
+    await play(page, leaveBeat());
+    await until(page, () => window.Look.state.step === 0);
+    await until(page, () => window.Look.state.effect === "gather");
+    await until(page, () => window.Beat.state === null);
+    await until(page, () =>
+      [...document.querySelectorAll(".mwords .mline")].some((e) =>
+        e.textContent?.includes("no bounds"),
+      ),
+    );
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "pushes-back.png") });
+    const back = await get(page, () => ({
+      shown: window.Pr.shown,
+      x: window.Pr.sx / window.innerWidth,
+      waves: getComputedStyle(document.getElementById("world") ?? document.body)
+        .opacity,
+    }));
+    expect(back.shown).toBe(true);
+    expect(back.x).toBeCloseTo(0.5, 1);
+    expect(back.waves).toBe("1");
     expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("on a phone a long line fits, over the blob and not on it", async () => {
+  if (!browser) return;
+  const page = await openScene(browser, await sceneHtml(ROOT), 390, 700);
+  try {
+    await status(page, false);
+    await play(page, [
+      { ops: [{ op: "arrive", skip: true }] },
+      {
+        say: "A line as long as this one takes a few rows beside the blob, or over it.",
+      },
+    ]);
+    await until(
+      page,
+      () => document.querySelectorAll(".mline span").length > 9,
+    );
+    await page.waitForTimeout(2500);
+    const at = await get(page, () => {
+      const r = [...document.querySelectorAll(".mline:not(.out) span")].map(
+        (e) => e.getBoundingClientRect(),
+      );
+      return {
+        left: Math.min(...r.map((b) => b.left)),
+        right: Math.max(...r.map((b) => b.right)),
+        under: Math.max(...r.map((b) => b.bottom)),
+        blob: window.Pr.sy - window.Pr.sr,
+      };
+    });
+    expect(at.left).toBeGreaterThanOrEqual(0);
+    expect(at.right).toBeLessThanOrEqual(390);
+    expect(at.under).toBeLessThanOrEqual(at.blob + 4);
   } finally {
     await page.close();
   }

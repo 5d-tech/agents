@@ -32,7 +32,8 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const W = () => room.clientWidth,
     H = () => room.clientHeight;
-  const MAXW = 580; // a long line wraps, two rows at most
+  // A long line wraps: two or three rows, more on a phone.
+  const MAXW = () => Math.min(580, W() - 40);
 
   let line = null;
   function fadeOut(L) {
@@ -53,7 +54,7 @@
     if (!text) return;
     const el = document.createElement("div");
     el.className = (ink ? "mline ink" : "mline") + (cls ? ` ${cls}` : "");
-    el.style.maxWidth = `${MAXW}px`;
+    el.style.maxWidth = `${MAXW()}px`;
     const parts = String(text).split(" ");
     el.innerHTML =
       (lead ? `<span class="lead">${E.esc(lead)}</span>` : "") +
@@ -132,7 +133,15 @@
         ? Pr.sx + r * 0.85 + gap
         : Pr.sx - r * 0.85 - gap - L.lw;
     let ay = L.y ?? Pr.sy - r * 0.85 - L.lh * 0.55;
+    const beside = ax;
     ax = clamp(ax, 20, W() - L.lw - 20);
+    // No room beside the blob (a long line at the edge, or on a phone): the
+    // line rises over it, as far as it would cover it. (Not the reel's
+    // lines, which have a lead: its scenes are laid out round them.)
+    if (L.y == null && !L.lead) {
+      const over = clamp(Math.abs(ax - beside) / (r + gap), 0, 1);
+      ay = Math.min(ay, ay + (Pr.sy - r - gap - L.lh - ay) * over);
+    }
     ay = clamp(ay, 20, H() - L.lh - 20);
     const el = (now - L.t0) * (window.PACE || 1);
     for (const w of L.words) {
@@ -164,6 +173,17 @@
       }
       const age = el - w.at;
       if (age < 0) continue;
+      // nor up into the row above it, on a quick drop
+      const up = L.words.findLast(
+        (o) => o.oy < w.oy && o.ox <= w.ox && el >= o.at,
+      );
+      if (up) {
+        const min = up.y + (w.oy - up.oy) * 0.85;
+        if (w.y < min) {
+          w.y = min;
+          w.vy = Math.max(w.vy, up.vy);
+        }
+      }
       const a = Math.min(1, age / 240);
       const sc = 0.94 + 0.06 * (1 - (1 - a) ** 3);
       w.el.style.opacity = a.toFixed(3);

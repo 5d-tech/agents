@@ -17,6 +17,8 @@
 //   Amplify      streaks of colour running round the edge while it listens
 //                (the edge line, dashed and moving); the whole line flashes
 //                on the drop
+//   the ring     from where the robot lands (bot.js), over the pads: each
+//                jumps as it passes, and a row Amplify brought comes in then
 //   the splat    paint blobs bursting from the button at the camera; those
 //                that land flatten on the glass and fade; then the glass
 //                turns to moving colour under the keys
@@ -69,6 +71,19 @@
     cw: 0,
     ch: 0,
     relayout: 0,
+    away: 0, // how far it has lifted off, px
+    inT: -1, // when it began to come in (s), with the page's pads; -1: not yet
+  };
+  // It comes in as the page's console does (beat.css, .app.arriving: 1.2 s,
+  // ease-out): the world as drawn under it is laid back over it, less and
+  // less, so nothing of it shows before the pads do.
+  const IN = 1.2;
+  let veil = null;
+  const shown = (t) => {
+    if (st.inT < 0) return 0;
+    if (st.inT === 0) st.inT = t;
+    const x = Math.min(1, (t - st.inT) / IN);
+    return 1 - (1 - x) ** 2;
   };
   let cells = []; // { x, y, w, h, el }
   const tmpM = () => new (T().Matrix4)();
@@ -146,9 +161,15 @@
     }`;
   const RAIN_FS = `
     precision highp float;
-    uniform float uTime, uOn;
+    uniform float uTime, uOn, uR;
+    uniform vec2 uSize;
     varying vec2 vUv;
     void main() {
+      // A rounded rectangle, uR px at the corners, as the glass round it (the
+      // plane itself is square-cornered); a pixel to fade over at the edge.
+      vec2 q = abs((vUv - 0.5) * uSize) - (uSize * 0.5 - uR);
+      float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uR;
+      float k = clamp(0.5 - d, 0.0, 1.0);
       float x = vUv.x * 2.0 - uTime * 0.2 + vUv.y * 0.15;
       vec3 c[5];
       c[0] = vec3(1.0, 0.56, 0.85); c[1] = vec3(0.76, 0.66, 1.0); c[2] = vec3(0.52, 0.94, 1.0); c[3] = vec3(0.84, 1.0, 0.5); c[4] = vec3(1.0, 0.84, 0.36);
@@ -157,7 +178,7 @@
       vec3 a = c[0], b = c[1];
       if (i == 1) { a = c[1]; b = c[2]; } else if (i == 2) { a = c[2]; b = c[3]; } else if (i == 3) { a = c[3]; b = c[4]; } else if (i == 4) { a = c[4]; b = c[0]; }
       vec3 col = mix(a, b, smoothstep(0.0, 1.0, fract(f)));
-      gl_FragColor = vec4(col * uOn * 0.92, uOn * 0.92);
+      gl_FragColor = vec4(col * uOn * 0.92 * k, uOn * 0.92 * k);
     }`;
   const UV_VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
   // The glass: what's behind it (the world, copied each frame before the
@@ -318,7 +339,12 @@
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,
         blendDst: THREE.OneMinusSrcAlphaFactor,
-        uniforms: { uTime: { value: 0 }, uOn: { value: 0 } },
+        uniforms: {
+          uTime: { value: 0 },
+          uOn: { value: 0 },
+          uSize: { value: new THREE.Vector2(1, 1) },
+          uR: { value: 20 },
+        },
       }),
     );
     rainbow.position.z = 0.6;
@@ -456,6 +482,8 @@
     streak.position.z = 1;
     group.add(slab, edge, streak);
     rainbow.scale.set(w - 2, h - 2, 1);
+    rainbow.material.uniforms.uSize.value.set(w - 2, h - 2);
+    rainbow.material.uniforms.uR.value = R - 1;
   }
 
   // Speakers: where the page keeps their places, glass cabinets with rings of light.
@@ -556,10 +584,35 @@
       M4.makeScale(c.w * 2.3, c.h * 2.3, 1).setPosition(c.x, c.y, 0.9);
       glows.setMatrixAt(i, M4);
     });
+    if (ring) ripple();
     keys.instanceMatrix.needsUpdate = true;
     glows.instanceMatrix.needsUpdate = true;
     towersFor();
     paint();
+  }
+  // The ring: each key's size, from how long since it passed.
+  let ring = null; // { x, y (from the console's middle), t0 }
+  const RING_V = 1500; // px a second
+  function ripple() {
+    const since = (performance.now() - ring.t0) / 1000;
+    let busy = false;
+    cells.slice(0, MAX).forEach((c, i) => {
+      const t = since - Math.hypot(c.x - ring.x, c.y - ring.y) / RING_V;
+      if (t < 0.5) busy = true;
+      const fresh = !!c.el.closest(".row.new");
+      const jump = t > 0 ? 0.34 * Math.exp(-t * 8) * Math.cos(t * 12) : 0;
+      const k = Math.max(
+        0.001,
+        (fresh ? Math.min(1, Math.max(0, t / 0.12)) : 1) * (1 + jump),
+      );
+      M4.makeScale(k, k, 1).setPosition(c.x, c.y, 3.5);
+      keys.setMatrixAt(i, M4);
+      M4.makeScale(c.w * 2.3 * k, c.h * 2.3 * k, 1).setPosition(c.x, c.y, 0.9);
+      glows.setMatrixAt(i, M4);
+    });
+    keys.instanceMatrix.needsUpdate = true;
+    glows.instanceMatrix.needsUpdate = true;
+    if (!busy) ring = null;
   }
   // Each key from its button's state.
   const lift = new Float32Array(MAX);
@@ -618,14 +671,17 @@
         t: towers.children.map((g) => g.userData.el.getBoundingClientRect()),
       };
     const r = box.m;
-    const cx = r.left + r.width / 2,
-      cy = r.top + r.height / 2;
+    const cx = r.left + r.width / 2;
+    let cy = r.top + r.height / 2;
     const vw = innerWidth,
       vh = innerHeight,
       n = 1;
     // The glass is see-through, more so on a small screen, where the console
     // covers most of it: the sunset still shows through.
     glassU.uDark.value = vw < 700 ? 0.22 : 0.35;
+    // (as it leaves, the page's console lifts by the same amount: away())
+    const cy0 = cy;
+    cy -= st.away;
     camera.projectionMatrix.makePerspective(
       ((0 - cx) / P) * n,
       ((vw - cx) / P) * n,
@@ -642,7 +698,7 @@
       const t = box.t[i] ?? g.userData.el.getBoundingClientRect();
       g.position.set(
         t.left + t.width / 2 - cx,
-        cy - (t.top + (t.width * (210 / 90)) / 2),
+        cy0 - (t.top + (t.width * (210 / 90)) / 2),
         0,
       );
     });
@@ -728,7 +784,9 @@
 
   // ── Each frame, after the world ──
   function frame(rend, t, dt) {
-    if (!root || !maker) return;
+    if (!root || !maker || st.away > innerHeight * 1.2) return;
+    const a = shown(t);
+    if (a <= 0) return;
     if (envs.length < 6) {
       envs.push(envFor([0, 0.28, 0.42, 0.54, 0.64, 1][envs.length]));
       scene.environment = envs[st.final ? 5 : st.level] ?? scene.environment;
@@ -737,7 +795,7 @@
       st.relayout -= dt;
       measure();
       box = null;
-    }
+    } else if (ring) ripple();
     aim();
     const k = st.final ? 1 : ([0, 0.28, 0.42, 0.54, 0.64][st.level] ?? 0);
     // The edge's light: silver, in colour as it comes in, a flash on the drop.
@@ -800,6 +858,43 @@
     glassU.uThick.value = 70 * rend.getPixelRatio();
     rend.clearDepth();
     rend.render(scene, camera);
+    if (a < 1) {
+      veil ??= makeVeil();
+      const vu = veil.children[0].material.uniforms;
+      vu.uTex.value = sceneTex;
+      vu.uRes.value.set(px.x, px.y);
+      vu.uA.value = 1 - a;
+      rend.render(veil, veilCam);
+    }
+  }
+  // The world as drawn before the console, over the whole view, at uA.
+  let veilCam = null;
+  function makeVeil() {
+    const THREE = T();
+    veilCam = new THREE.Camera();
+    const q = new THREE.Scene();
+    q.add(
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(2, 2),
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uTex: { value: null },
+            uRes: { value: new THREE.Vector2(1, 1) },
+            uA: { value: 0 },
+          },
+          vertexShader:
+            "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
+          fragmentShader:
+            "uniform sampler2D uTex; uniform vec2 uRes; uniform float uA; void main() { gl_FragColor = vec4(texture2D(uTex, gl_FragCoord.xy / uRes).rgb, uA); }",
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      ),
+    );
+    q.frustumCulled = false;
+    q.children[0].frustumCulled = false;
+    return q;
   }
 
   const onScroll = () => {
@@ -828,7 +923,10 @@
         cw: 0,
         ch: 0,
         relayout: 1.5,
+        away: 0,
+        inT: -1,
       });
+      ring = null;
       scene.environment = envs[0];
       root.classList.add("deep");
       root.addEventListener("pointerdown", onDown, true);
@@ -864,6 +962,15 @@
       st.relayout = Math.max(st.relayout, 0.9);
     },
     paint,
+    // The page's pads are coming in: it comes in with them.
+    appear() {
+      if (st.inT < 0) st.inT = 0;
+    },
+    // It lifts off by this much (px), with nothing measured again.
+    away(dy) {
+      st.relayout = 0;
+      st.away = dy;
+    },
     kick() {
       st.kick = 1;
     },
@@ -879,6 +986,15 @@
       st.flash = 1;
     },
     splat,
+    /** The ring, from (x, y) in the window. */
+    ring(x, y) {
+      const r = maker.getBoundingClientRect();
+      ring = {
+        x: x - r.left - r.width / 2,
+        y: r.top + r.height / 2 - y,
+        t0: performance.now(),
+      };
+    },
     ended() {
       st.ended = true;
     },

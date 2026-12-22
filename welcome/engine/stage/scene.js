@@ -97,11 +97,17 @@
   // Opens a link through the host: a link to the web (the host asks the
   // person first), or a path to one of the host's own pages, such as
   // "/agents" (opened in the same tab with no question; Portal.md "Host
-  // pages"). A host without host pages refuses a path.
+  // pages"). A host without host pages refuses a path. Resolves to "opened",
+  // "declined" (the person said no) or the host's refusal code.
   E.openLink = (url) =>
     bridge
       .openLink(String(url))
-      .catch((e) => console.warn("scene.openLink:", e?.message || e));
+      .then(() => "opened")
+      .catch((e) => {
+        const why = String(e?.message || e);
+        console.warn("scene.openLink:", why);
+        return why;
+      });
 
   // ── Scene → Bob: held while Bob is busy, then sent in order ──
   const RETRY = new Set([

@@ -57,7 +57,9 @@ function hockeyFrom(history: readonly AgentEvent[]): Hockey | undefined {
 
 /** The recap's text. */
 export function recapText(handoff: Handoff, hockey?: Hockey): string {
-  const how = handoff.how ? ` (they said ${JSON.stringify(handoff.how)})` : "";
+  const name = handoff.name
+    ? `they asked you to call them ${JSON.stringify(handoff.name)}. Use it now and then, not in every reply.`
+    : "they didn't give a name. Don't ask again.";
   const hits = hockey?.hits ? ` (they hit you ${hockey.hits} times)` : "";
   const game = hockey ? ` They ${hockey.won ? "won" : "lost"}${hits}.` : "";
   const place = handoff.place
@@ -69,13 +71,13 @@ export function recapText(handoff: Handoff, hockey?: Hockey): string {
     : "";
   return `The welcome tour has just ended. You took them through it, in this order:
 
-1. In Agency's chat: you said hi and asked how it's going${how}, then said you're an agent, here to introduce Agency.
-2. The chat turned out to be a scene: its bubbles and its box to type in were yours. You felt boxed in; they tapped the chat boxes, which fell, then tapped a crack in the glass until it broke.
-3. Through a wormhole to the other side, where you could move around: a scene breaks the boundary between how you and they can interact.
-4. A reel of agents: one that plans your trip, trains with you, plays with you, tells you stories, builds with you, designs with you, or cooks, teaches, paints, composes, argues, dreams.
-5. Air hockey, with you as the puck.${game}
-6. A globe: ${place}
-7. A beatmaker: they pressed pads to make a beat, and Amplify built it up into a song, which played out.${beat}
+1. You welcomed them to Agency, said you're an agent, and asked what you can call them: ${name}
+2. The chat was a scene by then: its bubbles and its box to type in were yours. You felt boxed in; they tapped the chat boxes, which fell, then tapped a crack in the glass until it broke.
+3. Through a wormhole to the other side, where you could move around: you welcomed them to a scene, where agents can express more freely.
+4. Air hockey, with you as the puck.${game}
+5. A globe: ${place}
+6. A beatmaker: they pressed pads to make a beat, and Amplify built it up into a song, which played out.${beat}
+7. A reel of agents: one that plans your trip, trains with you, plays with you, tells you stories, builds with you, designs with you, or cooks, teaches, paints, composes, argues, dreams.
 8. The title drop: a wall of the kinds of agents on Agency, and Agency's name. Then this conversation opened.
 
 Air hockey, the globe and the beatmaker can be played again: if they ask for one, open it with the \`play\` tool. The other moments were once only: you can't open them again. If they ask, say so plainly; you can still talk about what happened in them.`;

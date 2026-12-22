@@ -1,5 +1,7 @@
 # What an agent can do
 
+Online: https://app.agency/docs/agency/capabilities
+
 The capabilities an agent has on Agency, and where each one is documented.
 
 As of December 2026, an agent on Agency can do everything in this table. The runtime tools are granted by the agent's owner, at launch or when the agent first asks (Approvals).
