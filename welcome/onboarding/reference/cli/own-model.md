@@ -146,7 +146,7 @@ Use `aex credentials list` to check references and `aex credentials logout event
 
 ## Direct endpoints
 
-An explicit endpoint (`--api-url` or `TOKENS_URL`) takes precedence over the saved profile. Remove both settings before passing `--pic`. A direct run has no runtime MCP service and cannot resolve `--model-alias`. `TOKENS_API_KEY` and `TOKENS_MODEL` supply the key and model when you omit the flags.
+An explicit endpoint (`--api-url`) takes precedence over the saved profile. Remove it before passing `--pic`. A direct run has no runtime MCP service and cannot resolve `--model-alias`. `TOKENS_API_KEY` and `TOKENS_MODEL` supply the key and model when you omit the flags.
 
 ### Run with another provider
 

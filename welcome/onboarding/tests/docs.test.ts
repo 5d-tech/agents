@@ -60,6 +60,8 @@ test("the cut passages are gone, and nothing internal is left", async () => {
   expect(all).toContain("a scene is an HTML document");
   // no site components or imports left
   expect(all).not.toMatch(/<(Callout|Cards?|CodeBlockTab|include)\b/);
+  expect(all).not.toMatch(/^import .*\/components\//m);
+  expect(all).not.toMatch(/^<[A-Z]\w*[^>]*\/>$/m);
 });
 
 test("every page starts with its online link, and has no other", async () => {
@@ -89,7 +91,9 @@ test("every page starts with its online link, and has no other", async () => {
 test("the guard catches what it should", () => {
   expect(() => guard("t", "see staging.agency")).toThrow();
   expect(() => guard("t", "mail ops@5d.tech")).toThrow();
-  expect(() => guard("t", "ghcr.io/5d-tech/silver/agrt")).toThrow();
+  expect(() => guard("t", "ghcr.io/5d-tech/image")).toThrow();
+  expect(() => guard("t", "in ~/.config/old/config.json")).toThrow();
+  expect(() => guard("t", "in ~/.config/aex/config.json")).not.toThrow();
   expect(() => guard("t", "it's in ~/.local/bin")).not.toThrow();
 });
 

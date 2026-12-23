@@ -98,7 +98,7 @@ A host that serves no model of a type cannot pin that alias. Each slot key, and 
 
 ## What to pack
 
-The kit starter builds its entrypoint before packaging. It bundles its npm dependencies into `dist/agent.js` so it can start offline. An agent can also build inside the sandbox: the manifest's `setup` command runs once, when the host prepares the agent. Include the build inputs in `files` and request `"network": "*"` if the build must download packages. If your code reads an HTML file, prompt, or other asset at runtime, include it in `files` or embed it at build time.
+The starter that `aex init` writes builds its entrypoint before packaging. It bundles its npm dependencies into `dist/agent.js` so it can start offline. An agent can also build inside the sandbox: the manifest's `setup` command runs once, when the host prepares the agent. Include the build inputs in `files` and request `"network": "*"` if the build must download packages. If your code reads an HTML file, prompt, or other asset at runtime, include it in `files` or embed it at build time.
 
 ## Check the agent file
 

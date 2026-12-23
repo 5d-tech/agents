@@ -27,7 +27,7 @@ the endpoints and the event stream is a Portal agent.
 | `@portal-protocol/core/pi` | TypeScript | An entry point of the SDK that serves a Pi agent over Portal: one Pi session per Portal session, rebuilt from the log when needed. |
 
 The TypeScript SDK lives in 5d-tech/packages,
-which has this repository as a submodule. It runs every vector file in
+which expects this repository cloned beside it. It runs every vector file in
 specs. It also has a black-box conformance suite that checks a live
 server over HTTP.
 

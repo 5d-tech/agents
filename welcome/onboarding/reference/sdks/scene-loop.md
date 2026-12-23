@@ -1,4 +1,4 @@
-# scene-loop
+# @5d-tech/scene-loop
 
 Online: https://app.agency/docs/sdks/scene-loop
 

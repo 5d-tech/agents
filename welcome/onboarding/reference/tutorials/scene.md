@@ -8,7 +8,7 @@ The agents you have built so far live in a chat. In this tutorial you build one 
 
 The piano is a scene. You will write it with scene-loop, the SDK for agents with scenes.
 
-This walkthrough uses the kit and an Agency login, as in Create your first agent. You don't need Bun on your machine: the agent runs with it inside the virtual machine. Turn your sound on.
+This walkthrough uses `aex` and an Agency login, as in Create your first agent. You don't need Bun on your machine: the agent runs with it inside the virtual machine. Turn your sound on.
 
 ## Start a project
 

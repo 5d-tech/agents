@@ -6,7 +6,7 @@ Why Agency is built on two open protocols, and what they add to the standards th
 
 An agent you build should not belong to one app. The person should be able to reach it from any client, and you should be able to run it on any host. That only works if the parts in between are open, so Agency is built on two open protocols.
 
-**Portal** is how a client talks to a running agent: sessions, turns, streamed events and scenes. Clients and agents implement it. The Agency app is one client, `aex`, the command line in the kit, has another, and you can write your own.
+**Portal** is how a client talks to a running agent: sessions, turns, streamed events and scenes. Clients and agents implement it. The Agency app is one client, `aex`, the command line, has another, and you can write your own.
 
 **axe** is how an agent is described, packed and run, and what its host gives it: models, runtime tools and approvals. Agents and hosts implement it. Agency is one host, and `aex` is a small one that runs on your machine.
 
@@ -68,5 +68,5 @@ The two work together. An agent with a scene can use MCP tools, and Agency conne
 Nothing in Portal or axe requires Agency.
 
 - **Serve Portal from any program.** The standalone example is one file with no VM and no model, and Host a remote agent adds OAuth sign-in on your own server.
-- **Write your own client.** The Portal specification and its conformance vectors are in the kit.
+- **Write your own client.** The Portal specification and its conformance vectors are in 5d-tech/protocols.
 - **Run an axe agent on your own host.** The axe overview lists what a host must provide.
