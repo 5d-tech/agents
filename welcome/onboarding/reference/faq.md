@@ -2,7 +2,7 @@
 
 Online: https://app.agency/docs/faq
 
-Short answers to common questions about Agency, Portal, axe and the aex kit.
+Short answers to common questions about Agency, Portal, axe and aex.
 
 ## The project
 
@@ -36,7 +36,7 @@ With a local PIC profile, `aex` can supply models, memory and services such as w
 
 ### Do I need an Agency account?
 
-You need an Agency account to download the beta kit, use Agency's models and tools, publish to its index or download a private agent.
+You need an Agency account to use Agency's models and tools, publish to its index or download a private agent.
 
 Once `aex` is installed, you can run a local agent without signing in. Run `aex setup` to connect your own providers. Use `aex pic list` to see your profiles and `aex pic use personal` to select a profile named `personal`.
 
@@ -54,9 +54,9 @@ You need Bun on your machine only to run the example agents directly, such as Ta
 
 On npm. `aex init` adds the ones the starter needs to the project's `package.json`, at the versions that `aex` was built with. After you upgrade `aex`, run `aex sdk update` in the project, then `npm install`. Install the packages
 
-### Can I read the docs offline, or as Markdown?
+### Can I read the docs as Markdown?
 
-Run `aex docs` to serve the copy in the kit. Each page has a "View as Markdown" entry in its Ask AI menu, and llms.txt lists every page and specification as Markdown, for a coding agent.
+Each page has a "View as Markdown" entry in its Ask AI menu, and llms.txt lists every page and specification as Markdown, for a coding agent.
 
 ## Building
 

@@ -9,21 +9,29 @@ order. If a step fails, stop and report it.
 What the repository holds is in README.md. Context for coding
 agents is in AGENTS.md.
 
-**To build agents, you don't need this repository.** The aex kit has
-`aex`, the specs, the docs and the build-agent skill, and needs only Node 22
-and npm: see the
-kit README.
+**To build agents, you don't need this repository.** With Node 22 or later,
+install `aex` from npm, link the build-agent skill for your coding agent, and
+sign in to Agency:
+
+```sh
+npm install --global @5d-tech/aex-cli
+aex skills install
+aex login
+```
+
+Using your own model instead? See
+Choose a PIC profile.
 Agents take the SDK from npm.
 Example agents are in 5d-tech/agents.
 These steps are for working on the protocols, the docs and the tools here.
-`aex` and the kit are built in
-5d-tech/packages, which takes this
-repository as its `vendor/protocols` submodule.
+`aex` is built in
+5d-tech/packages, which expects this
+repository cloned beside it.
 
-**Coding agents: ask the user first** before you replace an existing
-`~/.local/bin/aex`, before you publish an agent, and before you use
-`--public`. Never ask for passwords or tokens, and never print the files
-under `~/.config/aex/credentials/`.
+**Coding agents: ask the user first** before you replace an existing `aex`,
+before you publish an agent, and before you use `--public`. Never ask for
+passwords or tokens, and never print the files under
+`~/.config/aex/credentials/`.
 
 ## 1. Check the tools
 
@@ -64,7 +72,7 @@ First check `aex --version`. If it works, aex is already installed: ask the
 user before you replace it. To install the npm release:
 
 ```sh
-npm install --global aex-cli
+npm install --global @5d-tech/aex-cli
 ```
 
 To build aex from source, clone

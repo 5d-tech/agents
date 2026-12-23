@@ -25,4 +25,4 @@ axe defines three things:
 - Runtime APIs explains how to check the runtime version, call models and tools, and configure the agent process.
 - Approvals follows a call through the owner's decision and a retry.
 
-The kit includes the axe specification index and conformance vectors under `axe/specs/`. Host extensions are labeled in the relevant specifications.
+The axe specification index and the conformance vectors are in 5d-tech/protocols under `axe/specs/`. Host extensions are labeled in the relevant specifications.

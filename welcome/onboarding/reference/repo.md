@@ -69,7 +69,7 @@ Agency's guest daemon, `agrt`, installs and starts the agent.
   packs and checks `.axe` files, runs an agent in a local microVM, opens a
   terminal chat with it, and publishes it to an index. It is developed in
   5d-tech/packages and released on
-  npm as `aex-cli`. The AEX architecture overview
+  npm as `@5d-tech/aex-cli`. The AEX architecture overview
   shows how a run uses Agency, configured providers or a custom PIC.
   Run `aex setup` to
   connect your own providers, then
@@ -97,7 +97,7 @@ docs/            the documentation site
 ```
 
 The TypeScript SDKs (`@portal-protocol/core`, `@axe-protocol/core`, `@5d-tech/agent-core`,
-`@5d-tech/scene-loop`, `@pic-protocol/core`), `aex` and the aex kit are in
+`@5d-tech/scene-loop`, `@pic-protocol/core`) and `aex` are in
 5d-tech/packages. Example agents are in
 5d-tech/agents.
 
@@ -106,7 +106,7 @@ The TypeScript SDKs (`@portal-protocol/core`, `@axe-protocol/core`, `@5d-tech/ag
 The protocols are in preview. They can still change, but changes are additive
 where possible, and every wire change updates its spec and its vectors in the
 same change. See INSTALL.md to work from a clone.
-`aex-cli` and the SDKs are released from
+`@5d-tech/aex-cli` and the SDKs are released from
 5d-tech/packages.
 
 ## Getting started

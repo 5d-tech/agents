@@ -40,5 +40,5 @@ test("with no page, it goes on after the longest wait", async () => {
 });
 
 test("on a host that relays, it never waits", async () => {
-  expect(await over(Watching.at("/root/silver/bundle").page("s1"))).toBe(true);
+  expect(await over(Watching.at("/root/agent/bundle").page("s1"))).toBe(true);
 });

@@ -56,7 +56,6 @@ Run these commands once. Use fresh names for the provider and profile so you sta
 
 ```sh
 export AEX_NO_UPDATE_CHECK=1
-unset TOKENS_URL TOKENS_API_KEY TOKENS_MODEL
 
 aex providers add openai-compatible --name ollama \
   --base-url http://127.0.0.1:11434/v1
@@ -127,7 +126,7 @@ If npm cannot resolve an SDK dependency and you already have a clone of the agen
 
 | Symptom | What to check |
 | --- | --- |
-| `--pic` conflicts with an endpoint | Run `unset TOKENS_URL` in the shell where you launch AEX. |
+| `--pic` conflicts with an endpoint | Remove `--api-url` from the command. |
 | Connection refused | Check that Ollama is running on this computer and that the model list command works. |
 | No model satisfies an alias | Check the exact model ID and the capabilities in `agent.json`. The generic catalog may omit tool or vision support. Try the unmodified starter first. |
 | AEX tries to download an image | Reconnect for the first run with the same VM image, then disconnect and retry. Avoid `--pull` offline. |
