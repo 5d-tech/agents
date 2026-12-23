@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const ROOT = join(import.meta.dir, "..");
+const ROOT = join(import.meta.dir, "..", "..");
 const REPO = join(ROOT, "..");
 
 test("the built agent doesn't say where it was built", async () => {
