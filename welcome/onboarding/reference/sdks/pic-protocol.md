@@ -1,6 +1,6 @@
 # @pic-protocol/core
 
-Online: https://app.agency/docs/sdks/pic-kit
+Online: https://app.agency/docs/sdks/pic-protocol
 
 Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions.
 

@@ -19,7 +19,7 @@ To run a Portal agent on your own server instead of packaging an `.axe` file, se
 
 You need:
 
-- **The `aex` command**, from the kit or the `aex-cli` package. Follow Getting started if `aex --version` doesn't work yet.
+- **The `aex` command**, from the `@5d-tech/aex-cli` package. Follow Getting started if `aex --version` doesn't work yet.
 - **Model access.** Choose a PIC profile. You can sign in to Agency, configure your own providers or connect an existing PIC implementation.
 - **Node.js 22 or later,** with npm.
 
@@ -33,7 +33,7 @@ cd my-agent
 npm install
 ```
 
-`aex init` lists the files it created. If you already ran `aex init my-agent` in Getting started, skip that line and start at `cd`. Keep the folder anywhere outside `~/.aex`, which a kit upgrade replaces.
+`aex init` lists the files it created. Keep the folder anywhere you like.
 
 You now have a small project. Two files matter for now:
 
@@ -103,13 +103,13 @@ Say hello again. The same model now answers as a different agent, because your p
 
 | What you see | What to do |
 | --- | --- |
-| `aex: command not found` | Add `~/.local/bin` to your `PATH`, then open a new terminal. |
+| `aex: command not found` | Add npm's global `bin` folder to your `PATH` (`$(npm prefix -g)/bin` on macOS and Linux), then open a new terminal. |
 | The run stops with a sign-in error | Check `aex pic list`. For Agency, run `aex login` and verify with `aex whoami`. For local providers, run `aex setup` or select an existing profile with `aex pic use <name>`. |
 | The run cannot find `dist/agent.js` | Run `npm run build` in the agent's folder. |
 | The first run seems stuck | It is downloading the image. Give it a few minutes on a slow connection. |
 | Your change to `SYSTEM` has no effect | Build again before you run. |
 
-`aex doctor` checks your setup. If you installed the kit, `aex docs` opens these docs offline.
+`aex doctor` checks your setup.
 
 ## Next
 

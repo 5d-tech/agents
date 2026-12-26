@@ -13,6 +13,7 @@ import {
   guard,
   navPages,
   OUT,
+  placeComponents,
   REPO_FILES,
   REPO_URL,
   SITE,
@@ -60,6 +61,23 @@ test("the cut passages are gone, and nothing internal is left", async () => {
   expect(all).toContain("a scene is an HTML document");
   // no site components or imports left
   expect(all).not.toMatch(/<(Callout|Cards?|CodeBlockTab|include)\b/);
+  expect(all).not.toMatch(/^import .*\/components\//m);
+  expect(all).not.toMatch(/^<[A-Z]\w*[^>]*\/>$/m);
+});
+
+test("Getting started has the prompt it says to copy", async () => {
+  const page = await readFile(join(OUT, "getting-started.md"), "utf8");
+  expect(page).toContain("```text\nHelp me run or build an agent with aex.");
+  expect(page).toContain("npm install --global @5d-tech/aex-cli");
+  expect(page).toContain("https://app.agency/agents");
+});
+
+test("a site component the packer doesn't know stops it", async () => {
+  const page = 'import { New } from "../../components/New.tsx";\n\n<New />\n';
+  await expect(placeComponents("a.mdx", page)).rejects.toThrow("<New>");
+  expect(await placeComponents("a.mdx", "No components.")).toBe(
+    "No components.",
+  );
 });
 
 test("every page starts with its online link, and has no other", async () => {
@@ -89,7 +107,9 @@ test("every page starts with its online link, and has no other", async () => {
 test("the guard catches what it should", () => {
   expect(() => guard("t", "see staging.agency")).toThrow();
   expect(() => guard("t", "mail ops@5d.tech")).toThrow();
-  expect(() => guard("t", "ghcr.io/5d-tech/silver/agrt")).toThrow();
+  expect(() => guard("t", "ghcr.io/5d-tech/image")).toThrow();
+  expect(() => guard("t", "in ~/.config/old/config.json")).toThrow();
+  expect(() => guard("t", "in ~/.config/aex/config.json")).not.toThrow();
   expect(() => guard("t", "it's in ~/.local/bin")).not.toThrow();
 });
 

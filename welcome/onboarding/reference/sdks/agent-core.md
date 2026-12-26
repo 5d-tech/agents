@@ -1,6 +1,6 @@
 # @5d-tech/agent-core
 
-Online: https://app.agency/docs/sdks/axe-kit
+Online: https://app.agency/docs/sdks/agent-core
 
 Connect a running axe agent to the host's models, tools, session files, and approvals.
 
@@ -75,7 +75,7 @@ if (!runtimeVersionAtLeast(version, minimum)) {
 }
 ```
 
-The example stops an agent that requires this revision. For an optional feature, use the same check to choose a fallback. See Runtime version for how the kit handles older hosts and conflicting dates.
+The example stops an agent that requires this revision. For an optional feature, use the same check to choose a fallback. See Runtime version for how the SDK handles older hosts and conflicting dates.
 
 ## Discover runtime tools
 

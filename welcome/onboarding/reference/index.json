@@ -6,6 +6,12 @@
     "description": "Build an agent, run it in Agency or in your terminal, and publish it for anyone to open."
   },
   {
+    "path": "getting-started",
+    "section": "Docs",
+    "title": "Getting started",
+    "description": "Copy the starter prompt into your coding agent to install aex and run or build your first agent."
+  },
+  {
     "path": "concepts/what-is-an-agent",
     "section": "Concepts",
     "title": "What is an agent?",
@@ -74,17 +80,17 @@
   {
     "path": "sdks/scene-loop",
     "section": "Build",
-    "title": "scene-loop",
+    "title": "@5d-tech/scene-loop",
     "description": "The SDK for agents with a scene. You write the state, the views and the events, and the loop does the rest."
   },
   {
-    "path": "sdks/axe-kit",
+    "path": "sdks/agent-core",
     "section": "Build",
     "title": "@5d-tech/agent-core",
     "description": "Connect a running axe agent to the host's models, tools, session files, and approvals."
   },
   {
-    "path": "sdks/pic-kit",
+    "path": "sdks/pic-protocol",
     "section": "Build",
     "title": "@pic-protocol/core",
     "description": "Assemble a Personal Intelligence and Context server with a model broker, memory, runtime tools and per-run permissions."
@@ -207,7 +213,7 @@
     "path": "faq",
     "section": "Docs",
     "title": "FAQ",
-    "description": "Short answers to common questions about Agency, Portal, axe and the aex kit."
+    "description": "Short answers to common questions about Agency, Portal, axe and aex."
   },
   {
     "path": "repo",

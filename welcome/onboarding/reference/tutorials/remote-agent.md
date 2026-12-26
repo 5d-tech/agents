@@ -153,7 +153,7 @@ Each bank account gets two model requests across all sessions. The agent reserve
 
 Ask `What if I keep $2,000 in reserve?` for your second model answer. With read access, the agent refreshes the balances and includes the previous AI question and answer from this session. A third model request hits the limit. Sign-in, balance checks, the dashboard and `help` still work locally without spending tokens.
 
-You can also use a model turn to try `Send 10 bucks to Erik`. The model proposes a single `send_payment` call. The agent validates the details and asks you to confirm the amount and recipient in a Portal question. Only after you choose `yes` does the bank check the payment grant and attempt the debit. Declining leaves the balance unchanged. Confirmation and authorization use no additional model turns.
+You can also use a model turn to try `Send 10 bucks to Bob`. The model proposes a single `send_payment` call. The agent validates the details and asks you to confirm the amount and recipient in a Portal question. Only after you choose `yes` does the bank check the payment grant and attempt the debit. Declining leaves the balance unchanged. Confirmation and authorization use no additional model turns.
 
 ## Host it at a public HTTPS URL
 

@@ -113,6 +113,11 @@ export async function buildAgent(name: string): Promise<void> {
     naming: "agent.js",
   });
   if (!built.success) throw new Error(built.logs.join("\n"));
+  // Bun writes a CommonJS package's folder on this machine into the bundle
+  // (its __dirname). It isn't there where the agent runs, so leave it out.
+  const agentPath = join(dist, "agent.js");
+  const agentText = await readFile(agentPath, "utf8");
+  await writeFile(agentPath, agentText.replaceAll(join(ROOT, ".."), "."));
 
   if (config.samples?.length) {
     const all = JSON.parse(

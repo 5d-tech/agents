@@ -117,43 +117,23 @@ export const CUTS: { why: string; find: RegExp; with?: string }[] = [
     find: /\s*Agency\s+is\s+rolling\s+out\s+its\s+enforcement:[\s\S]*?internet\s+on\./g,
   },
   {
-    why: "the guest image's name (an internal repository)",
+    why: "the guest image's name",
     find: /(Default|The default is)\s+`ghcr\.io\/[^`]*`\.\s*/g,
   },
   {
-    why: "the guest image's name (an internal repository)",
+    why: "the guest image's name",
     find: /\s*`ghcr\.io\/[^`]*`/g,
   },
   {
-    why: "the internal code name in the npm scope",
-    find: /\n\s*- The `@silver` npm scope[^\n]*/g,
-  },
-  {
-    why: "the internal code name in the npm scope",
-    find: /<Callout[^>]*title="Package names will change"[^>]*>[\s\S]*?<\/Callout>\s*/g,
-  },
-  {
-    why: "the internal code name in the settings path",
-    find: /\s+and the path of the settings file\s+\(`~\/\.config\/silver\/config\.json`\)/g,
-    with: "",
-  },
-  {
-    why: "the internal code name in the settings path",
-    find: /\s+in `~\/\.config\/silver\/config\.json`/g,
-  },
-  {
-    why: "the internal code name in the settings path",
-    find: /\n\| `XDG_CONFIG_HOME` \|[^\n]*/g,
-  },
-  {
-    why: "the internal code name in an old settings path (INSTALL.md)",
-    find: /\s*An\s+earlier\s+build\s+used\s+`~\/\.config\/silver\/`;[^.]*\./g,
+    why: "an old settings path (INSTALL.md)",
+    find: /\s*An\s+earlier\s+build\s+used\s+`~\/\.config\/[^/`]+\/`;[^.]*\./g,
   },
 ];
 
 /** Nothing like these may be in the packed text. */
 export const BANNED: [string, RegExp][] = [
-  ["the internal code name", /silver/i],
+  ["the guest image's name", /ghcr\.io\/5d-tech/i],
+  ["an old settings path", /~\/\.config\/(?!aex\b)/],
   ["a staging host", /staging/i],
   ["a company email", /@5d\.tech/i],
   ["security internals", /AES-|platform secret|HMAC key|signing key/i],
@@ -194,6 +174,45 @@ export async function navPages(
   return out;
 }
 
+/** What each of the site's own components is in plain Markdown. */
+const COMPONENTS: Record<string, () => Promise<string>> = {
+  // The button copies a prompt: the prompt, from where the site takes it.
+  StarterPromptButton: async () => {
+    const setup = (await import(
+      join(PROTOCOLS, "docs", "lib", "setup.ts")
+    )) as {
+      starterPrompt(site: { origin: string }): string;
+    };
+    const prompt = setup.starterPrompt({ origin: new URL(DOCS_URL).origin });
+    return `\`\`\`text\n${prompt}\n\`\`\``;
+  },
+};
+
+/** A page's text with the site's own components in plain Markdown, and their
+ * imports gone. Throws on one it doesn't know, so none is lost unnoticed. */
+export async function placeComponents(
+  file: string,
+  text: string,
+): Promise<string> {
+  const names: string[] = [];
+  let out = text.replace(
+    /^import \{([^}]*)\} from "[^"]*\/components\/[^"]*";\n+/gm,
+    (_, list: string) => {
+      names.push(...list.split(",").map((n) => n.trim()));
+      return "";
+    },
+  );
+  for (const name of names.filter(Boolean)) {
+    const markdown = await COMPONENTS[name]?.();
+    if (markdown === undefined)
+      throw new Error(
+        `${file}: the site's component <${name}> has no Markdown; add it to COMPONENTS in scripts/docs.ts`,
+      );
+    out = out.replace(new RegExp(`^<${name}\\b[^>]*/>$`, "gm"), () => markdown);
+  }
+  return out;
+}
+
 /** One page as plain Markdown: the includes in place, the cuts made, the
  * site's components flattened, links reduced to their words. */
 export async function pageText(file: string): Promise<{
@@ -224,6 +243,8 @@ export async function pageText(file: string): Promise<{
   text = parts.join("");
 
   for (const c of CUTS) text = text.replace(c.find, c.with ?? "");
+
+  text = await placeComponents(file, text);
 
   text = text
     // Callouts: a quoted note with its title

@@ -84,9 +84,9 @@ The card says what is optional. `agent.features` containing `scene.v1` means the
 
 ## Where to go next
 
-- Connect a client and server runs an echo agent from the kit, with no model and no virtual machine.
+- Connect a client and server runs an echo agent, with no model and no virtual machine.
 - Authentication explains how a remote Portal agent signs people in to its own service with OAuth.
 - Common event sequences shows turns, tool calls, questions, waits, scenes and recovery.
 - Event reference lists each event and what a client does with it.
 - Scenes describes a scene's life on the wire.
-- The Portal specification defines the wire contract, and wins where a guide differs. The kit has it under `portal/specs/`, with the TypeSpec schema and the conformance vectors.
+- The Portal specification defines the wire contract, and wins where a guide differs. It is in 5d-tech/protocols under `portal/specs/`, with the TypeSpec schema and the conformance vectors.
