@@ -13,6 +13,7 @@ import {
   guard,
   navPages,
   OUT,
+  placeComponents,
   REPO_FILES,
   REPO_URL,
   SITE,
@@ -62,6 +63,21 @@ test("the cut passages are gone, and nothing internal is left", async () => {
   expect(all).not.toMatch(/<(Callout|Cards?|CodeBlockTab|include)\b/);
   expect(all).not.toMatch(/^import .*\/components\//m);
   expect(all).not.toMatch(/^<[A-Z]\w*[^>]*\/>$/m);
+});
+
+test("Getting started has the prompt it says to copy", async () => {
+  const page = await readFile(join(OUT, "getting-started.md"), "utf8");
+  expect(page).toContain("```text\nHelp me run or build an agent with aex.");
+  expect(page).toContain("npm install --global @5d-tech/aex-cli");
+  expect(page).toContain("https://app.agency/agents");
+});
+
+test("a site component the packer doesn't know stops it", async () => {
+  const page = 'import { New } from "../../components/New.tsx";\n\n<New />\n';
+  await expect(placeComponents("a.mdx", page)).rejects.toThrow("<New>");
+  expect(await placeComponents("a.mdx", "No components.")).toBe(
+    "No components.",
+  );
 });
 
 test("every page starts with its online link, and has no other", async () => {
