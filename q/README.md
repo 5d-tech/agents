@@ -1,0 +1,70 @@
+# Q
+
+Q is the Bun agent I use to try changes to how an agent works. The [published Q](https://app.agency/@lucas/q) is open for forks.
+
+## Why I built it
+
+I wanted to describe a change to the agent I was talking to, then see what the change did before publishing it. Q can edit a copy of itself and run that copy in the chat.
+
+Code mode was the first thing I tried. I wanted the model to use code for the part it could do itself, like filtering a long search result. I built checkpoints and compaction so I could return to the original evidence after a long chat.
+
+## Run Q
+
+Install [AEX](https://github.com/5d-tech/protocols/blob/main/INSTALL.md) and sign in to Agency for model access. Open the published version in web chat.
+
+```sh
+aex login --platform https://app.agency
+aex run @lucas/q --platform https://app.agency --web
+```
+
+To run this checkout, use Bun 1.4.4 or later. Start in the repository root.
+
+```sh
+bun install
+cd q
+bun run build
+aex run . --platform https://app.agency --web
+```
+
+Try asking Q to find issues related to a recent meeting and save a brief with links to the evidence. Then ask it to find a detail from the original results. Attach the connectors you want Q to use when you start the chat.
+
+## Code mode
+
+The model has two tools. `search_tools` finds a tool and gives its TypeScript signature. `execute_code` runs a JavaScript cell in a fresh Bun process. The cell can call several tools, filter the results, and return only what the model needs. Agency handles connector access and approvals.
+
+For example, this cell finds the issue search tools in the current chat and saves the matches for another cell.
+
+```js
+const matches = await tools.search("search issues", { limit: 3 });
+await q.state.set("issueSearchTools", matches);
+return matches;
+```
+
+Call a tool by its discovered name with `tools.call(name, args)` or use its typed binding. Q validates the arguments before calling the connector. `print` output appears under the running cell. Use `q.state` for JSON that later cells need, such as a cursor or a count. See the [code helpers](docs/HELPERS.md) for saving results and publishing session files.
+
+## Fork Q from a chat
+
+Ask Q to fork itself and describe a change, such as “Keep a handoff note for research tasks that names the next open question.” Q edits a copy, shows the diff and checks, and runs the fork inside its scene. You can ask for a live test window and talk to the fork yourself.
+
+The automated test runs a smoke prompt and change prompts, 2 by default, up to 50 on request. It runs without connectors and has a default budget of $0.20. You can approve more with no ceiling. Read the recorded answers against the expected behavior.
+
+To publish, connect the Agency MCP, confirm the name and address of the fork, and approve the publish request in Agency. The same flow can start from another open agent. See [forking from chat](docs/FORKING.md#fork-from-a-q-chat).
+
+## Checkpoints and retrieval
+
+Q keeps a chat’s work in the Portal event log. Save a named checkpoint with `tasks.save` when a task reaches a milestone. Q can load it after a restart if the host retained the relevant history.
+
+A separate memory model summarizes older turns. Large results become references in the model’s working context. Q can still use `results.search` and `results.read` to look up the original evidence the host kept. A checkpoint records progress and constraints. Verify any external action against its receipt. See [compaction and recovery](docs/ARCHITECTURE.md#completed-turn-compaction).
+
+## Fork the source locally
+
+Edit `prompts/system.md` for instructions, `src/` for the harness, or `scene/` for the terminal. Change the identity in `agent.json`, then build and pack from `q/`.
+
+```sh
+bun run typecheck
+bun run test
+bun run pack
+aex check q.axe
+```
+
+The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).

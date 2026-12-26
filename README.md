@@ -26,6 +26,7 @@ or `--pic agency`. For inference alone, you can pass `--api-url` and `--model`.
 | [`narrator/`](narrator/) | A chat agent that reads each answer aloud: a `speech` model alias, its voices and limits from `rt://info`, and the broker's speech route through `@5d-tech/agent-core` (`requestSpeech`, `splitSpeechInput`, `joinWav`). The WAV is a session file attached to the answer, and a player scene plays it. |
 | [`chess/`](chess/) | A custom entrypoint: a self-contained Portal server that uses chess.js for legality and keeps a FEN string as durable state. |
 | [`morphy/`](morphy/) | A thin Portal shim in front of a full Pi coding-agent session: Pi's tools, compaction and MCP client, connected to the PIC model broker and RT. Its canvas scene shows images that the agent publishes as session files. |
+| [`q/`](q/) | A Bun agent that runs JavaScript against connected tools, keeps checkpoints and evidence across turns, and edits and tests a fork of itself from chat. |
 | [`freehand/`](freehand/) | A custom shell loop with model-edited working context, resource feedback, and a shell-accessible Portal presentation bridge. |
 | [`one-file/`](one-file/) | Four agents of one file each, to start from: `echo.ts` (a Portal server with no model), `chat.ts` (the model broker, with the conversation rebuilt from the log), `pi.ts` (a Pi coding agent from `createAxeAgent`) and `scene.ts` (a scene app from `sceneApp()`). |
 | [`angie/`](angie/) | Agency's general assistant as an @5d-tech/agent-core assembly (`createAxeAgent`) with every module of `@5d-tech/agent-core/pi`: memory recall, the user summary, approvals, files, scenes, `decide`, `web_fetch`, budgets and Pi's compaction. Her bundle is in `angie/bundle/`. |
@@ -54,11 +55,10 @@ or `--pic agency`. For inference alone, you can pass `--api-url` and `--model`.
 | [`self-modifying-lisp/`](self-modifying-lisp/) | `evo-lisp` compiles new Common Lisp tools and revises its chat handler during a conversation. An SBCL image keeps the compiled functions and Portal history together across restarts. |
 | [`resume/`](resume/) | A note taker that compacts its event log and resumes in a fresh server from a checkpoint and subsequent events. |
 
-`chess`, `blender`, `narrator`, `one-file`, `freehand`, `tally`, `duet`, `cube`, `assistant`, `triage`, `croaker`, `morphy`, `angie`, `welcome`, `mayday`, `chalk/black-board-agent`,
-`black-jack`, `fridge-forge`, `appointment-preper`, `the-repercussion-machine`, `horse`, `buffer`, `studio-session`, `self-modifying-lisp`, `pengpt` and `painter` have code. Each
-must build one file before `aex run` or `aex pack` can use it: run
-`bun run build` (for `one-file`,
-`bun run build:<name>`; for `welcome`, `bun run build:all`) in its folder first.
+`chess`, `blender`, `narrator`, `one-file`, `q`, `freehand`, `tally`, `duet`, `cube`, `assistant`, `triage`, `croaker`, `morphy`, `angie`, `welcome`, `mayday`, `chalk/black-board-agent`,
+`black-jack`, `fridge-forge`, `appointment-preper`, `the-repercussion-machine`, `horse`, `buffer`, `studio-session`, `self-modifying-lisp`, `pengpt` and `painter` need a build before `aex run` or `aex pack` can use them. Run
+`bun run build` in the agent's folder. Use `bun run build:<name>` for
+`one-file` and `bun run build:all` for `welcome`.
 `black-jack` also needs `npm install` in its `app/` folder first, because its
 scene is a Vite app outside the Bun workspace. `fridge-forge` also needs pnpm, for its scene in `app/`; its `build.sh`
 builds both. So do `appointment-preper` and `the-repercussion-machine`, whose `bun run build` builds both. `studio-session` also needs ffmpeg, to pack its samples. `pengpt`'s build fetches PenGPT's weights (82 MB) from its release. `self-modifying-lisp` stages two checksum-pinned SBCL runtimes. Frame Foundry stages a slimmed Linux archive, its shared libraries and zstd at build time. Each README has the steps.
