@@ -175,4 +175,4 @@ Compaction reduces model replay, not original evidence. Recovery needs the full 
 
 The optional terminal is read-only; Agency's composer remains the only input. Expand execution details to inspect code and results. The minimized Run inspector offers Chat/Turn metrics; incomplete token totals are hidden. Tokens come from provider usage, while result sizes are bytes; these are different measurements.
 
-The default theme is paper with ink-blue text. Ask Q to change colors or answer font through `ui.setTheme`; changes belong to that chat. To preview source UI changes, run `bun run preview:scene` and open `http://127.0.0.1:4317`.
+The default theme is paper with ink-blue text. Ask Q to change colors or answer font through `ui.setTheme`; changes belong to that chat. Use the [checkout preview](TESTING.md#preview-and-inspect) to inspect UI changes.

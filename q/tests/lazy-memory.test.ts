@@ -7,7 +7,9 @@ test("replaying large audit history does not retain another serialized copy", as
   const child = Bun.spawn(
     [
       process.execPath,
-      fileURLToPath(new URL("../probe/nanocode/memory.ts", import.meta.url)),
+      fileURLToPath(
+        new URL("./fixtures/saved-results-memory.ts", import.meta.url),
+      ),
     ],
     { stdout: "pipe", stderr: "pipe" },
   );

@@ -17,7 +17,7 @@ test('the Run panel is gone: nothing mounts it and its module is removed (the us
   expect(terminalJs).not.toContain("context-inspector");
 });
 
-import { runCallLabel } from "../scene/context-metrics.js";
+import { runCallLabel } from "./fixtures/context-metrics.js";
 import { terminalStep, withTerminal } from "./terminal-dom.js";
 
 const template = await Bun.file(

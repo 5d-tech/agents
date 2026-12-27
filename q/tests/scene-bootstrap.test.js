@@ -1,11 +1,11 @@
 // Real reducer and snapshot transport; synthetic history models Agency's install sequence cutoff.
 import { expect, test } from "bun:test";
-import { contextMetrics } from "../scene/context-metrics.js";
 import {
   createTerminalState,
   reduceEvent,
   snapshotHistory,
 } from "../scene/terminal.js";
+import { contextMetrics } from "./fixtures/context-metrics.js";
 
 test("replacement restores current prompt and lifetime totals before post-install answers arrive", () => {
   let sequence = 0;

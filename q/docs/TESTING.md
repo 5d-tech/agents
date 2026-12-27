@@ -20,18 +20,22 @@ Tests use real Bun processes, Portal sessions and loopback HTTP servers with syn
 | Model context or compaction | `tests/model-results.test.ts`, `tests/history.test.ts`, `tests/turn-memory.test.ts`, `tests/saved-restart.test.ts` |
 | Evidence or checkpoints | Tests named for saved results, result queries, workspace and recovery under `tests/` |
 | Worker/runtime behavior | Execution and integration tests under `tests/` |
-| Metrics or UI | `bun run preview:scene`, then a rendered desktop/mobile inspection (the Run panel and its `test:metrics-ui` probe were removed Dec 4, 2026) |
+| Metrics or UI | [Scene preview](#preview-and-inspect) from a Git checkout, then a desktop and phone inspection (the Run panel and its `test:metrics-ui` probe were removed Dec 4, 2026) |
 | Publication/file behavior | Hosted release check; local helpers cannot prove a hosted download works |
 
 A test preload ([bunfig.toml](../bunfig.toml), [tests/preload.ts](../tests/preload.ts)) gives each test worker its own `TMPDIR` folder and empties it after every test file: under `bun test` a worker's `exit` hooks never run, and one run used to leave 245 MB of temp folders. A run leaves only a few empty folders, which the next run removes. Check it with `TMPDIR=<empty folder> bun run test` and `du -sh <empty folder>`.
 
-Use `bun run test` for the regression suite. The optional mutation scripts in `scripts/` edit source files in place. Some of their search strings no longer match the source, so both scripts can stop before they run all their checks. To prove a new regression test, temporarily undo the fix, run that test alone and verify that it fails for the expected reason. Restore the fix before running the suite.
+Use `bun run test` for the regression suite. The isolated-process memory test uses [a synthetic replay fixture](../tests/fixtures/saved-results-memory.ts). To prove a new regression test, temporarily undo the fix, run that test alone and verify that it fails for the expected reason. Restore the fix before running the suite. The Git checkout also has `scripts/mutate.ts` for optional fault injection. It edits source in place and restores it after each check.
 
 ## Preview and inspect
 
+Run the preview from the `q/` directory in a Git checkout.
+
 ```sh
-bun run preview:scene
+bun scripts/preview-scene.ts
 ```
+
+The preview and mutation scripts are available only in the Git checkout.
 
 Open `http://127.0.0.1:4317`. The preview uses synthetic events and deliberately has no replacement composer. Inspect desktop and phone widths, expanded/collapsed work, errors, missing usage, and long outputs.
 
@@ -79,7 +83,7 @@ bun run pack
 aex check q.axe
 ```
 
-Extract the candidate into a fresh directory. Confirm source/docs/assets are present, private files absent, and a clean install/typecheck/build works. Inspect [agent.json](../agent.json)'s `files` allowlist; do not add broad patterns that capture local sessions or secrets.
+Extract the candidate into a fresh directory. Confirm source/docs/assets are present, private files absent, and a clean install/typecheck/build works. The bundle includes both runtime entrypoints, editable source, tests and the built scene needed for fork review before rebuilding. Local builds also produce source maps. Inspect the `files` allowlist in [agent.json](../agent.json) before packing.
 
 When you intend to publish:
 

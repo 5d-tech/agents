@@ -1,7 +1,7 @@
 // Real event reducer and metrics: replay, missing telemetry, queue/approval states, failures, and clipped history.
 import { expect, test } from "bun:test";
-import { contextMetrics } from "../scene/context-metrics.js";
 import { createTerminalState, reduceEvent } from "../scene/terminal.js";
+import { contextMetrics } from "./fixtures/context-metrics.js";
 
 test("metrics replay observations without inventing missing measurements", () => {
   const state = createTerminalState();

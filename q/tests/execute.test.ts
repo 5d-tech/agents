@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { ChildProcess, type spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 // Real Bun subprocess integration: framed tool RPC, bounded output, deadlines and cancellation; synthetic tools only.
 import { fileURLToPath } from "node:url";
 import type { JsonObject } from "@portal-protocol/core/v1";
@@ -9,7 +11,7 @@ import { z } from "zod";
 import { limits } from "../src/config.ts";
 import { execute } from "../src/execute.ts";
 import { callRuntime } from "../src/runtime.ts";
-import { NotDispatchedError } from "../src/wire";
+import { encode, NotDispatchedError } from "../src/wire";
 import { runtimeFixture } from "./runtime-fixture.ts";
 import { readJsonRecord, readWire, readWireArray } from "./wire-fixture.ts";
 
@@ -368,47 +370,96 @@ test.each([
   }
 });
 
+/** Receives the start frame and delivers a real read request without subprocess startup. */
+function readingWorker(stopped: Promise<void>) {
+  const child = new ChildProcess();
+  const input = new PassThrough();
+  const replies = new PassThrough();
+  Object.defineProperties(child, {
+    stdout: { value: new PassThrough() },
+    stderr: { value: new PassThrough() },
+    stdio: { value: [null, null, null, input, replies] },
+  });
+  input.once("data", () => {
+    replies.emit(
+      "data",
+      encode(
+        { type: "saved_result", id: 1, name: "read", args: { id: "x" } },
+        limits.frameBytes,
+      ),
+    );
+  });
+  void stopped.then(() => child.emit("close", null, null));
+  return child;
+}
+
 test.each([
   "cancel",
   "timeout",
   "worker-exit",
 ])("late retrieval after %s never increments admitted-byte telemetry", async (mode) => {
   const controller = new AbortController();
-  let startedResolve!: () => void,
-    release!: () => void,
-    finishedResolve!: () => void;
-  const started = new Promise<void>((r) => (startedResolve = r)),
-    blocked = new Promise<void>((r) => (release = r)),
-    finished = new Promise<void>((r) => (finishedResolve = r));
+  const started = Promise.withResolvers<AbortSignal>();
+  const blocked = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
+  const stopped = Promise.withResolvers<void>();
   const observed: number[] = [];
+
+  // A slow worker used to miss the timeout before it could request the read.
+  // SAFETY: execute uses the five-entry stdio layout that readingWorker supplies.
+  const spawnReader = (() => readingWorker(stopped.promise)) as typeof spawn;
   const task = execute(
     mode === "worker-exit"
       ? 'results.read({id:"x"});setTimeout(()=>process.exit(0),30);await new Promise(()=>{});'
       : 'return await results.read({id:"x"});',
     {
       ...opts(),
+      spawn: mode === "timeout" ? spawnReader : undefined,
       signal: controller.signal,
       limits: { ...limits, executionMs: mode === "timeout" ? 300 : 3000 },
-      retrieve: async () => {
-        startedResolve();
-        await blocked;
-        finishedResolve();
+      retrieve: async (_name, _args, signal) => {
+        if (mode === "timeout")
+          signal.addEventListener("abort", () => stopped.resolve(), {
+            once: true,
+          });
+        started.resolve(signal);
+        await blocked.promise;
+        finished.resolve();
         return { text: "late é🦊" };
       },
       retrieved: (_name, bytes) => observed.push(bytes),
     },
   );
-  await started;
-  if (mode === "cancel") controller.abort();
-  const result = await task;
-  expect(result.status).toBe(
-    mode === "cancel" ? "cancelled" : mode === "timeout" ? "timeout" : "error",
-  );
-  release();
-  await finished;
-  await Promise.resolve();
-  await Promise.resolve();
-  expect(observed).toEqual([]);
+  try {
+    const signal = await Promise.race([
+      started.promise,
+      task.then((result) => {
+        throw new Error(
+          `Execution ended before the read started (${result.status}): ${result.error}`,
+        );
+      }),
+    ]);
+    if (mode === "cancel") controller.abort();
+    const result = await task;
+    expect(result.status).toBe(
+      mode === "cancel"
+        ? "cancelled"
+        : mode === "timeout"
+          ? "timeout"
+          : "error",
+    );
+    expect(signal.aborted).toBe(true);
+    blocked.resolve();
+    await finished.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(observed).toEqual([]);
+  } finally {
+    controller.abort();
+    blocked.resolve();
+    stopped.resolve();
+    await task;
+  }
 }, 5000);
 
 test("parallel retrieval counts only read and search replies and matches exact Unicode JSON bytes", async () => {

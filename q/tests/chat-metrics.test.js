@@ -1,8 +1,8 @@
 // Real reducer with synthetic timestamps: chat totals survive UI eviction, duplicate replay, and late outcomes.
 // No provider calls; pins independent counts, deduped saved bytes, working time excluding idle gaps.
 import { expect, test } from "bun:test";
-import { contextMetrics } from "../scene/context-metrics.js";
 import { createTerminalState, reduceEvent } from "../scene/terminal.js";
+import { contextMetrics } from "./fixtures/context-metrics.js";
 
 test("chat totals survive turn and row eviction and replay without double counting", () => {
   const state = createTerminalState(),

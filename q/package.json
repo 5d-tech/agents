@@ -1,6 +1,6 @@
 {
   "name": "q",
-  "version": "0.2.57",
+  "version": "0.2.59",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",
@@ -8,8 +8,7 @@
     "build": "bun scripts/build.ts",
     "test": "bun scripts/build-scene.ts && bun test tests --timeout=30000",
     "typecheck": "tsc --noEmit",
-    "pack": "bun run build && aex pack . --output q.axe",
-    "preview:scene": "bun scripts/build-scene.ts && bun probe/terminal-preview.ts"
+    "pack": "bun run build && aex pack . --output q.axe"
   },
   "dependencies": {
     "diff": "9.0.0",

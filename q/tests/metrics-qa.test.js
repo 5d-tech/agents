@@ -3,9 +3,9 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { AgentClient, createAgentServer } from "@portal-protocol/core/v1";
-import { contextMetrics } from "../scene/context-metrics.js";
 import { createTerminalState, reduceEvent } from "../scene/terminal.js";
 import { runTurn } from "../src/harness.ts";
+import { contextMetrics } from "./fixtures/context-metrics.js";
 import { runtimeFixture } from "./runtime-fixture.ts";
 
 for (const scenario of [

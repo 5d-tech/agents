@@ -1,7 +1,7 @@
 {
   "name": "q",
   "displayName": "Q",
-  "version": "0.2.57",
+  "version": "0.2.59",
   "manifestVersion": 1,
   "about": {
     "summary": "A hackable Bun harness for experimenting with code mode. Forks itself or any open Agency agent, right from the session."
@@ -11,18 +11,14 @@
     "icon": "icon.png"
   },
   "files": [
-    "dist/**",
+    "dist/server.js",
+    "dist/child.js",
     "src/**",
     "prompts/**",
     "scripts/build.ts",
     "scripts/build-scene.ts",
-    "scripts/mutate.ts",
-    "scripts/mutate-context.ts",
     "bunfig.toml",
     "tests/**",
-    "probe/README.md",
-    "probe/terminal-preview.ts",
-    "probe/nanocode/memory.ts",
     "vendor/**",
     "README.md",
     "package.json",
@@ -36,7 +32,6 @@
     "docs/PROMPT-DETAILS.md",
     "docs/HELPERS.md",
     "docs/TESTING.md",
-    "art/cover.png",
     "icon.png",
     "docs/REPEAT-CHECKS.md"
   ],

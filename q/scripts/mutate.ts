@@ -1,5 +1,7 @@
 // Targeted fault injection: each disabled harness protection must make its named integration test fail.
 // Source is restored after every run, including failures. Run with no other build/test process editing src/.
+// An unfiltered run stops at the first stale source pattern.
+// From q/, select a mutation by name substring with `bun scripts/mutate.ts "execution deadline"`.
 import { mkdir } from "node:fs/promises";
 
 const mutations = [

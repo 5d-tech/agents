@@ -5,6 +5,7 @@ import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { execute } from "../src/execute.ts";
 import { defaultTheme, themeAppearance, themePatch } from "../src/theme.ts";
+import { paperPalettes } from "./fixtures/preview-palettes.ts";
 
 test("theme patches retain other settings and reset to defaults", () => {
   const theme = themePatch({ accent: "#794c72", font: "serif" });
@@ -90,15 +91,7 @@ const ratio = (a: string, b: string) => {
   return (hi! + 0.05) / (lo! + 0.05);
 };
 test("muted text meets WCAG 4.5:1 on both the background and the surface, in the default and the preview light palettes, and the scene template carries the same default", async () => {
-  // The three paper variants are the preview's (probe/terminal-preview.ts); muted text is the dimmest text the scene draws.
-  const light = [
-    defaultTheme,
-    ...["#626158", "#5f6453", "#6a5e6c"].map((muted) => ({
-      ...defaultTheme,
-      muted,
-    })),
-  ];
-  for (const palette of light)
+  for (const palette of Object.values(paperPalettes))
     for (const ground of [palette.background, palette.surface])
       expect(
         ratio(palette.muted, ground),
@@ -108,11 +101,4 @@ test("muted text meets WCAG 4.5:1 on both the background and the surface, in the
     new URL("../scene/terminal.template", import.meta.url),
   ).text();
   expect(template).toContain(`--muted:${defaultTheme.muted};`);
-  const preview = await Bun.file(
-    new URL("../probe/terminal-preview.ts", import.meta.url),
-  ).text();
-  const previewMuted = [
-    ...preview.matchAll(/\bmuted\s*:\s*["'](#[\da-f]{6})["']/g),
-  ].map((match) => match[1]);
-  for (const { muted } of light) expect(previewMuted).toContain(muted);
 });

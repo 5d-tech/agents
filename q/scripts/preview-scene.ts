@@ -4,6 +4,8 @@ import type { JsonObject } from "@portal-protocol/core/v1";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { eventData, ForkRelay, sceneChunks } from "../src/fork-relay.ts";
+import { paperPalettes } from "../tests/fixtures/preview-palettes.ts";
+import "./build-scene.ts";
 
 const base = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
 const events: any[] = [];
@@ -189,38 +191,7 @@ const errorEvents = [
 ];
 const palettes = new Map(
   Object.entries({
-    paperGraphite: {
-      background: "#f5f1e8",
-      surface: "#ebe6db",
-      text: "#30312f",
-      muted: "#626158",
-      accent: "#8b482d",
-      font: "sans",
-    },
-    paperInk: {
-      background: "#f5f1e8",
-      surface: "#ebe6db",
-      text: "#26394b",
-      muted: "#56616a",
-      accent: "#245f92",
-      font: "sans",
-    },
-    paperOlive: {
-      background: "#f5f1e8",
-      surface: "#ebe6db",
-      text: "#343c30",
-      muted: "#5f6453",
-      accent: "#526536",
-      font: "sans",
-    },
-    paperAubergine: {
-      background: "#f5f1e8",
-      surface: "#ebe6db",
-      text: "#413442",
-      muted: "#6a5e6c",
-      accent: "#794c72",
-      font: "sans",
-    },
+    ...paperPalettes,
     amber: {
       background: "#151311",
       surface: "#1d1915",
@@ -978,7 +949,7 @@ function forkTestSample(kind: string, theme?: string) {
       };
       html = FORK_SCENE.replace("__FAIL__", "false")
         .replace("__SEND__", "false")
-        .replace("__EXTRA__", extras.rich);
+        .replace("__EXTRA__", extras.get("rich") ?? "");
       test = {
         outcome: "passed",
         ...base,
@@ -1313,7 +1284,10 @@ function liveSample(kind: string) {
       data: { sessionId, sceneId: "scene-1", index, count: parts.length, text },
     });
   });
-  const fe = [
+  type PreviewRelayEvent = Parameters<typeof eventData>[2] & {
+    sender?: JsonObject;
+  };
+  const fe: PreviewRelayEvent[] = [
     {
       sequence: 1,
       payload: {
@@ -1341,7 +1315,7 @@ function liveSample(kind: string) {
       payload: { type: "turnEnd", turnId: "t", stopReason: "endTurn" },
     },
   ];
-  const chat = [
+  const chat: PreviewRelayEvent[] = [
     {
       sequence: 1,
       sender: { kind: "system" },

@@ -10,7 +10,7 @@ import { ModelUsage } from "../src/usage.ts";
 
 const fold = (snaps) => snaps.reduce((u, d) => foldUsage(u, d), undefined);
 
-import { contextMetrics } from "../scene/context-metrics.js";
+import { contextMetrics } from "./fixtures/context-metrics.js";
 
 test("missing and invalid usage never becomes a zero total", async () => {
   for (const usage of [
