@@ -1,0 +1,451 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Q · code mode</title>
+<style>
+:root{color-scheme:light;--bg:#f5f1e8;--surface:#ebe6db;--ink:#26394b;--muted:#56616a;--line:color-mix(in srgb,var(--muted) 18%,var(--bg));--accent-line:color-mix(in srgb,var(--green) 45%,var(--bg));--scroll-thumb:color-mix(in srgb,var(--muted) 35%,var(--bg));--green:#245f92;--amber:#8a4b08;--red:#a52e35;--add:#277045;--del:var(--red);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+/* One gutter and one component padding at every width; one indent for text under the prompt; one reading column. */
+--pad:20px;--pad-s:4px;--indent:21px;--nest:var(--pad);--gap:8px;--col:600px;--ctl:44px;--band:calc(2 * var(--pad) + var(--ctl));--edge:max(var(--pad),calc(50vw - var(--col) / 2));
+--fw-strong:600;--fs-s:11px;--fs-m:12px;--fs-l:16px;--fs-input:16px;--lh:1.6;--r:6px;--r-lg:10px;--r-pill:999px;
+/* The test window's body copies an Agency session (measured on app.agency, Dec 4, 2026): its input text, line height and the radii of its scene card, input bar and send button. Used only under .fw-stage. */
+--ag-fs:14px;--ag-lh:20px;--ag-lh-s:16px;--ag-r:16px;--ag-r-s:8px;
+/* The test window's chat, also Agency's (Dec 4, 2026): its message line and the 2px corner by the speaker. */
+--ag-lh-m:24px;--ag-r-tail:2px;
+font:var(--fs-m)/var(--lh) var(--mono)}
+:root[data-scheme=dark]{--add:#7fc99a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+/* A fading band keeps scrolled text from showing behind the pinned controls. */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--band);background:linear-gradient(to bottom,var(--bg) 0,var(--bg) calc(var(--pad) + var(--ctl) + var(--pad-s)),transparent 100%);pointer-events:none;z-index:9}
+button,a{-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,[role=tabpanel]:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+[hidden]{display:none!important}
+#connection{flex-shrink:0;padding:var(--pad-s) var(--pad);font-size:var(--fs-s);color:var(--muted);display:flex;align-items:center;gap:8px}
+#connection:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--amber)}
+main{padding:var(--band) var(--pad) calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px));width:100%;flex:1;min-height:0;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;scrollbar-color:var(--scroll-thumb) var(--bg)}
+pre{font:inherit;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.muted{color:var(--muted)}
+
+/* Turn: the prompt owns the left edge; everything under it shares one indent. */
+.empty{max-width:var(--col);margin:var(--gap) auto 36px;padding-left:var(--indent)}
+.turn{max-width:var(--col);margin:0 auto;padding-bottom:var(--pad)}
+.turn+.turn{padding-top:var(--pad)}
+.turn>.work,.turn>.answer,.turn>.live-detail,.turn>.completion-note,.turn>.approval-note,.turn>.error-banner,.turn>.steering,.turn>.request-usage{margin-left:var(--indent);width:calc(100% - var(--indent))}
+/* The user's prompt reads at the answer's size (one 16px text size for both sides of the conversation), set apart by its weight and the green › in the margin;
+   its text starts where the answer's text starts. No bubble (the user: "i don't like the prompt bubble"). */
+.prompt{margin:0 0 var(--pad)}
+.prompt-body{position:relative;padding-left:var(--indent);font:var(--fs-l)/var(--lh) var(--sans)}
+.prompt pre{margin:0;color:var(--ink);font:inherit;font-weight:var(--fw-strong);white-space:pre-wrap;overflow-wrap:anywhere;max-width:72ch}
+.sigil{position:absolute;left:0;top:0;color:var(--green);font-weight:var(--fw-strong);white-space:nowrap}
+/* A long prompt folds to six lines with a fade; the toggle keeps the full text one click away. */
+.prompt-body[data-collapsed=true] pre{max-height:calc(6 * var(--lh) * 1em);overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 2.4em),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 2.4em),transparent)}
+.prompt-toggle{display:block;border:0;background:none;color:var(--green);padding:var(--pad-s) 0;min-height:28px;font-size:var(--fs-s)}
+.prompt-toggle:hover{color:var(--ink)}
+
+/* Work: one disclosure per turn. */
+.work{margin:0 0 var(--gap)}
+.work-toggle{width:100%;display:flex;align-items:center;gap:10px;padding:0;background:transparent;border:0;color:var(--muted);text-align:left;min-height:var(--ctl)}
+div.work-toggle{cursor:default}
+.work-status{font-size:var(--fs-s);overflow-wrap:break-word;word-break:normal;hyphens:manual}
+/* A label never breaks inside a word ("Partial" was wrapping to "Partia/l" at 375px): break-word wraps between words and only splits a word that cannot fit a line by itself. */
+.work-status:empty{display:none}
+.work-status.complete,.work-status.waiting{color:var(--muted)}
+.work-status.approval,.work-status.partial{color:var(--amber)}
+.work-status.failed{color:var(--red)}
+.work-status.running{color:var(--green)}
+.work-status.running::before{content:"";display:inline-block;width:5px;height:5px;margin-right:8px;border-radius:50%;background:currentColor;animation:work-pulse 1.8s ease-in-out infinite}
+@keyframes work-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.work-hint{font-size:var(--fs-s);color:var(--muted)}
+.work-toggle .receipt{margin:0;flex:0 1 auto;min-width:0}
+button.work-toggle:hover .receipt{color:var(--ink)}
+.summary-chevron{flex:none;font-size:var(--fs-m);color:var(--muted);transition:transform .2s ease}
+.work-toggle[aria-expanded=true]>.summary-chevron{transform:rotate(180deg)}
+.receipt{display:flex;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:var(--fs-s);row-gap:var(--gap)}
+/* Separators trail their item, so a wrapped line never starts with a stray dot. */
+.receipt>span:not(:first-child):not(:last-child)::after{content:"·";margin-left:8px;color:var(--muted)}
+.receipt>span:not(:first-child):not(:last-child){margin-right:8px}
+.receipt-dot{color:var(--green);margin-right:8px}
+.receipt-status{color:var(--amber);margin-right:8px}
+.cell-drawer{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s ease,opacity .18s ease}
+.drawer-inner{min-height:0;overflow:hidden}
+.work[data-open="true"]>.cell-drawer,.cell[data-open=true] .cell-drawer{grid-template-rows:1fr;opacity:1}
+.work-body{padding:var(--pad-s) 0}
+.activity{margin:var(--pad-s) 0 var(--gap)}
+.cell{margin:0 0 var(--gap)}
+.cell-toggle{border:0;background:transparent;width:100%;display:flex;align-items:flex-start;gap:var(--gap);text-align:left;padding:var(--pad-s) 0;min-height:28px;transition:color .15s}
+.cell-toggle:hover{color:var(--ink)}
+.activity-icon{display:grid;place-items:center;width:16px;flex-shrink:0;color:var(--muted)}
+.activity-icon.completed{color:var(--green)}
+.activity-icon.approval{color:var(--amber)}
+.activity-icon.failed{color:var(--red)}
+.cell-head{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--gap)}
+.cell-title{font-weight:var(--fw-strong);min-width:0;overflow-wrap:anywhere}
+.cell-meta{display:block;color:var(--muted);font-size:var(--fs-s)}
+.cell-toggle .cell-meta{display:inline;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cell-meta:not(:empty):before{content:"·";margin-right:8px}
+div.cell-meta:before{content:none}
+.chevron{flex:none;display:grid;place-items:center;width:16px;height:16px;line-height:1;font-size:var(--fs-m);color:var(--muted);transition:transform .22s ease}
+.cell[data-open=true] .chevron{transform:rotate(90deg)}
+.cell-live{margin:0 0 var(--gap) 8px;padding:0 0 0 var(--nest);border-left:1px solid var(--line);min-width:0}
+.cell-live-text{margin:0;padding:var(--pad-s);background:var(--bg);color:var(--muted);font-size:var(--fs-s);white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:hidden}
+.cell-live-note{color:var(--muted);font-size:var(--fs-s);padding:2px 0}
+.cell-panel{min-width:0;margin:0 0 var(--gap) 8px;padding:0 0 0 var(--nest);border-left:1px solid var(--line)}
+.code-content,.result-content{max-height:360px;overflow:auto;scrollbar-gutter:stable;padding:var(--pad-s);scrollbar-color:var(--scroll-thumb) var(--bg);tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Output keeps its lines, like a terminal: aligned columns stay aligned and a long line scrolls inside its own block (never the page). Input (code, arguments) wraps. */
+.result-content,.saved-preview{white-space:pre;overflow-wrap:normal;overflow-x:auto;overscroll-behavior-x:contain;max-width:100%}
+.code-content,.result-content,.saved-preview{--fade:color-mix(in srgb,var(--ink) 16%,transparent);background:linear-gradient(to right,var(--bg) 30%,transparent) left center/var(--pad) 100% no-repeat local,linear-gradient(to left,var(--bg) 30%,transparent) right center/var(--pad) 100% no-repeat local,linear-gradient(to bottom,var(--bg) 30%,transparent) center top/100% var(--pad) no-repeat local,linear-gradient(to top,var(--bg) 30%,transparent) center bottom/100% var(--pad) no-repeat local,linear-gradient(to right,var(--fade),transparent) left center/var(--gap) 100% no-repeat scroll,linear-gradient(to left,var(--fade),transparent) right center/var(--gap) 100% no-repeat scroll,linear-gradient(to bottom,var(--fade),transparent) center top/100% var(--gap) no-repeat scroll,linear-gradient(to top,var(--fade),transparent) center bottom/100% var(--gap) no-repeat scroll;background-color:var(--bg)}
+/* A block that scrolls shows a soft fade on each edge that has more content behind it (the cover layers hide the fade at the scroll ends), so a long line or a long output is never cut without a sign, even where the scrollbar is hidden. */
+.code-content{color:var(--ink)}
+.result-content{color:var(--muted)}
+/* Every scrolling text block fades at the edges that have more behind them (data-fade-x / data-fade-y, set by scene/scroll-fade.js): text is never cut without a sign. */
+[data-fade-x],[data-fade-y]{--fade-size:2.4em}
+[data-fade-x=end]{--mx:linear-gradient(to right,#000 calc(100% - var(--fade-size)),transparent)}
+[data-fade-x=start]{--mx:linear-gradient(to right,transparent,#000 var(--fade-size))}
+[data-fade-x=both]{--mx:linear-gradient(to right,transparent,#000 var(--fade-size),#000 calc(100% - var(--fade-size)),transparent)}
+[data-fade-y=end]{--my:linear-gradient(to bottom,#000 calc(100% - var(--fade-size)),transparent)}
+[data-fade-y=start]{--my:linear-gradient(to bottom,transparent,#000 var(--fade-size))}
+[data-fade-y=both]{--my:linear-gradient(to bottom,transparent,#000 var(--fade-size),#000 calc(100% - var(--fade-size)),transparent)}
+[data-fade-x],[data-fade-y]{-webkit-mask-image:var(--mx,linear-gradient(#000,#000)),var(--my,linear-gradient(#000,#000));mask-image:var(--mx,linear-gradient(#000,#000)),var(--my,linear-gradient(#000,#000));-webkit-mask-composite:source-in;mask-composite:intersect}
+.excerpt{margin:0 0 6px;min-width:0}
+.more-lines{border:0;background:none;color:var(--muted);font-style:italic;text-align:left;padding:var(--pad-s) 0;min-height:28px}
+.more-lines:hover{color:var(--ink)}
+.nested-calls{margin:var(--pad-s) 0}
+.nested-call{display:block;font-size:var(--fs-m);overflow-wrap:anywhere}
+.nested-call.pending{color:var(--amber)}
+.nested-call.approval,.approval-note{color:var(--amber)}
+.nested-call.failed,.failure-note,.error-banner{color:var(--red)}
+.approval-note,.failure-note{font-size:var(--fs-s);padding:0 0 var(--gap)}
+.call-heading{list-style:none;display:flex;align-items:baseline;gap:var(--gap);min-height:28px;padding:var(--pad-s) 0;cursor:pointer}
+.call-heading::-webkit-details-marker{display:none}
+.call-heading:focus-visible,.saved-inline summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.tool-name{font-weight:var(--fw-strong);color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.call-state{color:var(--muted);flex-shrink:0;white-space:nowrap}
+.tool-chevron{font-size:var(--fs-m);color:var(--muted);transition:transform .15s}
+.nested-call[open]>.call-heading>.tool-chevron{transform:rotate(180deg)}
+.tool-previews{margin:0 0 6px var(--nest)}
+.arguments{color:var(--muted);margin-bottom:var(--pad-s);white-space:pre-wrap;overflow-wrap:anywhere}
+.tool-output{margin-top:var(--pad-s)}
+.tool-output:before{content:"↳ ";color:var(--muted)}
+.tool-error{color:var(--red)}
+.saved-inline{color:var(--muted);margin:2px 0 6px}
+.saved-inline summary{cursor:pointer;min-height:28px;padding:var(--pad-s) 0}
+.saved-inline summary:hover{color:var(--ink)}
+.saved-entry{padding-left:var(--nest)}
+.saved-id{font:inherit;display:block;margin:2px 0;color:var(--green);overflow-wrap:anywhere}
+.saved-preview{overflow:auto;max-height:360px;padding:var(--pad-s);scrollbar-gutter:stable}
+.saved-preview a{color:var(--green);text-underline-offset:3px}
+.tool-previews .saved-inline{margin-bottom:0}
+.hljs-keyword,.hljs-literal{color:var(--amber)}
+.hljs-string,.hljs-attr{color:var(--green)}
+.hljs-number,.hljs-title{color:var(--ink)}
+.hljs-comment{color:var(--muted);font-style:italic}
+.progress{margin:var(--gap) 0}
+.progress .markdown{font:italic var(--fs-m)/var(--lh) var(--mono);color:var(--muted)}
+.live-detail{color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere;margin:0 0 var(--pad)}
+.completion-note{color:var(--amber);margin:var(--gap) 0}
+.turn[data-status=failed] .completion-note{color:var(--red)}
+.error-banner,.steering{border-left:2px solid currentColor;padding-left:var(--nest);margin:var(--pad) 0}
+.request-usage{font-size:var(--fs-s);color:var(--muted)}
+
+/* Answers: sans, one size; 55ch of this font is about 72 average characters per line. */
+.answer{margin-top:var(--gap)}
+.markdown,.fork-test-answer-text{font:var(--fs-l)/var(--lh) var(--sans);color:var(--ink);overflow-wrap:anywhere}
+.markdown>:first-child{margin-top:0}
+.markdown>:last-child{margin-bottom:0}
+.markdown :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6){max-width:55ch}
+.markdown h1,.markdown h2,.markdown h3,.markdown h4,.markdown h5,.markdown h6{color:var(--ink);font-size:var(--fs-l);font-weight:var(--fw-strong);margin:var(--pad) 0 var(--gap);text-wrap:balance}
+/* One size, so the step is space: the two top levels open a new section with a gutter more above them. */
+.markdown h1,.markdown h2{margin-top:calc(2 * var(--pad))}
+.markdown p,.markdown li{text-wrap:pretty}
+.markdown p{margin:var(--gap) 0}
+.markdown strong{font-weight:var(--fw-strong)}
+.markdown a{color:var(--green);text-decoration:underline;text-decoration-color:var(--accent-line);text-underline-offset:3px}
+.markdown a:hover{text-decoration-color:var(--green)}
+.markdown ul,.markdown ol{padding-left:var(--pad);margin:var(--gap) 0}
+.markdown li{padding-left:var(--pad-s);margin:var(--pad-s) 0}
+.markdown li p{margin:0}
+.markdown li::marker{color:var(--muted)}
+.markdown code{font:var(--fs-m)/var(--lh) var(--mono);color:var(--green);background:var(--surface);border-radius:var(--r);padding:var(--pad-s)}
+.markdown pre{padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);margin:var(--pad) 0;background:var(--surface);overflow:auto}
+.markdown pre code{padding:0;background:none;color:var(--ink)}
+.markdown blockquote{margin:var(--pad) 0;border-left:2px solid var(--accent-line);padding-left:var(--nest);color:var(--muted)}
+.markdown hr{border:0;border-top:1px solid var(--line);margin:var(--pad) 0}
+.table-scroll{overflow:auto;max-width:100%;margin:var(--pad) 0}
+.markdown table{border-collapse:collapse;min-width:100%;font-size:var(--fs-m)}
+.markdown th,.markdown td{border-bottom:1px solid var(--line);padding:calc(2 * var(--pad-s));text-align:left;vertical-align:top;min-width:100px}
+.markdown th{color:var(--muted);font-weight:400}
+.fork-introduction em{color:var(--green);font-style:italic}
+
+/* Pinned controls sit on the gutter, aligned to the column's right edge, over a fading band. */
+.fork-dock{position:fixed;top:var(--pad);right:var(--edge);z-index:11;margin:0;display:flex;flex-direction:column;align-items:flex-end}
+.fork-invite-toggle{display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--green);width:var(--ctl);height:var(--ctl);padding:0;border-radius:var(--r)}
+.fork-invite-toggle:disabled{opacity:.6}
+.context-body,.fork-invite{position:fixed;top:calc(var(--pad) + var(--ctl) + var(--gap));right:var(--edge);width:min(340px,calc(100vw - 2 * var(--pad)));max-height:calc(100dvh - var(--band) - var(--pad) - var(--scene-safe-area-inset-bottom, 0px));overflow:auto;margin:0;padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);box-shadow:0 12px 36px color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);animation:panel-in 160ms ease-out;transform-origin:top right}
+@keyframes panel-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.fork-pulse{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30;color:var(--green)}
+#new-activity{position:absolute;bottom:52px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-pill);padding:var(--pad-s);min-height:var(--ctl);min-width:160px;color:var(--green);z-index:2;white-space:nowrap}
+
+/* Cards: the box starts at the column edge and text inside sits on the indent. */
+.fork-review{margin:var(--pad) 0 var(--pad);padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);color:var(--ink);background:color-mix(in srgb,var(--surface) 35%,var(--bg))}
+.fork-review-header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:var(--fs-s)}
+.fork-review-tag{color:var(--muted)}
+.fork-review-tag-ready{color:var(--green)}
+.fork-review-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:var(--pad)}
+.diff-generated{margin-left:8px;color:var(--muted);font-size:var(--fs-s);font-style:italic}
+.fork-review-name{font-weight:var(--fw-strong);font-size:var(--fs-l);overflow-wrap:anywhere}
+.fork-review-version,.fork-review-address{color:var(--muted);font-size:var(--fs-s)}
+.fork-review-address{overflow-wrap:anywhere;margin-top:2px}
+.fork-review-summary{display:flex;align-items:baseline;gap:var(--gap);flex-wrap:wrap;margin-top:14px}
+.fork-review-separator{color:var(--muted)}
+.fork-review-access{color:var(--muted);margin:var(--pad-s) 0 12px;font-size:var(--fs-s)}
+.fork-review-artifact{color:var(--muted);font-size:var(--fs-s);margin:0 0 var(--pad)}
+.fork-review-artifact summary{cursor:pointer}
+.fork-review-artifact p{margin:6px 0;overflow-wrap:anywhere}
+.fork-review-hash{font-size:var(--fs-s);color:var(--muted);overflow-wrap:anywhere}
+.fork-review-changes{color:var(--muted);font-size:var(--fs-s);margin:var(--pad) 0 2px}
+.fork-review-diff{border-top:1px solid var(--line);padding-top:var(--gap)}
+.fork-review-diff summary{cursor:pointer;min-height:28px;overflow-wrap:anywhere}
+.fork-review-next{border-top:1px solid var(--line);padding-top:var(--pad);margin:var(--pad) 0 0;color:var(--muted);font-size:var(--fs-s)}
+.diff-counts{float:right;display:inline-flex;gap:var(--gap);margin-left:10px;font-size:var(--fs-s)}
+.diff-added{color:var(--add)}
+.diff-removed{color:var(--del)}
+.diff-lines{margin:var(--gap) 0 12px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:var(--fs-s)}
+.diff-line{display:grid;grid-template-columns:3ch 3ch 2ch minmax(0,1fr);padding:0 var(--pad-s);column-gap:var(--pad-s)}
+.diff-number{color:var(--muted);text-align:right;user-select:none}
+.diff-sign{text-align:center;user-select:none}
+.diff-text{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding:0;background:none}
+.diff-line.diff-added{background:color-mix(in srgb,var(--add) 9%,var(--bg))}
+.diff-line.diff-removed{background:color-mix(in srgb,var(--del) 9%,var(--bg))}
+.diff-hunk{background:color-mix(in srgb,var(--green) 7%,var(--bg));color:var(--muted)}
+.diff-hunk .diff-text,.diff-note .diff-text{grid-column:4}
+
+/* Nested fork test: Q's tokens and one padding token. State is always a label and a glyph as well as a color. */
+.fork-test{--state:var(--muted);color:var(--ink);min-width:0}
+.fork-test[data-state=running]{--state:var(--green)}
+.fork-test[data-state=failed],.fork-test[data-state=error]{--state:var(--red)}
+.fork-test[data-state=stopped],.fork-test[data-warn=true]{--state:var(--amber)}
+.fork-review .fork-test{margin:var(--pad) 0 0;padding:var(--pad) 0 0;border-top:1px solid var(--line)}
+.turn>.fork-test{margin:var(--pad) 0;padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);background:color-mix(in srgb,var(--surface) 35%,var(--bg))}
+.fork-test-head{display:flex;justify-content:space-between;align-items:center;gap:var(--gap) 12px;flex-wrap:wrap}
+.fork-test-title{color:var(--muted);font-size:var(--fs-s)}
+.fork-test-badge{display:inline-flex;align-items:center;gap:6px;color:var(--state);font-weight:var(--fw-strong);font-size:var(--fs-s);border:1px solid color-mix(in srgb,var(--state) 35%,var(--bg));border-radius:var(--r-pill);padding:var(--pad-s)}
+.fork-test-glyph{display:inline-block;min-width:1ch;text-align:center}
+.fork-test[data-state=running] .fork-test-badge .fork-test-glyph,.fork-test-prompt[data-status=running] .fork-test-glyph{animation:work-pulse 1.8s ease-in-out infinite}
+.fork-test-note,.fork-test-detail{margin:10px 0 0;color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
+.fork-test-isolation{margin:var(--pad-s) 0 0;color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
+.fork-test-isolation[data-isolation=none]{color:var(--amber)}
+.fork-test[data-warn=true] .fork-test-isolation{font-weight:var(--fw-strong)}
+.fork-test-prompts{list-style:none;margin:var(--pad) 0 0;padding:0}
+.fork-test-prompt{border-top:1px solid var(--line);padding:var(--pad) 0}
+.fork-test-prompt-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--muted);font-size:var(--fs-s)}
+.fork-test-prompt-status{display:inline-flex;gap:6px;white-space:nowrap}
+.fork-test-prompt[data-status=completed] .fork-test-prompt-status,.fork-test-prompt[data-status=running] .fork-test-prompt-status{color:var(--green)}
+.fork-test-prompt[data-status=errored] .fork-test-prompt-status{color:var(--red)}
+.fork-test-prompt[data-status=stopped] .fork-test-prompt-status{color:var(--amber)}
+.fork-test-prompt-text{margin-top:var(--pad-s);font-weight:var(--fw-strong);overflow-wrap:anywhere}
+.fork-test-expect,.fork-test-prompt-meta{margin-top:var(--pad-s);color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
+.fork-test-error-line{margin-top:6px;color:var(--red);font-size:var(--fs-s);overflow-wrap:anywhere}
+.fork-test-answer,.fork-test-captured,.fork-test-stderr{margin-top:var(--pad-s)}
+.fork-test-answer summary,.fork-test-captured summary,.fork-test-stderr summary{display:flex;align-items:center;min-height:var(--ctl);cursor:pointer;color:var(--muted)}
+.fork-test summary{gap:var(--gap);min-width:0}
+.fork-test-answer summary{list-style:none}
+.fork-test-answer summary::-webkit-details-marker,.fork-test-captured summary::-webkit-details-marker,.fork-test-stderr summary::-webkit-details-marker{display:none}
+.fork-test-chevron{display:inline-block;width:1ch;flex:none;color:var(--muted);transition:transform .15s}
+.fork-test-answer[open]>summary .fork-test-chevron,.fork-test-captured[open]>summary .fork-test-chevron,.fork-test-stderr[open]>summary .fork-test-chevron{transform:rotate(90deg)}
+.fork-test-answer-label{flex:none}
+.fork-test-answer-preview{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fs-s)/var(--lh) var(--sans);opacity:.8}
+.fork-test-answer[open] .fork-test-answer-preview{display:none}
+.fork-test-answer summary:hover,.fork-test-captured summary:hover,.fork-test-stderr summary:hover{color:var(--ink)}
+.fork-test summary:focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:var(--r)}
+.fork-test-answer-text{margin:0 0 var(--gap);padding-left:var(--nest);border-left:1px solid var(--line);white-space:pre-wrap}
+.fork-test-stderr pre{max-height:200px;overflow:auto;padding-left:var(--nest);border-left:1px solid var(--line);font-size:var(--fs-s);color:var(--muted)}
+.fork-test-totals{margin:0;padding-top:var(--pad);border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-s);font-variant-numeric:tabular-nums}
+.fork-test-frame{margin-top:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;min-width:0}
+.fork-test-frame-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--gap);min-height:var(--ctl);padding:0 0 0 var(--nest);background:var(--surface);border-bottom:1px solid var(--line);color:var(--muted);font-size:var(--fs-s)}
+.fork-test-frame-title{overflow-wrap:anywhere}
+.fork-test-expand{min-width:var(--ctl);min-height:var(--ctl);padding:var(--pad-s);border:0;background:transparent;color:var(--green);font-size:var(--fs-s)}
+.fork-test-expand:hover{color:var(--ink)}
+.fork-test-expand:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.fork-test-slot{height:340px;background:var(--bg)}
+.fork-test-slot[data-expanded=true]{height:min(80dvh,760px)}
+.fork-test-iframe{display:block;width:100%;height:100%;border:0;animation:frame-in .2s ease-out}
+@keyframes frame-in{from{opacity:0}to{opacity:1}}
+.fork-test-fallback{margin:0;padding:var(--pad);color:var(--muted);font-size:var(--fs-s)}
+.fork-test-capture{display:grid;gap:2px;padding:var(--pad-s) 0 var(--pad-s) var(--nest);margin-left:2px;border-left:1px solid var(--line);font-size:var(--fs-s)}
+.fork-test-capture code{font:inherit;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+.fork-test-capture-list{max-height:280px;overflow:auto;overscroll-behavior:contain}
+.fork-test-capture-name{color:var(--amber);margin-right:6px}
+.fork-test-page-errors{margin-top:var(--pad);padding-left:var(--nest);border-left:2px solid var(--red)}
+.fork-test-page-errors-title{color:var(--red);font-size:var(--fs-s);font-weight:var(--fw-strong)}
+.fork-test-page-errors .fork-test-capture-name{color:var(--red)}
+
+
+/* Live fork test window: one fixed layer outside the redraw tree (its iframe never reloads). One card, one border, one padding token on all four sides;
+   the page fills it under a single header row, and the composer is a quiet row under a hairline. */
+:root{--fw-h:min(72dvh,480px);--fw-cycle:1600ms;--fw-fade:240ms;--fw-open:180ms}
+.fork-window-slot{position:relative;height:var(--fw-h);margin:var(--pad) 0;scroll-margin-top:var(--band)}
+.fw-entry,.fw-exit{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fork-window[data-ring=true]{outline:2px solid var(--green);outline-offset:2px}
+/* A tested agent's question, asked by Q in its own chat above the window: borrow one of this chat's tools for this test session. Q's colours, not the agent's. */
+.fork-window-parked{display:flex;align-items:center;justify-content:space-between;gap:var(--gap);margin:var(--pad) 0;padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);color:var(--muted);font-size:var(--fs-s);background:color-mix(in srgb,var(--surface) 35%,var(--bg))}
+.fork-window{--state:var(--muted);position:fixed;z-index:8;display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);color:var(--ink);min-width:0;overflow:hidden;animation:fw-open var(--fw-open) ease-out}
+/* The card opens to its height (the slot under it is already full size, so the transcript's scroll position never moves). It restarts only when the card is shown again. */
+@keyframes fw-open{from{opacity:0;clip-path:inset(0 0 calc(100% - var(--ctl)) 0)}}
+.fork-window[data-state=ready],.fork-window[data-state=busy]{--state:var(--green)}
+.fork-window[data-state=stopped]{--state:var(--amber)}
+.fork-window[data-mode=docked]{left:var(--fw-x);top:var(--fw-y);width:var(--fw-w);height:var(--fw-h)}
+.fork-window[data-mode=docked][data-offscreen=true]{visibility:hidden}
+.fork-window[data-mode=expanded]{top:var(--fw-top,var(--band));left:var(--pad);right:var(--pad);bottom:calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px))}
+.fork-window[data-mode=minimized]{--fw-scale:.3;z-index:10;gap:var(--pad-s);padding:var(--pad);right:var(--pad);bottom:calc(var(--pad) + var(--scene-safe-area-inset-bottom, 0px));width:min(420px,calc(100vw - 2 * var(--pad)));box-shadow:0 8px 24px color-mix(in srgb,var(--ink) 18%,transparent),0 1px 3px color-mix(in srgb,var(--ink) 14%,transparent)}
+.fork-window[data-mode=minimized] :is(.fw-composer,.fw-foot){display:none}
+.fork-window[data-mode=minimized] .fw-stage{margin:0;padding:0;background:none}
+.fork-window[data-mode=minimized] .fw-body{border-radius:var(--r)}
+.fork-window[data-mode=minimized] .fw-body{flex:none;aspect-ratio:16/10}
+.fork-window[data-mode=minimized] .fw-iframe{position:absolute;top:0;left:0;width:calc(100% / var(--fw-scale));height:calc(100% / var(--fw-scale));transform:scale(var(--fw-scale));transform-origin:0 0;pointer-events:none}
+.fw-preview-hit{display:none}
+.fork-window[data-mode=minimized] .fw-preview-hit{display:block;position:absolute;inset:0;z-index:2;width:100%;border:0;background:transparent;cursor:pointer}
+.fork-window[data-mode=minimized] .fw-grip{cursor:grab;touch-action:none}
+/* Header: a dot, the name, the muted spend; amber marks only when they matter. Two text styles. */
+.fw-head{display:flex;align-items:center;justify-content:space-between;gap:var(--gap)}
+.fw-grip{display:flex;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:var(--gap);min-width:0}
+.fw-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--state)}
+.fork-window[data-state=booting] .fw-dot,.fork-window[data-state=starting] .fw-dot,.fork-window[data-state=busy] .fw-dot{animation:work-pulse 1.8s ease-in-out infinite}
+.fw-name{font-weight:var(--fw-strong);min-width:0;overflow-wrap:anywhere}
+/* Minimized: the name is never clipped; the state and spend wrap under it when the card is narrow. */
+.fw-spend,.fw-stale,.fw-isolation{font-size:var(--fs-s);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fw-spend{color:var(--muted)}
+.fw-stale,.fw-isolation{color:var(--amber);font-weight:var(--fw-strong)}
+.fw-state{font-size:var(--fs-s);color:var(--state);font-weight:var(--fw-strong);white-space:nowrap}
+.fw-say{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-s);color:var(--muted);white-space:nowrap}
+.fw-say[data-tone=warn]{color:var(--amber)}
+.fw-say[data-tone=error]{color:var(--red)}
+.fw-actions{display:flex;flex:none;gap:var(--gap)}
+.fw-btn{white-space:nowrap}
+.fw-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r);background:transparent;color:var(--muted)}
+.fw-icon:hover:not(:disabled){color:var(--ink)}
+.fw-icon:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+/* Agency's focused input shows only the caret: no outline, border change or shadow (measured on app.agency, Dec 4, 2026). */
+.fw-input:focus,.fw-input:focus-visible{outline:none}
+.fw-icon:disabled{opacity:.4;cursor:default}
+.fw-end{width:auto;gap:var(--pad-s);padding:var(--pad-s);font:inherit;font-size:var(--fs-s);white-space:nowrap}
+.fw-end[data-armed=true]:not(:disabled){color:var(--bg);background:var(--red);font-weight:var(--fw-strong)}
+.fw-move{cursor:grab;touch-action:none}
+.fw-end[data-kind=stop]:is(:hover,:focus-visible):not(:disabled){color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.fw-cancel{flex:none;min-height:28px;padding:var(--pad-s);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--green);font-size:var(--fs-s)}
+/* The page: borderless, filling the card under the header. The boot animation stands in until it is revealed. */
+.fw-body{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+.fw-iframe{display:block;width:100%;height:100%;border:0;transition:opacity var(--fw-fade) ease}
+.fork-window[data-boot] .fw-iframe{opacity:0}
+.fork-window[data-boot=reveal] .fw-iframe{opacity:1}
+.fw-boot{position:absolute;inset:0;z-index:1;display:flex;align-items:flex-end;justify-content:center;padding:var(--pad);color:var(--green);pointer-events:none}
+.fw-strands{position:absolute;inset:var(--pad) var(--pad) calc(var(--pad) + 2em);width:calc(100% - 2 * var(--pad));height:calc(100% - 2 * var(--pad) - 2em);transition:opacity var(--fw-fade) ease}
+.fw-strand{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transform-box:fill-box;transform-origin:center;animation:fw-draw var(--fw-cycle) cubic-bezier(.3,0,.25,1) infinite;animation-delay:calc(var(--i) * 36ms)}
+/* Each strand draws in 200 ms (12.5% of the loop), 36 ms after the one before: at any moment all but a few are complete, tapered strands, so the figure never shows a cut edge. */
+@keyframes fw-draw{0%{stroke-dashoffset:1;opacity:0}3%{opacity:.3}12.5%{stroke-dashoffset:0;opacity:.3}85%{stroke-dashoffset:0;opacity:.3}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes fw-converge{from{stroke-dashoffset:0;opacity:.3;transform:scaleY(1)}to{stroke-dashoffset:0;opacity:0;transform:scaleY(.7)}}
+.fw-boot[data-state=reveal] .fw-strand{animation:fw-converge var(--fw-fade) ease forwards}
+.fw-boot[data-state=reveal] .fw-phase{opacity:0;transition:opacity var(--fw-fade) ease}
+.fw-boot[data-state=fail]{align-items:center}
+.fw-boot[data-state=fail] .fw-strands{opacity:0}
+.fw-boot[data-state=fail] .fw-strand{animation-play-state:paused}
+.fw-phase{position:relative;margin:0;color:var(--muted);font-size:var(--fs-s);text-align:center;overflow-wrap:anywhere}
+.fw-boot[data-state=fail] .fw-phase{color:var(--amber)}
+.fw-empty{margin:0;padding:var(--pad);color:var(--ag-muted);font-size:var(--fs-s)}
+/* Below the header the window is an Agency session, in Agency's own colours (light and dark, as Agency itself follows the scheme): its page background, the
+   scene card, the input bar that overlaps the card's lower edge, and the footer row with the disclaimer. Nothing else is drawn here. */
+.fork-window{--ag-page:#f4f1ea;--ag-card:#fbf9f4;--ag-ink:#1a1714;--ag-muted:#6f675b;--ag-quiet:#787064;--ag-tool:#4a443b;--ag-hint:#675f53;--ag-line:rgba(26,23,20,.12);--ag-bubble:#eae5da;--ag-you:linear-gradient(135deg,#1a1714,#3a352f);--ag-you-ink:#fff;--ag-lift:0 1px 1px rgba(26,23,20,.05),0 1px 3px rgba(26,23,20,.08);--ag-font:"Rubik Variable",Rubik,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+@media(prefers-color-scheme:dark){.fork-window{--ag-page:#121110;--ag-card:#1c1a18;--ag-ink:#f4f1ea;--ag-muted:#a39b8d;--ag-quiet:#8e8678;--ag-tool:#d9d3c7;--ag-hint:#a39b8d;--ag-line:rgba(244,241,234,.12);--ag-bubble:#2b2825;--ag-you:linear-gradient(135deg,#f4f1ea,#ddd8ce);--ag-you-ink:#121110;--ag-lift:0 1px 1px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.4)}}
+.fw-stage{position:relative;display:flex;flex:1 1 auto;flex-direction:column;min-height:0;margin:0 calc(-1 * var(--pad)) calc(-1 * var(--pad));padding:var(--gap) var(--gap) 0;background:var(--ag-page);color:var(--ag-ink);font-family:var(--ag-font)}
+.fw-stage .fw-body{border-radius:var(--ag-r);background:var(--ag-card)}
+/* The fork's chat, as Agency draws one (measured on app.agency, Dec 4, 2026, light and dark): 14/24px text in 12px 16px bubbles at most 72% wide, 20px apart;
+   yours on the right in Agency's gradient with a 2px lower-right corner, the agent's on the left after a 32px avatar 12px away, its lower-left corner 2px;
+   tool rows 12px, 24px high, in line with the agent's bubbles. It fills the card when the fork has no page; with a page it opens beside it when expanded. */
+.fw-chat{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;gap:20px;overflow-y:auto;padding:var(--pad) max(16px,calc((100% - 800px) / 2)) 40px;background:var(--ag-card);color:var(--ag-ink);font-size:var(--ag-fs);line-height:var(--ag-lh-m)}
+.fork-window[data-mode=expanded][data-chat=open] .fw-chat{left:auto;width:min(380px,45%);padding-inline:16px;border-left:1px solid var(--ag-line)}
+.fork-window[data-mode=expanded][data-chat=open] .fw-iframe{width:calc(100% - min(380px,45%))}
+.fw-msg{max-width:72%;padding:12px 16px;overflow-wrap:anywhere;box-shadow:var(--ag-lift)}
+.fw-msg-user{align-self:flex-end;border-radius:var(--ag-r);border-bottom-right-radius:var(--ag-r-tail);background:var(--ag-you);color:var(--ag-you-ink);white-space:pre-wrap}
+.fw-msg-row{display:flex;align-items:flex-end;gap:12px}
+.fw-msg-agent{border-radius:var(--ag-r);border-bottom-left-radius:var(--ag-r-tail);background:var(--ag-bubble)}
+.fw-msg-agent>:first-child{margin-top:0}.fw-msg-agent>:last-child{margin-bottom:0}
+.fw-avatar{flex:none;width:32px;height:32px;border-radius:var(--r-pill);background:var(--ag-line)}
+.fw-tool{display:flex;align-items:center;gap:var(--gap);min-height:24px;margin-left:44px;color:var(--ag-tool);font-size:var(--fs-m);line-height:var(--ag-lh-s)}
+.fw-tool-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fw-tool-state{flex:none;color:var(--ag-muted)}
+.fw-tool[data-status=failed] .fw-tool-state{color:var(--red)}
+.fw-chat-error{margin-left:44px;color:var(--red);font-size:var(--fs-m);line-height:var(--ag-lh-s)}
+.fw-chat-note{margin:0;color:var(--ag-muted);font-size:var(--fs-m);line-height:var(--ag-lh-s);text-align:center}
+.fw-working{display:flex;gap:4px;margin-left:44px;padding:var(--gap) 0}
+.fw-working[hidden]{display:none}
+.fw-working span{width:6px;height:6px;border-radius:var(--r-pill);background:var(--ag-muted);animation:work-pulse 1.4s ease-in-out infinite}
+.fw-working span:nth-child(2){animation-delay:.2s}.fw-working span:nth-child(3){animation-delay:.4s}
+/* Sizes are Agency's, measured element by element: a 44px bar (4px padding, 1px border, 34px row), items centred 8px apart, the 38px Add overhanging its 34px row.
+   A wrapped draft puts the controls at the top beside the first line, and a taller bar rises over the card by its extra height (--fw-rise), as Agency's does. */
+.fw-composer{position:relative;z-index:3;display:flex;flex:none;align-items:center;gap:var(--gap);margin-top:calc(-21px - var(--fw-rise, 0px));padding:var(--pad-s);border:1px solid var(--ag-line);border-radius:var(--ag-r);background:var(--ag-card)}
+.fw-composer[data-wraps=true]{align-items:flex-start}
+/* Agency caps its input bar and the disclaimer row under it at 800px, centred under the full-width scene card (measured on app.agency at 1600px, Dec 4, 2026). */
+:is(.fw-composer,.fw-foot){width:100%;max-width:800px;align-self:center}
+/* Agency's row of attached files above the bar (chat-files/components/ComposerFileParts.tsx): chips 6px apart, a paperclip, the name over its caption, a round remove. */
+.fw-files{position:absolute;left:0;right:0;bottom:calc(100% + 6px);display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.fw-files[hidden],.fw-picker{display:none}
+.fw-file{display:flex;align-items:center;gap:6px;max-width:260px;padding:var(--pad-s) var(--pad-s) var(--pad-s) var(--gap);border:1px solid var(--ag-line);border-radius:var(--r-lg);background:var(--ag-card);color:var(--ag-ink)}
+.fw-file[data-state=failed]{border-color:var(--red)}
+.fw-file-icon{display:inline-flex;flex:none;color:var(--ag-tool)}
+.fw-file-text{display:flex;flex-direction:column;min-width:0;font-size:var(--fs-m);line-height:var(--ag-lh-s)}
+.fw-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--fw-strong)}
+.fw-file-caption{color:var(--ag-hint)}
+.fw-file-remove{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ag-quiet);cursor:pointer}
+.fw-file-remove:hover{background:var(--ag-line)}
+.fw-input{flex:1 1 auto;min-width:0;field-sizing:content;min-height:34px;max-height:116px;overflow-y:auto;margin:0;padding:7px 0;border:0;outline:0;resize:none;background:transparent;color:var(--ag-ink);font-family:inherit;font-size:var(--ag-fs);line-height:var(--ag-lh)}
+.fw-input::placeholder{color:var(--ag-hint)}
+.fw-input:disabled{cursor:default}
+.fw-tools{display:flex;flex:none;align-items:center;height:34px}
+.fw-ag{display:inline-flex;flex:none;align-items:center;justify-content:center;padding:0;border:0;background:transparent;cursor:pointer}
+.fw-add{width:38px;height:38px;margin:-2px 0;border-radius:var(--r-pill);color:var(--ag-tool)}
+.fw-dictate{width:32px;height:32px;border-radius:var(--r-pill);color:var(--ag-quiet)}
+.fw-send{width:32px;height:32px;border-radius:var(--ag-r-s);color:var(--ag-quiet)}
+.fw-send:not(:disabled){color:var(--ag-ink)}
+.fw-ag:disabled{cursor:default}
+.fw-ag:focus-visible{outline:2px solid var(--ag-ink);outline-offset:1px}
+.fw-foot{display:flex;flex:none;align-items:center;justify-content:space-between;gap:16px;height:38px;color:var(--ag-muted);font-size:var(--fs-m);line-height:var(--ag-lh-s)}
+.fw-disclaimer{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fork-window[data-boot=fail] .fw-iframe{opacity:0}
+@media(max-width:600px){:root{--fs-l:15px;--indent:0px;--nest:calc(var(--pad) / 2);--fw-h:min(80dvh,560px)}
+.sigil{position:static;float:left;margin-right:.6em}
+.prompt-body{padding-left:0}
+.cell-panel{margin-left:0}
+.work-toggle{gap:var(--gap)}
+.saved-entry{padding-left:var(--nest)}
+.code-content,.result-content,.nested-call{font-size:var(--fs-s)}
+.call-heading{gap:6px}
+.call-state{width:auto}
+.fork-test-slot{height:300px}
+
+.fork-window[data-mode=minimized]{width:calc(100vw - 2 * var(--pad))}
+/* On a phone the actions drop under the title row when they do not fit beside it (an armed "Confirm stop" is wide), so nothing wraps into a stray dot. */
+.fw-head{flex-wrap:wrap}
+.fw-actions{margin-left:auto}
+.fork-window[data-mode=minimized] .fw-body{display:none}
+.fork-window[data-mode=minimized] .fw-head{min-height:var(--ctl)}
+.fork-window[data-mode=minimized] :is(.fw-spend){display:inline}
+/* On a phone the title gets the room: the drag dots leave the screen (the whole header drags) but stay reachable by keyboard focus. */
+.fork-window[data-mode=minimized] .fw-stale{display:none}
+.fork-test-prompt-head{flex-wrap:wrap;gap:2px 12px}
+}
+@media(pointer:coarse){.fw-input{font-size:var(--fs-input)}
+.fw-icon{width:var(--ctl);height:var(--ctl)}
+.fw-icon.fw-end{width:auto;min-width:var(--ctl)}
+.fw-cancel{min-height:var(--ctl);min-width:var(--ctl)}
+.fork-window[data-mode=minimized] .fw-move{display:none}
+.cell-toggle,.call-heading,summary,.more-lines,.context-minimize,.prompt-toggle{min-height:var(--ctl)}
+.context-minimize{min-width:var(--ctl)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}
+.work-status.running::before,.context-body,.fork-invite,.fork-test-iframe{animation:none}
+.fw-strands,.fork-window{animation:none}
+.fw-working span{animation:none}
+.fork-window .fw-dot{animation:none}
+.work-status.running::before{opacity:1}
+.fork-test[data-state=running] .fork-test-badge .fork-test-glyph,.fork-test-prompt[data-status=running] .fork-test-glyph{animation:none}
+}
+main>.cell-meta{max-width:var(--col);margin:0 auto var(--gap);padding-left:var(--indent)}
+
+</style></head><body><div id="connection" role="status" hidden></div><main id="terminal" aria-label="Q terminal output"></main><button id="new-activity" type="button" hidden>New activity ↓</button><script type="module">/* TERMINAL_SCRIPT */</script></body></html>

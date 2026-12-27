@@ -1,0 +1,29 @@
+{
+  "name": "q",
+  "version": "0.2.59",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "test": "bun scripts/build-scene.ts && bun test tests --timeout=30000",
+    "typecheck": "tsc --noEmit",
+    "pack": "bun run build && aex pack . --output q.axe"
+  },
+  "dependencies": {
+    "diff": "9.0.0",
+    "highlight.js": "11.11.1",
+    "marked": "17.0.1",
+    "zod": "4.4.3",
+    "@portal-protocol/core": "0.1.0",
+    "@axe-protocol/core": "0.1.0",
+    "@5d-tech/agent-core": "0.1.0",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.11",
+    "happy-dom": "21.0.4",
+    "typescript": "6.0.3"
+  },
+  "license": "Apache-2.0"
+}

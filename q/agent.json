@@ -1,0 +1,73 @@
+{
+  "name": "q",
+  "displayName": "Q",
+  "version": "0.2.59",
+  "manifestVersion": 1,
+  "about": {
+    "summary": "A hackable Bun harness for experimenting with code mode. Forks itself or any open Agency agent, right from the session."
+  },
+  "visuals": {
+    "creatorColor": "#5084b4",
+    "icon": "icon.png"
+  },
+  "files": [
+    "dist/server.js",
+    "dist/child.js",
+    "src/**",
+    "prompts/**",
+    "scripts/build.ts",
+    "scripts/build-scene.ts",
+    "bunfig.toml",
+    "tests/**",
+    "vendor/**",
+    "README.md",
+    "package.json",
+    "bun.lock",
+    "tsconfig.json",
+    ".bun-version",
+    "scene/**",
+    "docs/ARCHITECTURE.md",
+    "docs/FORKING.md",
+    "docs/FORK-TEST-RULES.md",
+    "docs/PROMPT-DETAILS.md",
+    "docs/HELPERS.md",
+    "docs/TESTING.md",
+    "icon.png",
+    "docs/REPEAT-CHECKS.md"
+  ],
+  "runtime": {
+    "model": {
+      "default": {
+        "type": "llm",
+        "recommended": ["anthropic/claude-sonnet-5.5"],
+        "capabilities": ["tool_use", "long_context", "vision"],
+        "optional": false
+      },
+      "memory": {
+        "type": "llm",
+        "recommended": ["anthropic/claude-haiku-5.5"],
+        "capabilities": [],
+        "optional": false
+      }
+    },
+    "memory": ["owned"],
+    "mcp": {
+      "agency": {
+        "type": "http",
+        "url": "https://app.agency/mcp",
+        "required": false,
+        "auth": "oauth"
+      }
+    },
+    "web": [],
+    "userSummary": [],
+    "pay": []
+  },
+  "network": "*",
+  "entrypoint": "bun dist/server.js",
+  "protocol": "agentrpc.v1",
+  "env": {
+    "target": "linux/amd64-glibc",
+    "requires": ["bun"]
+  }
+}
