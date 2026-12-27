@@ -1,4 +1,5 @@
-// Small helpers in src/fork.ts: surrogate-safe clipping and the build stamp.
+// Fork helper tests use real strings and temporary files. Clipping keeps valid text,
+// and changes to build scripts, configuration and embedded help invalidate the build stamp.
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -34,6 +35,25 @@ test("the build stamp changes when a build script, tsconfig or .bun-version chan
     expect(afterTs).not.toBe(afterScript);
     await writeFile(join(dir, ".bun-version"), "1.4.5");
     expect(await sourceStamp(dir)).not.toBe(afterTs);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  "FORK-TEST-RULES.md",
+  "FORKING.md",
+  "PROMPT-DETAILS.md",
+])("the build stamp changes when the embedded %s changes", async (name) => {
+  const dir = await mkdtemp(join(tmpdir(), "stamp-doc-"));
+  try {
+    await mkdir(join(dir, "docs"));
+    const path = join(dir, "docs", name);
+    await writeFile(path, "a");
+    const before = await sourceStamp(dir);
+    // Editing embedded help used to reuse a build containing the previous text.
+    await writeFile(path, "b");
+    expect(await sourceStamp(dir)).not.toBe(before);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

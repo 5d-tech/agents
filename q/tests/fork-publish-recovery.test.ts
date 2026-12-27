@@ -853,6 +853,18 @@ test("publishManifestIssues names each rule and passes a good manifest", () => {
   ).toContain("141");
 });
 
+test("publish review counts summary code points after trimming", () => {
+  // Review used to count each emoji as two characters and include outer spaces.
+  expect(
+    publishManifestIssues({ about: { summary: ` ${"😀".repeat(140)} ` } }),
+  ).toEqual([]);
+  expect(
+    publishManifestIssues({ about: { summary: ` ${"😀".repeat(141)} ` } }),
+  ).toEqual([
+    "agent.json: about.summary must be 140 characters or fewer (yours is 141). Shorten it with an edit, then review again.",
+  ]);
+});
+
 test("resume keeps hand edits made in the chat's earlier folder when the saved state moved on, and names the files; a clean stale folder is dropped", async () => {
   const f = await fixture();
   try {

@@ -472,6 +472,10 @@ export async function sourceStamp(dir: string): Promise<string> {
     "bun.lock",
     "tsconfig.json",
     ".bun-version",
+    // Embedded in the runtime by fork.ts and help-topics.ts.
+    "docs/FORK-TEST-RULES.md",
+    "docs/FORKING.md",
+    "docs/PROMPT-DETAILS.md",
   ])
     if (await Bun.file(join(dir, f)).exists()) names.push(f);
   const hash = createHash("sha256");
