@@ -304,3 +304,333 @@ export class ForkRelay {
     if (clipped) this.stats.clippedEvents++;
   }
 }
+
+// ---- scene bundles -------------------------------------------------------------------------------------------------------------
+// A scene sent as files (`entry` + `files`) loads its other files by relative URL, which Agency serves beside the entry document.
+// The nested frame is one srcdoc document whose policy loads only inline code, so a bundle is folded into one document here: classic
+// scripts and stylesheets become inline, images, fonts and media become `data:` URLs, and CSS `url()`/`@import` and static module
+// imports are rewritten the same way. A module's imports become `data:text/javascript` URLs, which the frame policy allows for scripts.
+
+/** Reads one of the fork's session files (a bundle file sent as a `files:` reference). */
+export type SessionFileReader = (
+  path: string,
+  sha256: string | undefined,
+) => Uint8Array | undefined;
+
+const BUNDLE_MIME: Record<string, string> = {
+  js: "text/javascript",
+  mjs: "text/javascript",
+  css: "text/css",
+  json: "application/json",
+  wasm: "application/wasm",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  ttf: "font/ttf",
+  otf: "font/otf",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+const mimeOf = (path: string) =>
+  BUNDLE_MIME[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ??
+  "application/octet-stream";
+const isModulePath = (path: string) => /\.m?js$/i.test(path);
+
+/** A bundle path named by `ref` relative to the folder of `from`, or undefined when `ref` is not a relative reference into the bundle. */
+function bundlePath(from: string, ref: string): string | undefined {
+  const clean = ref.trim().split(/[?#]/)[0] ?? "";
+  if (
+    !clean ||
+    /^[a-z][a-z0-9+.-]*:/i.test(clean) ||
+    clean.startsWith("//") ||
+    clean.startsWith("/")
+  )
+    return undefined;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(clean);
+  } catch {
+    return undefined;
+  }
+  const parts = from.split("/").slice(0, -1);
+  for (const seg of decoded.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      if (!parts.length) return undefined;
+      parts.pop();
+      continue;
+    }
+    parts.push(seg);
+  }
+  return parts.join("/");
+}
+
+const escapeScript = (js: string) => js.replace(/<\/(script)/gi, "<\\/$1");
+const escapeStyle = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1");
+const escapeAttr = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+/** True when a `setScene` payload is a bundle of more than the one inline entry document `scenePage` already shows. */
+export function isSceneBundle(payload: JsonObject): boolean {
+  if (isString(payload.html) || !isString(payload.entry)) return false;
+  const files = payload.files as Record<string, unknown> | undefined;
+  if (!files || typeof files !== "object") return false;
+  const entry = files[payload.entry as string] as
+    | { text?: unknown }
+    | undefined;
+  return (
+    Object.keys(files).length > 1 ||
+    (entry !== undefined && !isString(entry.text))
+  );
+}
+
+/**
+ * Fold a scene bundle into one HTML document. `read` supplies files sent as `files:` references.
+ * Returns `notShown` with the reason when the bundle cannot be folded (a missing file, a module loaded by a classic script tag).
+ */
+export function foldSceneBundle(
+  payload: JsonObject,
+  read: SessionFileReader,
+): { html?: string; fileAccess?: string[]; notShown?: string } {
+  const entry = String(payload.entry ?? "");
+  const files = (payload.files ?? {}) as Record<
+    string,
+    { text?: unknown; file?: unknown }
+  >;
+  const problems: string[] = [];
+  const cache = new Map<string, Uint8Array | undefined>();
+  const bytesOf = (path: string): Uint8Array | undefined => {
+    if (cache.has(path)) return cache.get(path);
+    const f = Object.hasOwn(files, path) ? files[path] : undefined;
+    let bytes: Uint8Array | undefined;
+    if (f && typeof f.text === "string")
+      bytes = new TextEncoder().encode(f.text);
+    else if (f && typeof f.file === "string" && f.file.startsWith("files:")) {
+      const rest = f.file.slice(6),
+        q = rest.indexOf("?");
+      let p: string | undefined;
+      try {
+        p = decodeURIComponent(q < 0 ? rest : rest.slice(0, q));
+      } catch {
+        p = undefined;
+      }
+      const sha =
+        q >= 0 && /^sha256=[0-9a-f]{64}$/.test(rest.slice(q + 1))
+          ? rest.slice(q + 8)
+          : undefined;
+      if (p !== undefined) bytes = read(p, sha);
+    }
+    cache.set(path, bytes);
+    return bytes;
+  };
+  const textOf = (path: string) => {
+    const b = bytesOf(path);
+    return b === undefined ? undefined : new TextDecoder().decode(b);
+  };
+  const dataUrl = (path: string, mime = mimeOf(path)) => {
+    const b = bytesOf(path);
+    return b === undefined
+      ? undefined
+      : `data:${mime};base64,${Buffer.from(b).toString("base64")}`;
+  };
+
+  // CSS: url(...) and @import of bundle files become data: URLs (stylesheets recursively).
+  const foldCss = (css: string, from: string, depth: number): string =>
+    css
+      .replace(
+        /@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?([^;]*);/gi,
+        (m, _q, ref: string) => {
+          const p = bundlePath(from, ref);
+          if (p === undefined || depth > 8) return m;
+          const text = textOf(p);
+          if (text === undefined) {
+            problems.push(p);
+            return m;
+          }
+          return `${foldCss(text, p, depth + 1)}\n`;
+        },
+      )
+      .replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (m, _q, ref: string) => {
+        const p = bundlePath(from, ref);
+        if (p === undefined) return m;
+        const url = dataUrl(p);
+        if (url === undefined) {
+          problems.push(p);
+          return m;
+        }
+        return `url("${url}")`;
+      });
+
+  // Modules: static and dynamic imports of bundle files become data: URLs of the folded module.
+  const modules = new Map<string, string>();
+  const foldModule = (path: string, stack: string[]): string | undefined => {
+    const done = modules.get(path);
+    if (done !== undefined) return done;
+    const src = textOf(path);
+    if (src === undefined) return undefined;
+    if (stack.includes(path)) return src; // a cycle: left as written
+    const rewrite = (m: string, pre: string, q: string, ref: string) => {
+      const p = bundlePath(path, ref);
+      if (p === undefined) return m;
+      const folded = isModulePath(p)
+        ? foldModule(p, [...stack, path])
+        : undefined;
+      const url =
+        folded !== undefined
+          ? `data:text/javascript;base64,${Buffer.from(folded).toString("base64")}`
+          : !isModulePath(p)
+            ? dataUrl(p)
+            : undefined;
+      if (url === undefined) {
+        problems.push(p);
+        return m;
+      }
+      return `${pre}${q}${url}${q}`;
+    };
+    const out = src
+      .replace(
+        /(\b(?:import|export)\s*(?:[^;"']*?\bfrom\s*)?)(["'])([^"'\n]+)\2/g,
+        rewrite,
+      )
+      .replace(/(\bimport\s*\(\s*)(["'])([^"'\n]+)\2/g, rewrite);
+    modules.set(path, out);
+    return out;
+  };
+
+  const entryHtml = textOf(entry);
+  if (entryHtml === undefined)
+    return {
+      notShown:
+        "The fork's page names an entry file it did not send, or sent as a file that could not be read.",
+    };
+
+  const attr = (tag: string, name: string): string | undefined => {
+    const m = new RegExp(
+      `\\s${name}\\s*=\\s*("[^"]*"|'[^']*'|[^\\s"'>]+)`,
+      "i",
+    ).exec(tag);
+    if (!m) return undefined;
+    const v = m[1] ?? "";
+    return /^["']/.test(v) ? v.slice(1, -1) : v;
+  };
+  let html = entryHtml.replace(
+    /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
+    (m, attrs: string, body: string) => {
+      const src = attr(`<script ${attrs}>`, "src");
+      const type = (attr(`<script ${attrs}>`, "type") ?? "").toLowerCase();
+      const module = type === "module";
+      if (src === undefined) {
+        if (!module) return m;
+        // An inline module may import bundle files.
+        const folded = body
+          .replace(
+            /(\b(?:import|export)\s*(?:[^;"']*?\bfrom\s*)?)(["'])([^"'\n]+)\2/g,
+            (mm, pre, q, ref) => modRef(entry, mm, pre, q, ref),
+          )
+          .replace(/(\bimport\s*\(\s*)(["'])([^"'\n]+)\2/g, (mm, pre, q, ref) =>
+            modRef(entry, mm, pre, q, ref),
+          );
+        return `<script${attrs}>${escapeScript(folded)}</script>`;
+      }
+      const p = bundlePath(entry, src);
+      if (p === undefined) return m;
+      const text = module ? foldModule(p, []) : textOf(p);
+      if (text === undefined) {
+        problems.push(p);
+        return m;
+      }
+      const kept = attrs.replace(
+        /\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/i,
+        "",
+      );
+      return `<script${kept}>${escapeScript(text)}</script>`;
+    },
+  );
+  function modRef(
+    from: string,
+    m: string,
+    pre: string,
+    q: string,
+    ref: string,
+  ) {
+    const p = bundlePath(from, ref);
+    if (p === undefined) return m;
+    const folded = isModulePath(p) ? foldModule(p, []) : undefined;
+    const url =
+      folded !== undefined
+        ? `data:text/javascript;base64,${Buffer.from(folded).toString("base64")}`
+        : !isModulePath(p)
+          ? dataUrl(p)
+          : undefined;
+    if (url === undefined) {
+      problems.push(p);
+      return m;
+    }
+    return `${pre}${q}${url}${q}`;
+  }
+  // Stylesheets.
+  html = html.replace(/<link\b[^>]*>/gi, (m) => {
+    const rel = (attr(m, "rel") ?? "").toLowerCase().split(/\s+/);
+    const href = attr(m, "href");
+    if (href === undefined) return m;
+    const p = bundlePath(entry, href);
+    if (p === undefined) return m;
+    if (rel.includes("stylesheet")) {
+      const css = textOf(p);
+      if (css === undefined) {
+        problems.push(p);
+        return m;
+      }
+      return `<style>${escapeStyle(foldCss(css, p, 0))}</style>`;
+    }
+    if (rel.includes("icon")) {
+      const url = dataUrl(p);
+      return url === undefined ? m : m.replace(href, url);
+    }
+    return m;
+  });
+  // Inline styles.
+  html = html.replace(
+    /<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi,
+    (_m, attrs: string, css: string) =>
+      `<style${attrs}>${escapeStyle(foldCss(css, entry, 0))}</style>`,
+  );
+  // Media and images.
+  html = html.replace(
+    /<(img|audio|video|source|track|input)\b[^>]*>/gi,
+    (m) => {
+      let out = m;
+      for (const name of ["src", "poster"]) {
+        const v = attr(m, name);
+        if (v === undefined) continue;
+        const p = bundlePath(entry, v);
+        if (p === undefined) continue;
+        const url = dataUrl(p);
+        if (url === undefined) {
+          problems.push(p);
+          continue;
+        }
+        out = out.replace(v, escapeAttr(url));
+      }
+      return out;
+    },
+  );
+  const access = Array.isArray(payload.fileAccess)
+    ? payload.fileAccess.filter((x): x is string => isString(x)).slice(0, 16)
+    : [];
+  if (problems.length)
+    return {
+      notShown: `The fork's page is a bundle whose file ${[...new Set(problems)].slice(0, 3).join(", ")} could not be read, so the test window cannot show it.`,
+    };
+  return { html, ...(access.length ? { fileAccess: access } : {}) };
+}

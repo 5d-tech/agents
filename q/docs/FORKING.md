@@ -259,6 +259,7 @@ A test starts the fork's built harness as a separate process and sends it prompt
 
 - Only the nested run is isolated. The fork's own `bun install`, `bun test`, typecheck and build commands, run by `review`, are not.
 - Only the fork's first `setScene` is shown.
+- Nested scenes show a single HTML page and, since 0.2.60, a scene sent as a bundle of files (`entry` plus `files`, including files sent as `files:` references to the agent's session files, as @agency/croaker does). The bundle is folded into one page: scripts and stylesheets are inlined, and images, fonts, media, CSS `url()`/`@import` and module imports become `data:` URLs. A file the page loads later from its own code by a relative URL (for example `fetch("data.json")`) is not served. A bundle whose file is missing or fails its pinned hash is not shown, and the window says why.
 - The frame stays alive across redraws with `moveBefore` (Chrome 133+). Without it, the page appears when the test ends rather than during it.
 - Agency's hosted web and iOS clients are unchecked: nested frames, `moveBefore` and the stop logic in a hosted guest have not been verified there. The broker's acceptance of relayed requests and its cost reporting were checked with a local `aex run` against app.agency.
 - A fork that writes files into its own folder during a test leaves them there; they are outside the bundle allowlist and not packed.

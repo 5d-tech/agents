@@ -191,7 +191,8 @@ test("files the user attached are not copied again, and a file over the copy lim
   await m.stop(view.sessionId, "user", "chat-5");
 });
 
-test("a page the window cannot show is named in the session's status, and its chat shows instead", async () => {
+// Dec 27, 2026: a page sent as a bundle of files (Croaker's index.html plus three.js) is folded into one page and shown, instead of falling back to the chat.
+test("a page sent as a bundle of files is folded into one page and shown in the window", async () => {
   const m = f.manager();
   const c = f.collector();
   m.setSink(c.sink, "chat-6");
@@ -199,8 +200,10 @@ test("a page the window cannot show is named in the session's status, and its ch
     ...f.params(0.2, { builtDir: f.multiPageDir }),
     chatId: "chat-6",
   });
-  expect(view.pageNotShown).toContain("2 files");
-  expect(c.customs.filter((x) => x.name === "q.forkScene")).toEqual([]);
+  expect(view.pageNotShown).toBeUndefined();
+  const chunks = c.customs.filter((x) => x.name === "q.forkScene");
+  expect(chunks.length).toBeGreaterThan(0);
+  expect(chunks.map((x) => x.data.text).join("")).toBe("<script>1</script>");
   await m.stop(view.sessionId, "user", "chat-6");
 });
 

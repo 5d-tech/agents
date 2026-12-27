@@ -68,3 +68,9 @@ aex check q.axe
 ```
 
 The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).
+
+## What's new in 0.2.60
+
+Nested test windows now show scenes that an agent sends as a bundle of files:
+
+- **Scene bundles in nested tests.** Some agents, such as @agency/croaker, send their scene as files (`entry` plus `files`) instead of one HTML page: a page plus its scripts, styles or images, which may be session files. Before, Q's nested test window showed only a one-file page, so such an agent appeared as its chat alone, even after it used its scene. Q now folds the bundle into one page before showing it: classic scripts and stylesheets are inlined, images, fonts and media become `data:` URLs, and CSS `url()`/`@import` and module imports are rewritten to match. A bundle whose file is missing or doesn't match its pinned hash is still reported as not shown, with the reason. Only the agent's first `setScene` is shown, as before, and a file that the page loads later from its own code by relative URL is not served.

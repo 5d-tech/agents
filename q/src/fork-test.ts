@@ -1,7 +1,7 @@
 // Nested fork host: runs a built Q fork (`dist/server.js`) as a child agent, drives it with the Portal SDK, and
 // gives it only two local servers: a metering model proxy and an empty runtime. Q's broker token never leaves this process.
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
   mkdirSync,
@@ -46,7 +46,13 @@ import {
   wrapCommand,
   wrapThirdParty,
 } from "./fork-isolation.ts";
-import { scenePage, withoutPage, withoutPageText } from "./fork-relay.ts";
+import {
+  foldSceneBundle,
+  isSceneBundle,
+  scenePage,
+  withoutPage,
+  withoutPageText,
+} from "./fork-relay.ts";
 import {
   type RuntimeRelayOptions,
   startRuntimeRelay,
@@ -734,6 +740,7 @@ export class ForkHost {
       argv.push("--preload", `./${LIFELINE_FILE}`);
     }
     const filesRoot = this.makeFilesRoot();
+    this.filesRootDir = filesRoot;
     const tmpDir = await this.lease("q-tmp");
     // The child is long-lived: the shared Bun install cache is held for as long as it runs, so eviction cannot take it from under its installs.
     const cacheHold = (this.options.scratch ?? sharedScratch()).holdShared(
@@ -781,6 +788,8 @@ export class ForkHost {
   }
   private bridges: Bridge[] = [];
   private tempDirs: string[] = [];
+  /** The child's `FILES_ROOT`: a scene bundle's files sent as `files:` references are read from here. */
+  private filesRootDir = "";
   /** Folders leased from the scratch (control, socket and the child's TMPDIR): released when the host closes, after its child is stopped. */
   private leases: Lease[] = [];
   /** Holds on shared folders (the Bun install cache) kept for the child's life. */
@@ -908,6 +917,7 @@ export class ForkHost {
     }
     // After setup (so a cached setup output never holds it): the child's session-files folder, inside the test directory, the only writable host path.
     filesRoot = this.makeFilesRoot();
+    this.filesRootDir = filesRoot;
     if (unshare && !(await handOver(UNSHARE_UID, filesRoot)))
       throw new TargetRefused(
         "isolation",
@@ -1015,6 +1025,34 @@ export class ForkHost {
         `The agent's setup exited with code ${code}: ${this.setupTail.slice(-300)}`,
       );
   }
+  /** One of the child's session files, from its `FILES_ROOT`, or undefined when it is missing, outside that folder, or not the pinned bytes. */
+  private readSessionFile(
+    path: string,
+    sha256: string | undefined,
+  ): Uint8Array | undefined {
+    if (
+      !this.filesRootDir ||
+      !path ||
+      path.startsWith("/") ||
+      path.includes("\\") ||
+      path.split("/").some((seg) => seg === "" || seg === "." || seg === "..")
+    )
+      return undefined;
+    try {
+      const root = realpathSync(this.filesRootDir);
+      const full = realpathSync(join(root, path));
+      if (!full.startsWith(`${root}/`)) return undefined;
+      const bytes = new Uint8Array(readFileSync(full));
+      if (
+        sha256 !== undefined &&
+        createHash("sha256").update(bytes).digest("hex") !== sha256
+      )
+        return undefined;
+      return bytes;
+    } catch {
+      return undefined;
+    }
+  }
   /** One version of a file the fork published to its session (`fileAdded`), read through its own Portal file route. */
   async readFile(path: string, sha256: string): Promise<ArrayBuffer> {
     if (!this.session) throw new Error("the fork has no open session");
@@ -1084,7 +1122,12 @@ export class ForkHost {
     if (payload.type === "setScene") {
       if (!isJsonObject(payload))
         throw new Error("Portal sent a non-object scene");
-      const page = scenePage(payload);
+      let page = scenePage(payload);
+      // A scene sent as a bundle of files (Croaker's page plus three.js, for one) is folded into one document the nested frame can run.
+      if (page.html === undefined && isSceneBundle(payload))
+        page = foldSceneBundle(payload, (path, sha) =>
+          this.readSessionFile(path, sha),
+        );
       const html = page.html;
       const htmlBytes = html ? Buffer.byteLength(html) : 0;
       const keep = this.retention.keepScene(htmlBytes);
