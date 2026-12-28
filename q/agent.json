@@ -1,7 +1,7 @@
 {
   "name": "q",
   "displayName": "Q",
-  "version": "0.2.60",
+  "version": "0.2.61",
   "manifestVersion": 1,
   "about": {
     "summary": "A hackable Bun harness for experimenting with code mode. Forks itself or any open Agency agent, right from the session."
@@ -39,18 +39,28 @@
     "model": {
       "default": {
         "type": "llm",
-        "recommended": ["anthropic/claude-sonnet-5.5"],
-        "capabilities": ["tool_use", "long_context", "vision"],
+        "recommended": [
+          "google/gemini-4-neon"
+        ],
+        "capabilities": [
+          "tool_use",
+          "long_context",
+          "vision"
+        ],
         "optional": false
       },
       "memory": {
         "type": "llm",
-        "recommended": ["anthropic/claude-haiku-5.5"],
+        "recommended": [
+          "anthropic/claude-haiku-5.5"
+        ],
         "capabilities": [],
         "optional": false
       }
     },
-    "memory": ["owned"],
+    "memory": [
+      "owned"
+    ],
     "mcp": {
       "agency": {
         "type": "http",
@@ -68,6 +78,8 @@
   "protocol": "agentrpc.v1",
   "env": {
     "target": "linux/amd64-glibc",
-    "requires": ["bun"]
+    "requires": [
+      "bun"
+    ]
   }
 }

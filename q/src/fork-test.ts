@@ -4,10 +4,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
+  constants,
+  fstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -1030,29 +1035,10 @@ export class ForkHost {
     path: string,
     sha256: string | undefined,
   ): Uint8Array | undefined {
-    if (
-      !this.filesRootDir ||
-      !path ||
-      path.startsWith("/") ||
-      path.includes("\\") ||
-      path.split("/").some((seg) => seg === "" || seg === "." || seg === "..")
-    )
-      return undefined;
-    try {
-      const root = realpathSync(this.filesRootDir);
-      const full = realpathSync(join(root, path));
-      if (!full.startsWith(`${root}/`)) return undefined;
-      const bytes = new Uint8Array(readFileSync(full));
-      if (
-        sha256 !== undefined &&
-        createHash("sha256").update(bytes).digest("hex") !== sha256
-      )
-        return undefined;
-      return bytes;
-    } catch {
-      return undefined;
-    }
+    if (!this.filesRootDir) return undefined;
+    return readSessionFileFrom(this.filesRootDir, path, sha256);
   }
+
   /** One version of a file the fork published to its session (`fileAdded`), read through its own Portal file route. */
   async readFile(path: string, sha256: string): Promise<ArrayBuffer> {
     if (!this.session) throw new Error("the fork has no open session");
@@ -1204,6 +1190,83 @@ export class ForkHost {
     }
     await Promise.race([this.stderrDone, Bun.sleep(500)]);
     return { child, stats };
+  }
+}
+
+/** Largest session file folded into a nested scene bundle. */
+export const MAX_SCENE_FILE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Read one session file under `filesRoot` without following symlinks or blocking on a FIFO.
+ * Each folder is opened relative to the folder already opened, so a folder swapped for a symlink mid-read cannot lead outside the root.
+ * Returns undefined when the path is unsafe, missing, not a regular file, over the byte cap, or not the pinned hash.
+ */
+export function readSessionFileFrom(
+  filesRoot: string,
+  path: string,
+  sha256: string | undefined,
+  maxBytes = MAX_SCENE_FILE_BYTES,
+): Uint8Array | undefined {
+  if (
+    !path ||
+    path.includes("\0") ||
+    path.startsWith("/") ||
+    path.includes("\\") ||
+    path.split("/").some((seg) => seg === "" || seg === "." || seg === "..")
+  )
+    return undefined;
+  const dirs: number[] = [];
+  let fd: number | undefined;
+  const close = (d: number) => {
+    try {
+      closeSync(d);
+    } catch {}
+  };
+  try {
+    const segments = path.split("/");
+    dirs.push(
+      openSync(
+        realpathSync(filesRoot),
+        constants.O_RDONLY | constants.O_DIRECTORY,
+      ),
+    );
+    for (const seg of segments.slice(0, -1))
+      dirs.push(
+        openSync(
+          `/proc/self/fd/${dirs.at(-1)}/${seg}`,
+          constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+        ),
+      );
+    const name = segments.at(-1);
+    if (!name) return undefined;
+    fd = openSync(
+      `/proc/self/fd/${dirs.at(-1)}/${name}`,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > maxBytes) return undefined;
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const buf = Buffer.alloc(64 * 1024);
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null);
+      if (n === 0) break;
+      total += n;
+      if (total > maxBytes) return undefined;
+      chunks.push(Buffer.from(buf.subarray(0, n)));
+    }
+    const bytes = new Uint8Array(Buffer.concat(chunks, total));
+    if (
+      sha256 !== undefined &&
+      createHash("sha256").update(bytes).digest("hex") !== sha256
+    )
+      return undefined;
+    return bytes;
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) close(fd);
+    for (const d of dirs) close(d);
   }
 }
 

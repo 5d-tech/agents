@@ -2016,8 +2016,7 @@ export function createForkWindow(deps) {
       else layer.style.removeProperty("--fw-top");
     } else layer.style.removeProperty("--fw-top");
     if (mode === "minimized") {
-      const v = viewport(),
-        r = layer.getBoundingClientRect();
+      const r = layer.getBoundingClientRect();
       if (u.pos && r.width > 0) moveTo(id, u.pos, r.width, r.height);
       else applyPos(u);
     } else applyPos(u);

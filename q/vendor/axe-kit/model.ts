@@ -211,6 +211,23 @@ export interface StreamOptions extends CompletionOptions {
   onText?: (delta: string) => void;
   /** Called after every chunk with the running counts. */
   onProgress?: (progress: StreamProgress) => void;
+  /** Max silence between chunks once the response headers or first chunk arrived.
+   * Default: `Math.min(60_000, timeoutMs)`. */
+  idleTimeoutMs?: number;
+  /** Hard wall-clock ceiling for the whole stream.
+   * Default: `Math.max(600_000, timeoutMs)`. */
+  totalTimeoutMs?: number;
+}
+
+/** A streamed model call that ran out of time. */
+export class StreamTimeoutError extends Error {
+  override readonly name = "StreamTimeoutError";
+  constructor(
+    readonly kind: "first-byte" | "idle" | "total",
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 /** A tool call being assembled from streamed fragments. */
@@ -240,12 +257,63 @@ async function streamOnce(
   options: StreamOptions,
   startedAt: number,
 ): Promise<string> {
-  const deadline = AbortSignal.timeout(options.timeoutMs);
-  const signal = AbortSignal.any([options.signal, deadline]);
-  const timedOut = () =>
-    new Error(
-      `the model did not answer within ${options.timeoutMs / 1000} seconds`,
+  const idleTimeoutMs =
+    options.idleTimeoutMs ?? Math.min(60_000, options.timeoutMs);
+  const totalTimeoutMs =
+    options.totalTimeoutMs ?? Math.max(600_000, options.timeoutMs);
+  const controller = new AbortController();
+  const signal = AbortSignal.any([options.signal, controller.signal]);
+  let timeoutKind: StreamTimeoutError["kind"] | undefined;
+  const seconds = (ms: number) => ms / 1000;
+  const timeoutError = () => {
+    const kind = timeoutKind ?? "first-byte";
+    if (kind === "idle")
+      return new StreamTimeoutError(
+        "idle",
+        `the model stopped streaming for ${seconds(idleTimeoutMs)} seconds`,
+      );
+    if (kind === "total")
+      return new StreamTimeoutError(
+        "total",
+        `the model stream exceeded the ${totalTimeoutMs / 60_000}-minute limit`,
+      );
+    return new StreamTimeoutError(
+      "first-byte",
+      `the model did not start answering within ${seconds(options.timeoutMs)} seconds`,
     );
+  };
+  const expire = (kind: StreamTimeoutError["kind"]) => {
+    if (timeoutKind || controller.signal.aborted) return;
+    timeoutKind = kind;
+    controller.abort();
+  };
+  let firstTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(
+    () => expire("first-byte"),
+    options.timeoutMs,
+  );
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const totalTimer = setTimeout(() => expire("total"), totalTimeoutMs);
+  let sawChunk = false;
+  const armIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => expire("idle"), idleTimeoutMs);
+  };
+  const noteActivity = () => {
+    if (!sawChunk) {
+      sawChunk = true;
+      if (firstTimer) clearTimeout(firstTimer);
+      firstTimer = undefined;
+    }
+    armIdle();
+  };
+  const clearTimers = () => {
+    if (firstTimer) clearTimeout(firstTimer);
+    if (idleTimer) clearTimeout(idleTimer);
+    clearTimeout(totalTimer);
+  };
+  const onCallerAbort = () => controller.abort();
+  if (options.signal.aborted) controller.abort();
+  else options.signal.addEventListener("abort", onCallerAbort, { once: true });
   let response: Response;
   try {
     response = await (options.fetcher ?? fetch)(access.completionsUrl, {
@@ -264,197 +332,214 @@ async function streamOnce(
       signal,
     });
   } catch (error) {
-    if (deadline.aborted && !options.signal.aborted) throw timedOut();
+    clearTimers();
+    options.signal.removeEventListener("abort", onCallerAbort);
+    if (timeoutKind && !options.signal.aborted) throw timeoutError();
     throw error;
   }
-  if (!response.ok) {
-    // An endpoint that refuses `stream` or `stream_options` says so in a 400: ask once more without streaming.
-    // Any other fault (including a 400 about something else) is reported as before.
-    if (response.status === 400) {
-      const detail = await response.text().catch(() => "");
-      // Name the parameter, not any word containing it ("Upstream error: prompt is too long" is not a refusal of streaming).
-      if (/\bstream(_options|ing)?\b/iu.test(detail))
-        return await plainFallback(
-          access,
-          body,
-          options,
-          startedAt,
-          "the endpoint refused stream",
-          "refused",
-        );
-    }
-    throw new Error(modelFaultMessage(response.status));
-  }
-  const type = response.headers.get("content-type") ?? "";
-  if (!type.includes("text/event-stream") || !response.body) {
-    let text: string;
-    try {
-      text = await response.text();
-    } catch (error) {
-      if (deadline.aborted && !options.signal.aborted) throw timedOut();
-      throw error;
-    }
-    if (parseJsonText(text) !== undefined) {
-      const whole = firstChoice(parseJsonText(text));
-      const content = readString(whole?.message.content);
-      if (content) options.onText?.(content);
-      return text;
-    }
-    // The content type cannot be trusted: a proxy that buffers the body and labels it JSON still delivers an event stream
-    // (pilot-10). Judge by the bytes: event-stream lines are read as one; anything else is not an answer we can parse.
-    if (!/(^|\n)[ \t]*(data:|:)/u.test(text))
-      throw new StreamParseError(
-        "the model service answered with a body that is neither JSON nor an event stream",
-      );
-    response = new Response(text);
-  }
-
-  let id: string | undefined;
-  let model: string | undefined;
-  let provider: string | undefined;
-  let content = "";
-  let sawContent = false;
-  let reasoningChars = 0;
-  let finish: string | undefined;
-  let usage: JsonValue | undefined;
-  const calls = new Map<number, StreamedCall>();
-  let ended = false;
-
-  const take = (chunk: JsonValue | undefined): void => {
-    if (!isRecord(chunk)) return;
-    if (chunk.error !== undefined) {
-      // Fixed text only: a provider's message is free text that would reach the answer, the audit and the scene. A short code or type token
-      // is kept, but only when it is a plain identifier or number.
-      const raw = isRecord(chunk.error)
-        ? (chunk.error.code ?? chunk.error.type)
-        : undefined;
-      const token = Number.isSafeInteger(raw)
-        ? String(raw)
-        : (readString(raw) ?? "");
-      throw new Error(
-        `the model service reported an error while streaming${/^[a-z0-9_.-]{1,40}$/u.test(token) ? ` (${token})` : ""}`,
-      );
-    }
-    id ??= readString(chunk.id);
-    model = readString(chunk.model) ?? model;
-    // The upstream provider a routing service reports (OpenRouter-style `provider`): kept so a cache miss can be attributed to a route.
-    provider = readString(chunk.provider) ?? provider;
-    if (isRecord(chunk.usage)) usage = chunk.usage;
-    const choice = Array.isArray(chunk.choices) ? chunk.choices[0] : undefined;
-    if (!isRecord(choice)) return;
-    const reason = readString(choice.finish_reason);
-    if (reason) finish = reason;
-    const delta = choice.delta;
-    if (!isRecord(delta)) return;
-    const text = readString(delta.content);
-    if (text) {
-      sawContent = true;
-      content += text;
-      options.onText?.(text);
-    }
-    for (const key of ["reasoning", "reasoning_content"] as const) {
-      const thought = readString(delta[key]);
-      if (thought) reasoningChars += thought.length;
-    }
-    if (Array.isArray(delta.tool_calls))
-      for (const fragment of delta.tool_calls) {
-        if (!isRecord(fragment)) continue;
-        const id = readString(fragment.id);
-        const last = calls.size ? Math.max(...calls.keys()) : -1;
-        // No `index` (some compatible servers): a fragment with a new id opens the next call, anything else continues the last.
-        const lastId = calls.get(last)?.id;
-        const fallbackIndex =
-          last < 0 ? 0 : id && lastId && id !== lastId ? last + 1 : last;
-        const index = readNumber(fragment.index) ?? fallbackIndex;
-        const call = calls.get(index) ?? { id: "", name: "", arguments: "" };
-        calls.set(index, call);
-        call.id ||= readString(fragment.id) ?? "";
-        if (isRecord(fragment.function)) {
-          call.name ||= readString(fragment.function.name) ?? "";
-          call.arguments += readString(fragment.function.arguments) ?? "";
-        }
-      }
-    options.onProgress?.({ chars: content.length, reasoningChars });
-  };
-
-  /** One server-sent event: its data lines joined, comments ignored. */
-  const event = (raw: string, last = false): void => {
-    const data = raw
-      .split(/\r\n|\r|\n/u)
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => line.slice(5).replace(/^ /u, ""))
-      .join("\n");
-    if (!data) return;
-    if (data.trim() === "[DONE]") {
-      ended = true;
-      return;
-    }
-    const parsed = parseJsonText(data);
-    // A payload that does not parse is a broken stream, not a chunk to skip: skipped text would give a silently short answer.
-    // (The unterminated text left when the body ends is a cut stream, which the missing finish reason reports.)
-    if (parsed === undefined) {
-      if (last) return;
-      throw new StreamParseError(
-        "the model stream carried an event that is not JSON",
-      );
-    }
-    take(parsed);
-  };
-
-  const reader = response.body!.getReader();
   try {
-    const decoder = new TextDecoder();
-    let pending = "";
-    while (!ended) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      pending += decoder.decode(value, { stream: true });
-      for (;;) {
-        const boundary = /\r\n\r\n|\n\n|\r\r/u.exec(pending);
-        if (!boundary || ended) break;
-        event(pending.slice(0, boundary.index));
-        pending = pending.slice(boundary.index + boundary[0].length);
+    // Headers arrived: the connection is open, so silence from here is an idle stall.
+    armIdle();
+    if (!response.ok) {
+      // An endpoint that refuses `stream` or `stream_options` says so in a 400: ask once more without streaming.
+      // Any other fault (including a 400 about something else) is reported as before.
+      if (response.status === 400) {
+        const detail = await response.text().catch(() => "");
+        // Name the parameter, not any word containing it ("Upstream error: prompt is too long" is not a refusal of streaming).
+        if (/\bstream(_options|ing)?\b/iu.test(detail))
+          return await plainFallback(
+            access,
+            body,
+            options,
+            startedAt,
+            "the endpoint refused stream",
+            "refused",
+          );
       }
-      // One event that never ends must not grow without bound.
-      if (pending.length > MAX_PENDING_CHARS)
-        throw new StreamParseError(
-          "the model stream sent an event larger than the allowed size",
-        );
+      throw new Error(modelFaultMessage(response.status));
     }
-    pending += decoder.decode();
-    if (!ended && pending.trim()) event(pending, true);
-  } catch (error) {
-    if (deadline.aborted && !options.signal.aborted) throw timedOut();
-    throw error;
-  } finally {
-    // [DONE] ends the answer even if the server keeps the body open; an error leaves no read pending.
-    void reader.cancel().catch(() => {});
-  }
-  if (!finish)
-    throw new StreamParseError(
-      "the model stream ended before the answer was complete",
-    );
+    const type = response.headers.get("content-type") ?? "";
+    if (!type.includes("text/event-stream") || !response.body) {
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (error) {
+        clearTimers();
+        options.signal.removeEventListener("abort", onCallerAbort);
+        if (timeoutKind && !options.signal.aborted) throw timeoutError();
+        throw error;
+      }
+      noteActivity();
+      if (parseJsonText(text) !== undefined) {
+        const whole = firstChoice(parseJsonText(text));
+        const content = readString(whole?.message.content);
+        if (content) options.onText?.(content);
+        return text;
+      }
+      // The content type cannot be trusted: a proxy that buffers the body and labels it JSON still delivers an event stream
+      // (pilot-10). Judge by the bytes: event-stream lines are read as one; anything else is not an answer we can parse.
+      if (!/(^|\n)[ \t]*(data:|:)/u.test(text))
+        throw new StreamParseError(
+          "the model service answered with a body that is neither JSON nor an event stream",
+        );
+      response = new Response(text);
+    }
 
-  const toolCalls = [...calls.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([, call]) => ({
-      id: call.id,
-      type: "function",
-      function: { name: call.name, arguments: call.arguments },
-    }));
-  const message: JsonObject = {
-    role: "assistant",
-    content: sawContent || toolCalls.length === 0 ? content : null,
-  };
-  if (toolCalls.length) message.tool_calls = toolCalls;
-  const completion: JsonObject = {
-    choices: [{ index: 0, finish_reason: finish, message }],
-  };
-  if (id) completion.id = id;
-  if (model) completion.model = model;
-  if (provider) completion.provider = provider;
-  if (usage !== undefined) completion.usage = usage;
-  return JSON.stringify(completion);
+    let id: string | undefined;
+    let model: string | undefined;
+    let provider: string | undefined;
+    let content = "";
+    let sawContent = false;
+    let reasoningChars = 0;
+    let finish: string | undefined;
+    let usage: JsonValue | undefined;
+    const calls = new Map<number, StreamedCall>();
+    let ended = false;
+
+    const take = (chunk: JsonValue | undefined): void => {
+      if (!isRecord(chunk)) return;
+      if (chunk.error !== undefined) {
+        // Fixed text only: a provider's message is free text that would reach the answer, the audit and the scene. A short code or type token
+        // is kept, but only when it is a plain identifier or number.
+        const raw = isRecord(chunk.error)
+          ? (chunk.error.code ?? chunk.error.type)
+          : undefined;
+        const token = Number.isSafeInteger(raw)
+          ? String(raw)
+          : (readString(raw) ?? "");
+        throw new Error(
+          `the model service reported an error while streaming${/^[a-z0-9_.-]{1,40}$/u.test(token) ? ` (${token})` : ""}`,
+        );
+      }
+      id ??= readString(chunk.id);
+      model = readString(chunk.model) ?? model;
+      // The upstream provider a routing service reports (OpenRouter-style `provider`): kept so a cache miss can be attributed to a route.
+      provider = readString(chunk.provider) ?? provider;
+      if (isRecord(chunk.usage)) usage = chunk.usage;
+      const choice = Array.isArray(chunk.choices)
+        ? chunk.choices[0]
+        : undefined;
+      if (!isRecord(choice)) return;
+      const reason = readString(choice.finish_reason);
+      if (reason) finish = reason;
+      const delta = choice.delta;
+      if (!isRecord(delta)) return;
+      const text = readString(delta.content);
+      if (text) {
+        sawContent = true;
+        content += text;
+        options.onText?.(text);
+      }
+      for (const key of ["reasoning", "reasoning_content"] as const) {
+        const thought = readString(delta[key]);
+        if (thought) reasoningChars += thought.length;
+      }
+      if (Array.isArray(delta.tool_calls))
+        for (const fragment of delta.tool_calls) {
+          if (!isRecord(fragment)) continue;
+          const id = readString(fragment.id);
+          const last = calls.size ? Math.max(...calls.keys()) : -1;
+          // No `index` (some compatible servers): a fragment with a new id opens the next call, anything else continues the last.
+          const lastId = calls.get(last)?.id;
+          const fallbackIndex =
+            last < 0 ? 0 : id && lastId && id !== lastId ? last + 1 : last;
+          const index = readNumber(fragment.index) ?? fallbackIndex;
+          const call = calls.get(index) ?? { id: "", name: "", arguments: "" };
+          calls.set(index, call);
+          call.id ||= readString(fragment.id) ?? "";
+          if (isRecord(fragment.function)) {
+            call.name ||= readString(fragment.function.name) ?? "";
+            call.arguments += readString(fragment.function.arguments) ?? "";
+          }
+        }
+      options.onProgress?.({ chars: content.length, reasoningChars });
+    };
+
+    /** One server-sent event: its data lines joined, comments ignored. */
+    const event = (raw: string, last = false): void => {
+      const data = raw
+        .split(/\r\n|\r|\n/u)
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).replace(/^ /u, ""))
+        .join("\n");
+      if (!data) return;
+      if (data.trim() === "[DONE]") {
+        ended = true;
+        return;
+      }
+      const parsed = parseJsonText(data);
+      // A payload that does not parse is a broken stream, not a chunk to skip: skipped text would give a silently short answer.
+      // (The unterminated text left when the body ends is a cut stream, which the missing finish reason reports.)
+      if (parsed === undefined) {
+        if (last) return;
+        throw new StreamParseError(
+          "the model stream carried an event that is not JSON",
+        );
+      }
+      take(parsed);
+    };
+
+    const reader = response.body!.getReader();
+    try {
+      const decoder = new TextDecoder();
+      let pending = "";
+      while (!ended) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) noteActivity();
+        pending += decoder.decode(value, { stream: true });
+        for (;;) {
+          const boundary = /\r\n\r\n|\n\n|\r\r/u.exec(pending);
+          if (!boundary || ended) break;
+          event(pending.slice(0, boundary.index));
+          pending = pending.slice(boundary.index + boundary[0].length);
+        }
+        // One event that never ends must not grow without bound.
+        if (pending.length > MAX_PENDING_CHARS)
+          throw new StreamParseError(
+            "the model stream sent an event larger than the allowed size",
+          );
+      }
+      pending += decoder.decode();
+      if (!ended && pending.trim()) event(pending, true);
+    } catch (error) {
+      if (timeoutKind && !options.signal.aborted) throw timeoutError();
+      throw error;
+    } finally {
+      clearTimers();
+      options.signal.removeEventListener("abort", onCallerAbort);
+      // [DONE] ends the answer even if the server keeps the body open; an error leaves no read pending.
+      void reader.cancel().catch(() => {});
+    }
+    if (!finish)
+      throw new StreamParseError(
+        "the model stream ended before the answer was complete",
+      );
+
+    const toolCalls = [...calls.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, call]) => ({
+        id: call.id,
+        type: "function",
+        function: { name: call.name, arguments: call.arguments },
+      }));
+    const message: JsonObject = {
+      role: "assistant",
+      content: sawContent || toolCalls.length === 0 ? content : null,
+    };
+    if (toolCalls.length) message.tool_calls = toolCalls;
+    const completion: JsonObject = {
+      choices: [{ index: 0, finish_reason: finish, message }],
+    };
+    if (id) completion.id = id;
+    if (model) completion.model = model;
+    if (provider) completion.provider = provider;
+    if (usage !== undefined) completion.usage = usage;
+    return JSON.stringify(completion);
+  } finally {
+    clearTimers();
+    options.signal.removeEventListener("abort", onCallerAbort);
+  }
 }
 
 /** Least time worth spending on a no-streaming retry, milliseconds. */
@@ -523,6 +608,27 @@ export async function postChatCompletionStream(
   try {
     return await streamOnce(access, body, guarded, startedAt);
   } catch (error) {
+    if (
+      error instanceof StreamTimeoutError &&
+      (error.kind === "first-byte" || error.kind === "idle") &&
+      !shown &&
+      !options.signal.aborted
+    ) {
+      const totalTimeoutMs =
+        options.totalTimeoutMs ?? Math.max(600_000, options.timeoutMs);
+      const remaining = totalTimeoutMs - (Date.now() - startedAt);
+      if (remaining <= 0)
+        throw new StreamTimeoutError(
+          "total",
+          `the model stream exceeded the ${totalTimeoutMs / 60_000}-minute limit`,
+        );
+      return await streamOnce(
+        access,
+        body,
+        { ...guarded, totalTimeoutMs: remaining },
+        startedAt,
+      );
+    }
     if (!(error instanceof StreamParseError) || shown || options.signal.aborted)
       throw error;
     return await plainFallback(

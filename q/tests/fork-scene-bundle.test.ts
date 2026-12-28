@@ -3,6 +3,15 @@
 // window fell back to the chat (Ash's "Testing Croaker" session, Dec 27, 2026). @agency/duet sends one inline `html` and always worked.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { JsonObject } from "@portal-protocol/core/v1";
 import {
@@ -10,6 +19,12 @@ import {
   isSceneBundle,
   scenePage,
 } from "../src/fork-relay.ts";
+import {
+  type ForkHost,
+  MAX_SCENE_FILE_BYTES,
+  readSessionFileFrom,
+} from "../src/fork-test.ts";
+import { isObjectValue, isString } from "../src/runtime-value.ts";
 import { createTargetFixture, startTarget } from "./fork-target-fixture.ts";
 
 setDefaultTimeout(30_000);
@@ -19,7 +34,7 @@ const reader =
   (path: string, sha: string | undefined) => {
     const v = files[path];
     if (v === undefined) return undefined;
-    const bytes = typeof v === "string" ? new TextEncoder().encode(v) : v;
+    const bytes = isString(v) ? new TextEncoder().encode(v) : v;
     if (
       sha !== undefined &&
       createHash("sha256").update(bytes).digest("hex") !== sha
@@ -31,7 +46,7 @@ const reader =
 test("a bundle's classic script sent as a session file is inlined, as Croaker's three.js is", () => {
   const three = "window.THREE={REVISION:'x'};\n// </script> inside";
   const sha = createHash("sha256").update(three).digest("hex");
-  const payload = {
+  const payload: JsonObject = {
     entry: "index.html",
     files: {
       "index.html": {
@@ -42,10 +57,10 @@ test("a bundle's classic script sent as a session file is inlined, as Croaker's 
       },
     },
   };
-  expect(isSceneBundle(payload as JsonObject)).toBe(true);
-  expect(scenePage(payload as JsonObject).notShown).toContain("2 files");
+  expect(isSceneBundle(payload)).toBe(true);
+  expect(scenePage(payload).notShown).toContain("2 files");
   const folded = foldSceneBundle(
-    payload as JsonObject,
+    payload,
     reader({ "scene/three.iife.min.js": three }),
   );
   expect(folded.notShown).toBeUndefined();
@@ -56,7 +71,7 @@ test("a bundle's classic script sent as a session file is inlined, as Croaker's 
 });
 
 test("stylesheets, CSS urls, images and module imports of bundle files are folded in; a missing file says why", () => {
-  const payload = {
+  const payload: JsonObject = {
     entry: "index.html",
     fileAccess: ["out/"],
     files: {
@@ -74,7 +89,7 @@ test("stylesheets, CSS urls, images and module imports of bundle files are folde
       "js/lib.js": { text: "export const n = 1;" },
     },
   };
-  const folded = foldSceneBundle(payload as JsonObject, reader({}));
+  const folded = foldSceneBundle(payload, reader({}));
   expect(folded.notShown).toBeUndefined();
   expect(folded.fileAccess).toEqual(["out/"]);
   expect(folded.html).toContain("<style>p{color:red}");
@@ -94,7 +109,7 @@ test("stylesheets, CSS urls, images and module imports of bundle files are folde
         "index.html": { text: '<script src="gone.js"></script>' },
         "gone.js": { file: "files:scene/gone.js" },
       },
-    } as JsonObject,
+    },
     reader({}),
   );
   expect(missing.html).toBeUndefined();
@@ -107,17 +122,17 @@ test("stylesheets, CSS urls, images and module imports of bundle files are folde
         "index.html": { text: '<script src="a.js"></script>' },
         "a.js": { file: `files:scene/a.js?sha256=${"0".repeat(64)}` },
       },
-    } as JsonObject,
+    },
     reader({ "scene/a.js": "x" }),
   );
   expect(bad.notShown).toContain("a.js");
   // One inline page is not a bundle to fold.
-  expect(isSceneBundle({ html: "<p>x</p>" } as JsonObject)).toBe(false);
+  expect(isSceneBundle({ html: "<p>x</p>" })).toBe(false);
   expect(
     isSceneBundle({
       entry: "index.html",
       files: { "index.html": { text: "x" } },
-    } as JsonObject),
+    }),
   ).toBe(false);
 });
 
@@ -126,9 +141,20 @@ type SeenScene = {
   notShown?: string;
 };
 /** The host keeps its options private; a test may still watch the scenes it relays. */
-type SceneHookHost = {
-  options: { onScene?: (scene: SeenScene) => void };
-};
+function sceneHook(host: ForkHost) {
+  const options = Object.getOwnPropertyDescriptor(host, "options")?.value;
+  if (!isObjectValue(options)) throw Error("The host has no options");
+  return {
+    set onScene(fn: (scene: SeenScene) => void) {
+      Object.defineProperty(options, "onScene", {
+        value: fn,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
+    },
+  };
+}
 
 const fx = await createTargetFixture();
 afterAll(fx.cleanup);
@@ -178,8 +204,7 @@ test("a nested agent whose opening scene is a bundle shows the folded page, scri
     await bundledTarget("bundle-open", "opening"),
     upstream.url,
   );
-  (t.host as unknown as SceneHookHost).options.onScene = (scene) =>
-    seen.push(scene);
+  sceneHook(t.host).onScene = (scene) => seen.push(scene);
   try {
     await t.launch();
     await Bun.sleep(500);
@@ -204,8 +229,7 @@ test("a nested agent that installs a bundle scene later, in a turn, shows it too
     await bundledTarget("bundle-later", "later"),
     upstream.url,
   );
-  (t.host as unknown as SceneHookHost).options.onScene = (scene) =>
-    seen.push(scene);
+  sceneHook(t.host).onScene = (scene) => seen.push(scene);
   try {
     await t.launch();
     expect(t.host.scenes.length).toBe(0);
@@ -217,5 +241,58 @@ test("a nested agent that installs a bundle scene later, in a turn, shows it too
   } finally {
     await t.host.close(undefined, 1500);
     upstream.stop();
+  }
+});
+
+test("session files fold from FILES_ROOT, and symlinks, FIFOs, and oversized files are refused", () => {
+  const root = mkdtempSync(join(tmpdir(), "q-scene-root-"));
+  const outside = mkdtempSync(join(tmpdir(), "q-scene-out-"));
+  try {
+    mkdirSync(join(root, "scene"));
+    const body = "console.log('ok')\n";
+    writeFileSync(join(root, "scene", "lib.js"), body);
+    const sha = createHash("sha256").update(body).digest("hex");
+    const plain = readSessionFileFrom(root, "scene/lib.js", undefined);
+    expect(plain && new TextDecoder().decode(plain)).toBe(body);
+    const pinned = readSessionFileFrom(root, "scene/lib.js", sha);
+    expect(pinned && new TextDecoder().decode(pinned)).toBe(body);
+    expect(
+      readSessionFileFrom(root, "scene/lib.js", "0".repeat(64)),
+    ).toBeUndefined();
+
+    writeFileSync(join(outside, "secret.txt"), "host secret");
+    symlinkSync(join(outside, "secret.txt"), join(root, "scene", "leak.txt"));
+    expect(
+      readSessionFileFrom(root, "scene/leak.txt", undefined),
+    ).toBeUndefined();
+
+    symlinkSync(outside, join(root, "escape"));
+    expect(
+      readSessionFileFrom(root, "escape/secret.txt", undefined),
+    ).toBeUndefined();
+
+    const fifo = join(root, "scene", "pipe");
+    const made = Bun.spawnSync(["mkfifo", fifo]);
+    expect(made.exitCode).toBe(0);
+    const started = Date.now();
+    expect(readSessionFileFrom(root, "scene/pipe", undefined)).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(1000);
+
+    writeFileSync(join(root, "scene", "big.bin"), Buffer.alloc(64, 1));
+    expect(
+      readSessionFileFrom(root, "scene/big.bin", undefined, 32),
+    ).toBeUndefined();
+    expect(
+      readSessionFileFrom(root, "scene/big.bin", undefined, 64)?.byteLength,
+    ).toBe(64);
+    expect(MAX_SCENE_FILE_BYTES).toBe(16 * 1024 * 1024);
+
+    expect(
+      readSessionFileFrom(root, "../secret.txt", undefined),
+    ).toBeUndefined();
+    expect(readSessionFileFrom(root, "/etc/passwd", undefined)).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });

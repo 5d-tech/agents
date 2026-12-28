@@ -317,32 +317,34 @@ export type SessionFileReader = (
   sha256: string | undefined,
 ) => Uint8Array | undefined;
 
-const BUNDLE_MIME: Record<string, string> = {
-  js: "text/javascript",
-  mjs: "text/javascript",
-  css: "text/css",
-  json: "application/json",
-  wasm: "application/wasm",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  avif: "image/avif",
-  ico: "image/x-icon",
-  woff: "font/woff",
-  woff2: "font/woff2",
-  ttf: "font/ttf",
-  otf: "font/otf",
-  mp3: "audio/mpeg",
-  ogg: "audio/ogg",
-  wav: "audio/wav",
-  mp4: "video/mp4",
-  webm: "video/webm",
-};
+const BUNDLE_MIME = new Map(
+  Object.entries({
+    js: "text/javascript",
+    mjs: "text/javascript",
+    css: "text/css",
+    json: "application/json",
+    wasm: "application/wasm",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    avif: "image/avif",
+    ico: "image/x-icon",
+    woff: "font/woff",
+    woff2: "font/woff2",
+    ttf: "font/ttf",
+    otf: "font/otf",
+    mp3: "audio/mpeg",
+    ogg: "audio/ogg",
+    wav: "audio/wav",
+    mp4: "video/mp4",
+    webm: "video/webm",
+  }),
+);
 const mimeOf = (path: string) =>
-  BUNDLE_MIME[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ??
+  BUNDLE_MIME.get(path.slice(path.lastIndexOf(".") + 1).toLowerCase()) ??
   "application/octet-stream";
 const isModulePath = (path: string) => /\.m?js$/i.test(path);
 
@@ -383,14 +385,12 @@ const escapeAttr = (s: string) =>
 /** True when a `setScene` payload is a bundle of more than the one inline entry document `scenePage` already shows. */
 export function isSceneBundle(payload: JsonObject): boolean {
   if (isString(payload.html) || !isString(payload.entry)) return false;
-  const files = payload.files as Record<string, unknown> | undefined;
-  if (!files || typeof files !== "object") return false;
-  const entry = files[payload.entry as string] as
-    | { text?: unknown }
-    | undefined;
+  const files = payload.files;
+  if (!isJsonObject(files) || !isString(payload.entry)) return false;
+  const entry = files[payload.entry];
   return (
     Object.keys(files).length > 1 ||
-    (entry !== undefined && !isString(entry.text))
+    (entry !== undefined && (!isJsonObject(entry) || !isString(entry.text)))
   );
 }
 
@@ -401,21 +401,22 @@ export function isSceneBundle(payload: JsonObject): boolean {
 export function foldSceneBundle(
   payload: JsonObject,
   read: SessionFileReader,
-): { html?: string; fileAccess?: string[]; notShown?: string } {
+): ScenePage {
   const entry = String(payload.entry ?? "");
-  const files = (payload.files ?? {}) as Record<
-    string,
-    { text?: unknown; file?: unknown }
-  >;
+  const files = isJsonObject(payload.files) ? payload.files : {};
   const problems: string[] = [];
   const cache = new Map<string, Uint8Array | undefined>();
   const bytesOf = (path: string): Uint8Array | undefined => {
     if (cache.has(path)) return cache.get(path);
     const f = Object.hasOwn(files, path) ? files[path] : undefined;
     let bytes: Uint8Array | undefined;
-    if (f && typeof f.text === "string")
+    if (isJsonObject(f) && isString(f.text))
       bytes = new TextEncoder().encode(f.text);
-    else if (f && typeof f.file === "string" && f.file.startsWith("files:")) {
+    else if (
+      isJsonObject(f) &&
+      isString(f.file) &&
+      f.file.startsWith("files:")
+    ) {
       const rest = f.file.slice(6),
         q = rest.indexOf("?");
       let p: string | undefined;
@@ -632,5 +633,7 @@ export function foldSceneBundle(
     return {
       notShown: `The fork's page is a bundle whose file ${[...new Set(problems)].slice(0, 3).join(", ")} could not be read, so the test window cannot show it.`,
     };
-  return { html, ...(access.length ? { fileAccess: access } : {}) };
+  const page: ScenePage = { html };
+  if (access.length) page.fileAccess = access;
+  return page;
 }

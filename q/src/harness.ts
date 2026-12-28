@@ -1,6 +1,7 @@
 import { actionLedger, ledgerView } from "./action-ledger.ts";
 import { withFilePublication } from "./agency-files.ts";
 import { answerWords, fitsBudget, wordBudget } from "./answer-length.ts";
+import { AUTO_HANDOFF_WARNING, stripAutoHistory } from "./auto-mode.ts";
 import {
   aliasedSources,
   aliasTable,
@@ -311,7 +312,9 @@ export function history(
   saved: SavedResults,
 ): ProjectionMessage[] {
   const events = modelOnlyCuts(
-    modelHistoryEvents(invitationHistory(withoutForkSessionTurns(ctx.history))),
+    modelHistoryEvents(
+      stripAutoHistory(invitationHistory(withoutForkSessionTurns(ctx.history))),
+    ),
     ctx.history,
     saved,
   );
@@ -517,6 +520,11 @@ export interface HarnessDependencies {
   ) => Promise<
     Partial<Record<"default" | "memory", ContextCapacity>> | undefined
   >;
+  /** Auto mode: guidance for this turn, and where the turn reports that it used its whole tool-round budget. */
+  auto?: {
+    guidance?: string;
+    report?: (report: { roundLimit: boolean }) => void;
+  };
 }
 
 /** Run sequential model tool rounds, with Portal events for inspection and existing approval cards. */
@@ -821,6 +829,8 @@ async function runTrackedTurn(
         postChatCompletionStream(deps.memoryModel ?? deps.model, body, {
           signal: memorySignal,
           timeoutMs: limits.modelMs,
+          idleTimeoutMs: limits.modelStreamIdleMs,
+          totalTimeoutMs: limits.modelStreamTotalMs,
           fetcher,
           onProgress: (p) => {
             latest = p;
@@ -1270,6 +1280,9 @@ async function runTrackedTurn(
       messages.push({ role: "user", content: JSON.stringify(imageSummary) });
     if (checks.advisory)
       messages.push({ role: "system", content: checks.advisory });
+    // Auto mode: tell the model it keeps working across turns and to checkpoint before the round budget ends.
+    if (deps.auto?.guidance)
+      messages.push({ role: "system", content: deps.auto.guidance });
     return messages;
   };
   let messages = buildMessages(startView);
@@ -1429,12 +1442,15 @@ async function runTrackedTurn(
       });
     }
     const answerOnly = round === limits.modelRounds;
+    if (answerOnly) deps.auto?.report?.({ roundLimit: true });
     if (round === limits.modelRounds - 2 || answerOnly)
       messages.push({
         role: "system",
         content: answerOnly
           ? "Tool budget exhausted. Give your final answer now using only obtained evidence. Tools are disabled. State completed findings, research gaps and uncertain outcomes explicitly. Never claim unfinished work is complete or replay writes."
-          : "Two tool rounds remain before an answer-only final turn. Finish essential reads, save a compact derived result and tasks.save checkpoint with pending work now, and prepare a concise answer with explicit gaps.",
+          : deps.auto?.guidance
+            ? AUTO_HANDOFF_WARNING
+            : "Two tool rounds remain before an answer-only final turn. Finish essential reads, save a compact derived result and tasks.save checkpoint with pending work now, and prepare a concise answer with explicit gaps.",
       });
     let requestMessages: ProjectionMessage[];
     if (deps.contextCeiling) {
@@ -1679,6 +1695,8 @@ async function runTrackedTurn(
             {
               signal: ctx.signal,
               timeoutMs: limits.modelMs,
+              idleTimeoutMs: limits.modelStreamIdleMs,
+              totalTimeoutMs: limits.modelStreamTotalMs,
               onText: (delta: string) => {
                 if (!(retry && live.seen)) live.push(delta);
               },
@@ -1732,7 +1750,12 @@ async function runTrackedTurn(
                 tool_choice: "none",
                 max_tokens: requestBudget.output,
               },
-              { signal: ctx.signal, timeoutMs: limits.modelMs },
+              {
+                signal: ctx.signal,
+                timeoutMs: limits.modelMs,
+                idleTimeoutMs: limits.modelStreamIdleMs,
+                totalTimeoutMs: limits.modelStreamTotalMs,
+              },
             ),
           );
           const next = firstChoice(raw);
@@ -1805,6 +1828,8 @@ async function runTrackedTurn(
                 {
                   signal: ctx.signal,
                   timeoutMs: limits.modelMs,
+                  idleTimeoutMs: limits.modelStreamIdleMs,
+                  totalTimeoutMs: limits.modelStreamTotalMs,
                   onText: (delta: string) => {
                     if (!(retry && live.text.length > answerText.length))
                       live.push(delta);
@@ -1873,7 +1898,12 @@ async function runTrackedTurn(
                 tool_choice: "none",
                 max_tokens: requestBudget.output,
               },
-              { signal: ctx.signal, timeoutMs: limits.modelMs },
+              {
+                signal: ctx.signal,
+                timeoutMs: limits.modelMs,
+                idleTimeoutMs: limits.modelStreamIdleMs,
+                totalTimeoutMs: limits.modelStreamTotalMs,
+              },
             ),
           );
         const revised = await withoutTools(await ask(modelTools), () =>
