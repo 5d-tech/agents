@@ -215,17 +215,16 @@ export async function search(
         lines
           .slice(Math.max(0, from), Math.max(0, to))
           .map((l) => clip(l.trimEnd(), EDIT_LIMITS.lineChars));
-      matches.push({
+      const match: SearchMatch = {
         path: f.path,
         line: i + 1,
         text: around(lines[i], at, needle.length).trim(),
-        ...(context
-          ? {
-              before: near(i - context, i),
-              after: near(i + 1, i + 1 + context),
-            }
-          : {}),
-      });
+      };
+      if (context) {
+        match.before = near(i - context, i);
+        match.after = near(i + 1, i + 1 + context);
+      }
+      matches.push(match);
     }
     if (truncated) break;
   }
@@ -303,8 +302,15 @@ export const MATCH_TIERS = [
 ] as const;
 export type MatchTier = (typeof MATCH_TIERS)[number];
 
+type SearchMatch = {
+  path: string;
+  line: number;
+  text: string;
+  before?: string[];
+  after?: string[];
+};
 /** The file's lines with the offset each starts at. */
-function lineStarts(text: string): { lines: string[]; starts: number[] } {
+function lineStarts(text: string) {
   const lines = text.split("\n");
   const starts: number[] = [];
   let at = 0;
@@ -340,14 +346,12 @@ function dedent(lines: string[]): string[] {
 const trimLines = (ls: string[]) => ls.map((l) => l.trim());
 const squashLines = (ls: string[]) =>
   ls.map((l) => l.replace(/[ \t]+/g, " ").trim());
-/** Non-overlapping exact occurrences, in file order. */
-function exactSpans(text: string, find: string): Span[] {
+/** Exact occurrences in file order: non-overlapping, or every occurrence (overlaps included) when `overlapping` counts them for the
+ * ambiguity check. */
+function exactSpans(text: string, find: string, overlapping = false): Span[] {
   const out: Span[] = [];
-  for (
-    let at = text.indexOf(find);
-    at >= 0;
-    at = text.indexOf(find, at + find.length)
-  )
+  const step = overlapping ? 1 : find.length;
+  for (let at = text.indexOf(find); at >= 0; at = text.indexOf(find, at + step))
     out.push({ start: at, end: at + find.length });
   return out;
 }
@@ -358,6 +362,7 @@ function lineSpans(
   text: string,
   find: string,
   normalize: (lines: string[]) => string[],
+  overlapping = false,
 ): Span[] {
   const wanted = findLines(find);
   const want = normalize(wanted).join("\n");
@@ -375,7 +380,7 @@ function lineSpans(
       start: starts[i],
       end: text[end] === "\n" ? end + newline : end,
     });
-    i += k - 1;
+    if (!overlapping) i += k - 1;
   }
   return out;
 }
@@ -386,16 +391,23 @@ function unescapeText(s: string): string {
   );
 }
 /** A tier's matches, or none when the tier does not apply to this find text. */
-function tierSpans(tier: MatchTier, text: string, find: string): Span[] {
-  if (tier === "exact") return exactSpans(text, find);
+function tierSpans(
+  tier: MatchTier,
+  text: string,
+  find: string,
+  overlapping = false,
+): Span[] {
+  if (tier === "exact") return exactSpans(text, find, overlapping);
   // A blank find text would match every blank line once whitespace stops counting.
   if (!find.trim()) return [];
-  if (tier === "indentationFlexible") return lineSpans(text, find, dedent);
-  if (tier === "lineTrimmed") return lineSpans(text, find, trimLines);
+  if (tier === "indentationFlexible")
+    return lineSpans(text, find, dedent, overlapping);
+  if (tier === "lineTrimmed")
+    return lineSpans(text, find, trimLines, overlapping);
   if (tier === "whitespaceNormalized")
-    return lineSpans(text, find, squashLines);
+    return lineSpans(text, find, squashLines, overlapping);
   const plain = unescapeText(find);
-  return plain !== find && plain ? exactSpans(text, plain) : [];
+  return plain !== find && plain ? exactSpans(text, plain, overlapping) : [];
 }
 /** Length without each line's indent, so a deeply indented block is not mistaken for a long one. */
 const unindented = (s: string) =>
@@ -455,13 +467,14 @@ export function replaceText(
   replace: string,
   all: boolean,
   rel: string,
-): { text: string; replacements: number; match: MatchTier; line: number } {
+) {
   if (find === replace)
     throw Error(
       "find and replace are identical, so there is nothing to change",
     );
   for (const tier of MATCH_TIERS) {
-    const spans = tierSpans(tier, text, find);
+    // Without `all`, overlapping occurrences count too, so `tick();\ntick();` in three such lines is refused as ambiguous.
+    const spans = tierSpans(tier, text, find, !all);
     if (!spans.length) continue;
     if (spans.length > 1 && !all) {
       const at = spans.slice(0, 5).map((s) => lineOf(text, s.start));
@@ -477,16 +490,22 @@ export function replaceText(
       throw Error(
         `the closest ${tier} match in ${rel} (line ${lineOf(text, wide.start)}) spans ${wide.end - wide.start} characters for a ${find.length}-character find text, so it was refused. Copy the exact text, or use {path, from, to, replace}.`,
       );
-    let out = text;
-    for (const s of [...spans].reverse()) {
-      const value =
+    // One linear pass: the pieces between matches and their replacements, joined once.
+    const pieces: string[] = [];
+    let cursor = 0;
+    for (const s of spans) {
+      pieces.push(text.slice(cursor, s.start));
+      pieces.push(
         tier === "escapeNormalized"
           ? unescapeText(replace)
           : tier === "indentationFlexible"
             ? reindent(replace, find, text.slice(s.start, s.end))
-            : replace;
-      out = out.slice(0, s.start) + value + out.slice(s.end);
+            : replace,
+      );
+      cursor = s.end;
     }
+    pieces.push(text.slice(cursor));
+    const out = pieces.join("");
     return {
       text: out,
       replacements: spans.length,
@@ -505,7 +524,7 @@ export function replaceLines(
   to: JsonValue | undefined,
   replace: string,
   rel: string,
-): { text: string; was: string[] } {
+) {
   const lines = text.split("\n");
   const whole = (n: JsonValue | undefined): n is number =>
     isNumber(n) && Number.isInteger(n);

@@ -69,7 +69,7 @@ aex check q.axe
 
 The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).
 
-## What's new in 0.2.63
+## What's new in 0.2.64
 
 Fixes from a long fork session that read a 17,280-line bundle for 11 turns and never applied an edit:
 

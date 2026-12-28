@@ -12,13 +12,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { JsonObject } from "@portal-protocol/core/v1";
 import { CellState, STATE_LIMITS } from "../src/cell-state.ts";
 import { limits } from "../src/config.ts";
 import { EDIT_LIMITS, patch, read, search } from "../src/fork-edit.ts";
 import { modelResult } from "../src/result-offload.ts";
 import type { SavedResult } from "../src/saved-results.ts";
 import { fixtureTurn } from "./turn-fixture.ts";
+import { readJsonRecords, readJsonTexts } from "./wire-fixture.ts";
 
 const LINES = 17_280;
 let dir = "";
@@ -103,7 +103,7 @@ describe("reading a bundle", () => {
 describe("searching a bundle", () => {
   test("a literal search gives the line number and up to the asked context lines", async () => {
     const r = await search(dir, "You are Croaker", { context: 2 });
-    const [m] = r.matches as JsonObject[];
+    const [m] = readJsonRecords(r.matches);
     expect(m).toEqual({
       path: "dist-agent.js",
       line: 12_345,
@@ -120,16 +120,18 @@ describe("searching a bundle", () => {
   });
 
   test("context is capped at 5 lines a side and omitted by default", async () => {
-    const wide = (await search(dir, "You are Croaker", { context: 50 }))
-      .matches as JsonObject[];
-    expect((wide[0].before as string[]).length).toBe(EDIT_LIMITS.contextLines);
-    const plain = (await search(dir, "You are Croaker"))
-      .matches as JsonObject[];
+    const wide = readJsonRecords(
+      (await search(dir, "You are Croaker", { context: 50 })).matches,
+    );
+    expect(readJsonTexts(wide[0].before).length).toBe(EDIT_LIMITS.contextLines);
+    const plain = readJsonRecords(
+      (await search(dir, "You are Croaker")).matches,
+    );
     expect(plain[0].before).toBeUndefined();
   });
 
   test("a match deep in a long minified line is shown, not the line's first 200 chars", async () => {
-    const [m] = (await search(dir, "CROAK_LIMIT_7")).matches as JsonObject[];
+    const [m] = readJsonRecords((await search(dir, "CROAK_LIMIT_7")).matches);
     expect(m.line).toBe(9_001);
     expect(String(m.text)).toContain("CROAK_LIMIT_7");
     expect(String(m.text).length).toBeLessThanOrEqual(
@@ -216,6 +218,37 @@ describe("patching (tolerant matching and line-range edits)", () => {
     "}",
   ].join("\n");
 
+  test("overlapping occurrences are refused as ambiguous unless all:true, which replaces non-overlapping ones", async () => {
+    // Regression: `tick();\ntick();` overlaps itself in three such lines, but only non-overlapping windows were counted, so it matched once.
+    const ticks = "  tick();\n  tick();\n  tick();\n";
+    await using f = await folder("a.js", ticks);
+    const refused = await message(
+      patch(f.d, {
+        path: "a.js",
+        find: "tick();\ntick();",
+        replace: "tock();",
+      }),
+    );
+    expect(refused).toContain("occurs 2 times in a.js");
+    expect(await f.text()).toBe(ticks);
+    const r = await patch(f.d, {
+      path: "a.js",
+      find: "tick();\ntick();",
+      replace: "tock();",
+      all: true,
+    });
+    expect(readJsonRecords(r.edits)[0].replacements).toBe(1);
+    expect(await f.text()).toBe("  tock();\n  tick();\n");
+
+    await using e = await folder("b.txt", "aaaa");
+    expect(
+      await message(patch(e.d, { path: "b.txt", find: "aaa", replace: "b" })),
+    ).toContain("occurs 2 times in b.txt");
+    expect(await e.text()).toBe("aaaa");
+    await patch(e.d, { path: "b.txt", find: "aaa", replace: "b", all: true });
+    expect(await e.text()).toBe("ba");
+  });
+
   test("exact text is replaced and reported as an exact match on its line", async () => {
     await using f = await folder("a.js", block);
     const r = await patch(f.d, [
@@ -241,7 +274,7 @@ describe("patching (tolerant matching and line-range edits)", () => {
       find: 'if (ready) {\n    say("hi");\n}',
       replace: 'if (ready) {\n    say("bye");\n}',
     });
-    expect((r.edits as JsonObject[])[0].match).toBe("indentationFlexible");
+    expect(readJsonRecords(r.edits)[0].match).toBe("indentationFlexible");
     expect(await f.text()).toBe(block.replace('say("hi")', 'say("bye")'));
   });
 
@@ -252,7 +285,7 @@ describe("patching (tolerant matching and line-range edits)", () => {
       find: '  if (ready) {   \nsay("hi");',
       replace: '    if (ready) {\n        say("x");',
     });
-    expect((r.edits as JsonObject[])[0].match).toBe("lineTrimmed");
+    expect(readJsonRecords(r.edits)[0].match).toBe("lineTrimmed");
     expect(await f.text()).toBe(block.replace('say("hi")', 'say("x")'));
   });
 
@@ -263,7 +296,7 @@ describe("patching (tolerant matching and line-range edits)", () => {
       find: "const limit = 7;",
       replace: "const limit = 9;",
     });
-    expect((r.edits as JsonObject[])[0].match).toBe("whitespaceNormalized");
+    expect(readJsonRecords(r.edits)[0].match).toBe("whitespaceNormalized");
     expect(await f.text()).toBe("const limit = 9;\nnext();");
   });
 
@@ -274,7 +307,7 @@ describe("patching (tolerant matching and line-range edits)", () => {
       find: 'log(\\"one\\");\\nlog(\\"two\\");',
       replace: 'log(\\"1\\");\\nlog(\\"2\\");',
     });
-    expect((r.edits as JsonObject[])[0].match).toBe("escapeNormalized");
+    expect(readJsonRecords(r.edits)[0].match).toBe("escapeNormalized");
     expect(await f.text()).toBe('log("1");\nlog("2");');
   });
 
@@ -295,7 +328,7 @@ describe("patching (tolerant matching and line-range edits)", () => {
       replace: "go();",
       all: true,
     });
-    expect((r.edits as JsonObject[])[0].replacements).toBe(2);
+    expect(readJsonRecords(r.edits)[0].replacements).toBe(2);
     expect((await f.text()).match(/go\(\);/g)).toHaveLength(2);
   });
 
@@ -329,7 +362,7 @@ describe("patching (tolerant matching and line-range edits)", () => {
       find: "a();\nb();\nc();\nd();",
       replace: "a();\nd();",
     });
-    expect((r.edits as JsonObject[])[0].match).toBe("indentationFlexible");
+    expect(readJsonRecords(r.edits)[0].match).toBe("indentationFlexible");
     expect(await f.text()).toBe(
       ["{", `${deep}a();`, `${deep}d();`, "}"].join("\n"),
     );
@@ -394,8 +427,8 @@ describe("patching (tolerant matching and line-range edits)", () => {
 
   test("a line range is replaced by its numbers and reports the lines it replaced", async () => {
     await using f = await folder("dist-agent.js", bundle());
-    const hit = (
-      (await search(f.d, "You are Croaker")).matches as JsonObject[]
+    const hit = readJsonRecords(
+      (await search(f.d, "You are Croaker")).matches,
     )[0];
     const r = await patch(f.d, {
       path: "dist-agent.js",

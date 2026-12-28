@@ -108,6 +108,14 @@ describe("status questions", () => {
     expect(isStatusQuestion(text)).toBe(false);
   });
 
+  test.each([
+    ["what did you change, and implement the remaining features", false],
+    ["what did you change and finish the rest", false],
+    ["what did you change, and what is left?", true],
+  ])("%p is a status question: %p", (text, status) => {
+    expect(isStatusQuestion(text)).toBe(status);
+  });
+
   test("with Auto on, a status question starts no run and a work prompt does", () => {
     const status = autoSnapshot([
       autoOn(),

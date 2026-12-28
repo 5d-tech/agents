@@ -9,8 +9,9 @@ import {
   AgentClient,
   createAgentServer,
   type JsonObject,
+  type JsonValue,
 } from "@portal-protocol/core/v1";
-import type { ContextCapacity } from "../src/context-budget.ts";
+import { type ContextCapacity, contextBudget } from "../src/context-budget.ts";
 import { runTurn } from "../src/harness.ts";
 import { isString } from "../src/runtime-value.ts";
 import { memoryReply } from "./memory-fixture.ts";
@@ -25,13 +26,14 @@ const notes = {
   openIssues: ["Persona not yet patched"],
   nextActions: ["Patch dist/agent.js:12345 persona to Evil Croaker"],
 };
-const systemText = (content: unknown) =>
-  isString(content)
-    ? content
-    : String(readJsonRecords(content as JsonObject[])[0]?.text ?? "");
+const systemText = (content: JsonValue | undefined) =>
+  isString(content) ? content : String(readJsonRecords(content)[0]?.text ?? "");
 
 /** Four turns, each answered with 24,000 chars: about 100,000 chars of history before the fourth, past 60,000 and far under 500,000. */
-async function chatOf(modelCapacity?: () => Promise<ContextCapacity>) {
+async function chatOf(
+  modelCapacity?: () => Promise<ContextCapacity>,
+  steps = ["Fork croaker", "Find the persona", "Show the line", "Patch it"],
+) {
   const work: number[] = [];
   const memory: string[] = [];
   const model = Bun.serve({
@@ -84,7 +86,7 @@ async function chatOf(modelCapacity?: () => Promise<ContextCapacity>) {
         runtime: fixture.runtime,
         model: access("work"),
         memoryModel: access("memory"),
-        ...(modelCapacity ? { modelCapacity } : {}),
+        modelCapacity,
       }),
   });
   const server = Bun.serve({
@@ -96,13 +98,7 @@ async function chatOf(modelCapacity?: () => Promise<ContextCapacity>) {
     baseUrl: `http://127.0.0.1:${server.port}`,
   }).createSession({ platform: "compaction-window" });
   try {
-    for (const step of [
-      "Fork croaker",
-      "Find the persona",
-      "Show the line",
-      "Patch it",
-    ])
-      await chat.promptAndWait(step);
+    for (const step of steps) await chat.promptAndWait(step);
   } finally {
     await chat.close();
     server.stop(true);
@@ -132,3 +128,34 @@ test("an unknown window keeps the 60,000-char trigger, and the summary asks for 
   expect(memory[0]).toContain("each edit already applied");
   expect(memory[0]).toContain("nextActions starts with the next concrete edit");
 }, 30_000);
+
+test("a short turn on a 65,536-token window with a 32,768-token output reserve still answers", async () => {
+  // Regression: that window minus the reserve left a ~12,288-char budget, under the old 120,000-char default, and a normal turn
+  // failed with the floor-overflow error.
+  const { work, memory } = await chatOf(
+    async () => ({ contextWindow: 65_536, maxTokens: 32_768 }),
+    ["Fork croaker"],
+  );
+  expect(work).toHaveLength(1);
+  expect(memory).toEqual([]);
+}, 30_000);
+
+test("the model-window budget never drops below the 120,000-char default, while the experimental ceiling still shrinks", () => {
+  const small = { contextWindow: 65_536, maxTokens: 32_768 };
+  expect(contextBudget(500_000, small, undefined, "half").maxChars).toBe(
+    120_000,
+  );
+  expect(
+    contextBudget(500_000, { contextWindow: 8_000 }, undefined, "half")
+      .maxBytes,
+  ).toBe(120_000);
+  expect(contextBudget(500_000, { contextWindow: 8_000 }).maxChars).toBe(0);
+  expect(
+    contextBudget(
+      500_000,
+      { contextWindow: 1_048_576, maxTokens: 65_536 },
+      undefined,
+      "half",
+    ).maxChars,
+  ).toBe(500_000);
+});

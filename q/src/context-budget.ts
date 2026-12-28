@@ -24,9 +24,14 @@ export function contextBudget(
   // deliberately conservative for text; it is not a tokenizer or an image estimate.
   const workReserve = 16384; // one tool-work batch: this turn's own growth before its next request
   const reserve = output + workReserve + 4096;
-  const maxBytes = known
+  const room = known
     ? Math.max(0, capacity!.contextWindow! - reserve)
     : limits.contextChars;
+  // A small reported window (65,536 tokens with a 32,768-token output reserve leaves ~12,288) would otherwise budget less than the
+  // fixed 120,000-char default this path replaced, and a normal turn failed with the floor-overflow error. Only the model-window path
+  // ("half") gets this floor; the experimental ceiling still shrinks to small metadata.
+  const maxBytes =
+    trigger === "half" && known ? Math.max(room, limits.contextChars) : room;
   const maxChars = Math.min(ceiling, known ? maxBytes : limits.contextChars);
   // "early" on a 1M-token model fires at ~15-30K tokens, so a hosted chat summarized every few turns and lost its file anchors (chat 8b100bb4).
   // An unknown capacity still gives 120,000 chars and so 60,000 either way.
