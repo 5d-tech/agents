@@ -324,7 +324,7 @@ export function nextStep(action: string, r: JsonObject): string | undefined {
           ? "This is a draft review. Ask for their preferred address (slug) only; do not ask them to publish yet. Configure their choice and review again."
           : "Show the review and ask the user to reply “publish”; end your turn. Do not publish in this turn.";
     case "start":
-      return 'Edit with q.fork({action:"edit", outline|search|read|patch}): one lookup, one patch (a patch saves itself). No resume, status or separate save call is needed. Before a publication review, confirm the name and address (slug) together if not already supplied; configure both at once.';
+      return 'Edit with q.fork({action:"edit", outline|search|read|patch}): after each lookup, patch 1–2 hunks at once with {path, from, to, replace} or {path, find, replace} (a patch saves itself). No resume, status or separate save call is needed. Before a publication review, confirm the name and address (slug) together if not already supplied; configure both at once.';
     case "discard":
       return "Tell the user the fork was deleted: its folder and its saved copies (deleted.files), naming any that could not be deleted (deleted.failed). Then start the new fork with start.";
     case "status":
@@ -336,7 +336,7 @@ export function nextStep(action: string, r: JsonObject): string | undefined {
     case "edit":
       return r.edits !== undefined
         ? undefined
-        : "Make the change with edit {patch:[...]} (it saves itself); review when the user is ready.";
+        : "Patch now, 1–2 hunks: edit {patch:{path, from, to, replace}} for lines you just read, or {patch:{path, find, replace}} (indentation and whitespace may differ). It saves itself; review when the user is ready.";
     default:
       return undefined;
   }
@@ -3569,7 +3569,7 @@ export class ForkWorkspace {
     );
     if (modes.length !== 1)
       throw Error(
-        "edit takes exactly one of outline (true or a file path), search (text, optional path), read (a file path, optional from/to) or patch (a list of {path, find, replace} / {path, content} / {path, delete:true})",
+        "edit takes exactly one of outline (true or a file path), search (text, optional path), read (a file path, optional from/to) or patch (one edit or a list of {path, find, replace} / {path, from, to, replace} / {path, content} / {path, delete:true})",
       );
     const dir = await this.directory();
     const info = await this.dirInfo();
@@ -3587,6 +3587,7 @@ export class ForkWorkspace {
         ...(await forkEdit.search(dir, args.search, {
           path: args.path,
           ignoreCase: isBoolean(args.ignoreCase) ? args.ignoreCase : undefined,
+          context: args.context,
         })),
         directory: dir,
       };

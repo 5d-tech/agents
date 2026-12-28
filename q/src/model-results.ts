@@ -685,7 +685,7 @@ export type ProjectionMessage = ChatMessage & {
   [TURN_START]?: true;
 };
 const COMPACTION_NOTICE =
-  "Context compaction: older tool previews were shortened. User constraints, execution/approval receipts and saved references remain; archived prior arguments are retrievable. Retrieve missing evidence with results.search/read. Never replay uncertain writes.";
+  "Context compaction: older tool previews were shortened. User constraints, execution/approval receipts and saved references remain; archived prior arguments are retrievable. Retrieve missing evidence with results.search/read. Resume file work from the working notes' path:line anchors: read only the range you need, never the whole file again. Never replay uncertain writes.";
 const EMERGENCY_NOTICE =
   " Emergency reduction: the oldest receipts above were cut to tool, outcome and call id so this turn fits. Their full receipts remain in the audit log; retrieve one with results.read({id}) before relying on its details.";
 /** Crossing HIGH_MARK of the budget shortens older results in one pass down to LOW_MARK, so following rounds only append. */

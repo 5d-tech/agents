@@ -69,6 +69,15 @@ aex check q.axe
 
 The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).
 
+## What's new in 0.2.63
+
+Fixes from a long fork session that read a 17,280-line bundle for 11 turns and never applied an edit:
+
+- **Compaction follows the model's real window.** Q now reads the main model's context window from `rt://info` at the start of each turn. Before, every request was budgeted at the 120,000-char default, so completed turns were summarized once a request passed 60,000 chars (about 15–30K tokens), even on a 1M-token model. A known window now gets a budget of up to 500,000 chars, and summarizing starts at half of it. When a summary does run, it keeps the files inspected with their `path:line` anchors, the edits applied, and the next concrete edit.
+- **Large files: search, read the anchor, patch.** `q.fork` `edit` reads now return at most about 6,000 characters, so a read reaches the model whole instead of as a 1,200-char head and 800-char tail. `search` takes `context` (up to 5 lines around each match), centres the snippet on a match inside a long line, and names files too large to scan. Paging through a file over 1,000 lines returns a note to search and patch instead. Offloaded results preview a 2,000-char head (was 1,200). The q.state size error no longer suggests `results.save` (16 KiB) as the place for data over 48 KiB.
+- **Auto pauses on read-only churn and skips status questions.** The stall guard now counts fork edits, fork tests, fork reviews, session files and checkpoint changes to completed steps, decisions or status. Saved results, q.state writes, cursor moves and reworded pending steps no longer count. A short status question such as "what have we accomplished?" is answered in one turn and doesn't start a run. The pause note now reads "Auto paused after 2 turns with no edits or build progress. Reply to steer the next step, or turn Auto off."
+- **Patches tolerate whitespace and take line numbers.** A `find` that misses its exact text falls back, in order, to the same lines at another indent (the replacement takes the file's indent), lines with outer whitespace ignored, runs of spaces and tabs collapsed, and `\n`/`\t`/`\"` written as two characters. Each step must match once unless `all:true`, and a match much longer than the find text is refused. A full miss names the line where the find text's first distinctive line really is, with the lines around it. `{path, from, to, replace}` replaces lines by number, and `patch` takes one edit as well as a list. The prompt now asks for 1–2 hunks per patch right after each lookup, instead of collecting slices to build one large patch.
+
 ## What's new in 0.2.61
 
 Auto mode keeps Q working across turns until the goal is done:

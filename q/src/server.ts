@@ -47,14 +47,18 @@ if (!runtime || !model)
 const memoryModel = withModelAlias(model, "memory");
 const memoryReasoning = memoryReasoningFrom(process.env);
 // Refresh alias limits at the request boundary; missing host metadata stays unknown.
-const memoryContextCapacity = async (signal: AbortSignal) => {
-	try {
-		return (await readRuntimeInfo(runtime, signal)).models.memory;
-	} catch {
-		signal.throwIfAborted();
-		return undefined;
-	}
-};
+const aliasCapacity =
+	(alias: "default" | "memory") => async (signal: AbortSignal) => {
+		try {
+			return (await readRuntimeInfo(runtime, signal)).models[alias];
+		} catch {
+			signal.throwIfAborted();
+			return undefined;
+		}
+	};
+const memoryContextCapacity = aliasCapacity("memory");
+// The main model's limits size each turn's request budget, so a 1M-token model is not compacted at the 120,000-char default.
+const modelCapacity = aliasCapacity("default");
 const forkTestLimits = async (signal: AbortSignal) => {
 	try {
 		const { models } = await readRuntimeInfo(runtime, signal);
@@ -164,6 +168,7 @@ const agent = createAgentServer({
 				memoryModel,
 				memoryReasoning,
 				memoryContextCapacity,
+				modelCapacity,
 				network: (signal) => networkState(runtime, signal),
 				forkTestLimits,
 				forkSessions,
@@ -210,6 +215,7 @@ const agent = createAgentServer({
 				memoryModel,
 				memoryReasoning,
 				memoryContextCapacity,
+				modelCapacity,
 				network: (signal) => networkState(runtime, signal),
 				forkTestLimits,
 				forkSessions,

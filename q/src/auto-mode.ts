@@ -164,6 +164,8 @@ interface RunState {
 	goal?: string;
 	/** Latest goal checkpoint status seen in this run. */
 	checkpoint?: string;
+	/** The prompt was a status or summary question: it is answered in one turn and never chained. */
+	informational?: boolean;
 	turns: Record<string, number>;
 }
 
@@ -227,7 +229,11 @@ export function autoSnapshot(
 			if (!prompt || prompt.sender === "agent") continue;
 			const slash = parseAutoSlash(prompt.text);
 			if (slash.kind === "none") {
-				if (enabled) {
+				if (enabled && isStatusQuestion(prompt.text)) {
+					// "what have we accomplished" restarted a 3-turn read-only run in chat 8b100bb4: a status question starts no run.
+					run = freshRun(preferredMaxTurns);
+					run.informational = true;
+				} else if (enabled) {
 					run = freshRun(preferredMaxTurns);
 					run.active = true;
 					run.turn = 1;
@@ -326,14 +332,50 @@ export function checkpointsInTurn(
 	return [...latest.values()];
 }
 
+/** Imperative or continuation cues: a message with one is work, even when it also asks for status. */
+const ACTION_START =
+	/^(?:please\s+|ok(?:ay)?[,.]?\s+|now\s+|then\s+|and\s+)*(?:continue|keep|go|proceed|carry|resume|finish|fix|build|implement|add|make|create|write|update|edit|patch|change|run|test|deploy|publish|ship|start|try|do|use|remove|delete|refactor|rename|move|set|install|apply|commit|push|retry|redo|undo|revert|let'?s|fork|debug|investigate|check)\b/;
+const ACTION_ANYWHERE =
+	/\b(?:keep going|keep working|go ahead|carry on|continue|proceed|then (?:fix|build|finish|do|make|add|run|test|publish))\b/;
+const STATUS_CLAUSE = [
+	/^(?:status|progress|update|recap|summary|eta)(?:\s+(?:update|report|check|so far|please))?$/,
+	/^(?:what|which)\b.*\b(?:accomplish(?:ed)?|done|did|do so far|changed?|finished|achieved|completed|status|progress|left|remaining|so far|fixed|edited|modified|built|working on)\b/,
+	/^where\s+(?:are|were|do|did)\s+(?:we|you|things|it)\b/,
+	/^how(?:'s|\s+is|\s+are|\s+far|\s+much)\b.*\b(?:going|progress|along|far|left|done)\b/,
+	/^(?:summari[sz]e|recap|remind me|tell me|give me (?:a |an |the )?(?:summary|recap|status|update|rundown))\b/,
+	/^(?:can|could|would)\s+you\s+(?:summari[sz]e|recap|remind me|tell me|give me (?:a |an |the )?(?:summary|recap|status|update|rundown))\b/,
+	/^(?:did|have|has)\s+(?:you|we|it)\b.*\b(?:finish(?:ed)?|done|fix(?:ed)?|change[d]?|complete[d]?|buil[dt]|work(?:ed|ing)?|pass(?:ed)?)\b/,
+	/^(?:is|are)\s+(?:it|that|this|we|you|everything)\s+(?:done|finished|working|fixed|complete|ready)\b/,
+];
 /**
- * A lightweight fingerprint of durable progress in this chat: checkpoint revisions and completed steps,
- * saved results, q.state writes, and session file versions. Reads and repeated lookups do not change it.
+ * A short message that only asks for status or a summary ("what have we accomplished", "status?", "where are we at?"). Auto answers it in
+ * one turn instead of starting a run. Each sentence must be a status question and none may ask for work, so "status? then keep going" is work.
+ */
+export function isStatusQuestion(text: string): boolean {
+	const t = text.trim().toLowerCase().replace(/[’‘]/g, "'");
+	if (!t || t.length > 200 || ACTION_ANYWHERE.test(t)) return false;
+	const clauses = t
+		.split(/[?.!;\n]+/)
+		.map((c) => c.trim().replace(/^(?:so|ok(?:ay)?|hey|and|also|btw)[,]?\s+/, ""))
+		.filter(Boolean);
+	return (
+		clauses.length > 0 &&
+		clauses.every(
+			(c) => !ACTION_START.test(c) && STATUS_CLAUSE.some((re) => re.test(c)),
+		)
+	);
+}
+
+/**
+ * A lightweight fingerprint of real forward progress in this chat: what each checkpoint records as completed or decided and its status,
+ * fork edits, fork reviews and tests, and session file versions. Reads, searches, results.save, q.state writes and checkpoint saves that only
+ * move a cursor or reword pending steps do not change it: in chat 8b100bb4 they reset the stall guard for six read-only turns.
  */
 export function progressFingerprint(history: readonly AgentEvent[]): string {
 	const checkpoints = new Map<string, string>();
-	let saved = 0;
-	let state = 0;
+	let forkEdits = 0;
+	let forkTests = 0;
+	let fork = "";
 	const files = new Map<string, string>();
 	const ids = new Set<string>();
 	for (const event of history) {
@@ -354,15 +396,27 @@ export function progressFingerprint(history: readonly AgentEvent[]): string {
 		if (r.kind === "checkpoint" && isString(r.name))
 			checkpoints.set(
 				r.name,
-				`${String(r.revision)}:${String(r.status)}:${Array.isArray(r.completed) ? r.completed.length : 0}:${Array.isArray(r.pending) ? r.pending.length : 0}`,
+				JSON.stringify([
+					r.status ?? "active",
+					r.completed ?? [],
+					r.decisions ?? [],
+				]),
 			);
-		else if (r.kind === "saved") saved++;
-		else if (r.kind === "cellState") state++;
+		else if (r.kind === "forkEdits") forkEdits++;
+		else if (r.kind === "forkTest") forkTests++;
+		else if (r.kind === "fork")
+			// The fork's saved state: a patch saved, a review run or a publication changes it; a lookup does not write one.
+			fork = JSON.stringify([
+				r.status ?? null,
+				object(r.pending) ? (r.pending.sha256 ?? null) : null,
+				object(r.review) ? (r.review.id ?? null) : null,
+			]);
 	}
 	return JSON.stringify([
 		[...checkpoints.entries()].sort(),
-		saved,
-		state,
+		forkEdits,
+		forkTests,
+		fork,
 		[...files.entries()].sort(),
 	]);
 }
@@ -459,7 +513,7 @@ export function autoGuidance(turn: number, maxTurns: number, goal?: string) {
 		'Before this turn ends, especially when approaching the tool-round budget, save exact progress with tasks.save: completed steps, the next concrete action, and file/byte cursors (cursor), with status "active", so the next turn picks up immediately without re-reading the same files.',
 		'Only mark the task "complete" when the user\'s goal is actually achieved, or "blocked" if you genuinely need a user decision or credential, or hit an unrecoverable blocker.',
 		"If the request is a quick question you can answer fully in this turn, just answer it; do not create an active checkpoint for it.",
-		"Before this turn ends, and always by the round-14 warning, record the handoff in tasks.save: exact file paths, the line/byte offsets already read, edits made, and the next concrete step (cursor); keep intermediate data, cursors and lookup maps in q.state. The next turn resumes from that checkpoint after compaction instead of re-reading files. Do not re-read files or slices already recorded in the checkpoint, and do not dump large raw file JSON to stdout; resume directly at the next concrete edit or test.",
+		"Before this turn ends, and always by the round-14 warning, record the handoff in tasks.save: exact file paths, the line/byte offsets already read, edits made, and the next concrete step (cursor); keep small cursors, lookup maps and path:line anchors in q.state, never file text. The next turn resumes from that checkpoint after compaction instead of re-reading files. Do not re-read files or slices already recorded in the checkpoint, and do not dump large raw file JSON to stdout; resume directly at the next concrete edit or test.",
 		goal
 			? `Original user goal for this Auto run, verbatim and pinned (it overrides any paraphrase in working notes or checkpoints; keep every constraint in it):\n<<<GOAL\n${goal}\nGOAL>>>`
 			: "",
@@ -470,20 +524,21 @@ export function autoGuidance(turn: number, maxTurns: number, goal?: string) {
 
 /** The round-14 warning while Auto mode is active: an explicit handoff contract. */
 export const AUTO_HANDOFF_WARNING =
-	'Two tool rounds remain before an answer-only final turn. Auto mode is on: before this turn ends, save the handoff with tasks.save (status "active" unless the goal is complete or blocked): exact file paths, the line/byte offsets already read, edits made, completed steps, and the next concrete step (cursor). Put intermediate data in q.state. The next Auto turn resumes from that checkpoint after compaction instead of re-reading files. Then give a concise progress answer.';
+	'Two tool rounds remain before an answer-only final turn. Auto mode is on: before this turn ends, save the handoff with tasks.save (status "active" unless the goal is complete or blocked): exact file paths, the line/byte offsets already read, edits made, completed steps, and the next concrete step (cursor). Keep small cursors and path:line anchors in q.state, never file text. The next Auto turn resumes from that checkpoint after compaction instead of re-reading files. Then give a concise progress answer.';
 
 /** Minimal synthetic continuation: the pinned goal and handoff rules are injected as Auto turn context. */
 export function continuePrompt(turn: number, maxTurns: number) {
 	return `${AUTO_CONTINUE_PREFIX} Continue (Turn ${turn} of ${maxTurns}).`;
 }
 
+/** The note after a run pauses. Auto itself stays on, so the note says the run paused and what a reply does, never "stopped". */
 export function stopNote(reason: AutoReason, turn: number, maxTurns: number) {
 	if (reason === "maxTurns")
-		return `Auto mode stopped after ${turn} of ${maxTurns} turns with the goal not finished. Auto stays on: send a message to keep going, or turn Auto off.`;
+		return `Auto paused after ${turn} of ${maxTurns} turns with the goal not finished. Reply to keep going, or turn Auto off.`;
 	if (reason === "stalled")
-		return `Auto mode stopped: the last ${AUTO_STALL_LIMIT} continued turns made no visible progress. Auto stays on: tell me how to proceed, or turn Auto off.`;
+		return `Auto paused after ${AUTO_STALL_LIMIT} turns with no edits or build progress. Reply to steer the next step, or turn Auto off.`;
 	if (reason === "blocked")
-		return "Auto mode paused: this needs your input before it can continue. Auto stays on.";
+		return "Auto paused: this needs your input before it can continue. Reply to continue, or turn Auto off.";
 	return undefined;
 }
 
@@ -867,10 +922,12 @@ export class AutoController {
 			maxTurns: run.maxTurns || AUTO_DEFAULT_MAX_TURNS,
 			goal,
 		};
+		// A status question never chains on its own (only an explicit mid-turn toggle ON resumes after it).
+		const informational = origin.kind === "user" && run.informational === true;
 		const resumeWanted =
 			snapshot.enabled &&
 			unfinished &&
-			(live.resumeAfter === ctx.turnId || !run.active);
+			(live.resumeAfter === ctx.turnId || (!run.active && !informational));
 		if (
 			(!snapshot.enabled || !run.active) &&
 			origin.kind !== "auto" &&
