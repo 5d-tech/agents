@@ -1,0 +1,319 @@
+// The phone layout (engine/stage/kit/layout.js) in the built welcome-push
+// stage, in Chrome, at a phone's size with touch: which widths get it, the
+// arrival's upright figure of eight, air hockey (the whole table on screen,
+// the mallet dragged with a finger), and what the host's message box or the
+// screen's edge used to cut off. The wide layout's own test is wide.test.ts.
+// Set PHONE_SHOTS to a folder to save screenshots.
+// Build first: bun scripts/build.ts welcome-push. Chrome not installed: skipped.
+
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
+import type { JsonObject } from "@portal-protocol/core/v1";
+import type { Browser, CDPSession, Page } from "playwright-core";
+import {
+  close,
+  deliver,
+  launchWithGpu,
+  openScene,
+  sceneHtml,
+  status,
+} from "../../engine/harness/tests/browser.ts";
+import { openOps } from "../beat/part.ts";
+import { ARRIVAL } from "../parts/2-scene/lines.ts";
+import { toJsonObject } from "./json.ts";
+import "./scene.ts";
+
+setDefaultTimeout(90_000);
+const ROOT = join(import.meta.dir, "..", "..", "agents", "welcome-push");
+const SHOTS = process.env.PHONE_SHOTS;
+const W = 393;
+const H = 745;
+/** How far the host's message box reaches over the scene. */
+const BOX = 21;
+
+let browser: Browser | null = null;
+beforeAll(async () => {
+  browser = await launchWithGpu("the phone layout's tests");
+});
+afterAll(() => close(browser));
+
+const ops = (page: Page, list: JsonObject[]) =>
+  deliver(page, {
+    payload: { type: "custom", name: "stage", data: { ops: list } },
+  });
+
+/** The scene on a phone, live, past the arrival unless told not to be. */
+async function phone(
+  b: Browser,
+  { width = W, height = H, arrived = true } = {},
+): Promise<{ page: Page; touch: CDPSession }> {
+  const page = await openScene(
+    b,
+    await sceneHtml(ROOT),
+    width,
+    height,
+    2,
+    join(ROOT, "dist", "scene"),
+  );
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await page.evaluate((box) => {
+    document.documentElement.style.setProperty(
+      "--scene-safe-area-inset-bottom",
+      `${box}px`,
+    );
+  }, BOX);
+  await status(page, false);
+  await page.waitForFunction(() => !!window.THREE);
+  if (arrived) await ops(page, [{ op: "arrive", skip: true }]);
+  return { page, touch };
+}
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+};
+
+test("a phone's width gets the phone layout; anything a computer gives the scene is wide", async () => {
+  if (!browser) return;
+  const page = await openScene(browser, await sceneHtml(ROOT), 393, 745);
+  const layout = () =>
+    page.evaluate(() => document.documentElement.dataset.layout);
+  try {
+    expect(await layout()).toBe("phone");
+    for (const [width, name] of [
+      [511, "phone"],
+      [512, "wide"],
+      [1280, "wide"],
+      [360, "phone"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 745 });
+      await page.waitForTimeout(100);
+      expect(await layout()).toBe(name);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+test("the figure of eight stands upright, far back, all in view and clear of its line", async () => {
+  if (!browser) return;
+  const { page } = await phone(browser, { arrived: false });
+  try {
+    await ops(page, [{ op: "arrive", lines: ARRIVAL }]);
+    await page.waitForFunction(() =>
+      document.querySelector(".mwords")?.textContent?.includes("freely"),
+    );
+    // From when it's far back to when it starts coming near again.
+    const seen = await page.evaluate(
+      () =>
+        new Promise<{ x: number; y: number; r: number; under: number }[]>(
+          (done) => {
+            const out: { x: number; y: number; r: number; under: number }[] =
+              [];
+            const look = () => {
+              const P = window.Pr;
+              const line = [
+                ...document.querySelectorAll(".mline:not(.out) span"),
+              ].map((e) => e.getBoundingClientRect().bottom);
+              if (P.sr < 32)
+                out.push({
+                  x: P.sx,
+                  y: P.sy,
+                  r: P.sr,
+                  under: Math.max(0, ...line),
+                });
+              if (window.Arrive.state === "done") done(out);
+              else requestAnimationFrame(look);
+            };
+            look();
+          },
+        ),
+    );
+    const across = seen.map((p) => p.x);
+    const down = seen.map((p) => p.y);
+    const width = Math.max(...across) - Math.min(...across);
+    const height = Math.max(...down) - Math.min(...down);
+    expect(height).toBeGreaterThan(width * 1.2);
+    expect(width).toBeGreaterThan(W * 0.35);
+    for (const p of seen) {
+      expect(p.x - p.r).toBeGreaterThan(0);
+      expect(p.x + p.r).toBeLessThan(W);
+      expect(p.y - p.r).toBeGreaterThan(p.under);
+      expect(p.y + p.r).toBeLessThan(H - BOX);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+for (const [width, height] of [
+  [360, 640],
+  [393, 745],
+  [430, 830],
+] as const)
+  test(`air hockey at ${width}×${height}: the whole table shows, made all the way across; the mallet is dragged, and only a hit launches the blob`, async () => {
+    if (!browser) return;
+    const { page, touch } = await phone(browser, { width, height });
+    const state = () => page.evaluate(() => window.Hockey.state);
+    const at = (u: number, v: number) =>
+      page.evaluate(([a, b]) => window.Field.screen(a, b), [u, v] as const);
+    const finger = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      x = 0,
+      y = 0,
+    ) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    try {
+      await ops(page, [{ op: "hockey", speed: 0.55 }]);
+      // How far the blob got before the table was taken as made.
+      const reached = await page.evaluate(
+        () =>
+          new Promise<number>((done) => {
+            let x = 0;
+            const look = () => {
+              if (window.Hockey.state?.phase === "meet") return done(x);
+              x = Math.max(x, window.Pr.sx);
+              requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+      const right = await at(1.05, 1.03);
+      expect(reached).toBeGreaterThan(right.x);
+      await page.waitForFunction(() => window.Hockey.state?.phase === "ready");
+      await page.waitForTimeout(500);
+      await shot(page, `hockey-${width}`);
+      for (const [u, v] of [
+        [-0.05, -0.03],
+        [1.05, -0.03],
+        [-0.05, 1.03],
+        [1.05, 1.03],
+      ] as const) {
+        const p = await at(u, v);
+        expect(p.x).toBeGreaterThan(0);
+        expect(p.x).toBeLessThan(width);
+        expect(p.y).toBeGreaterThan(0);
+        expect(p.y).toBeLessThan(height - BOX);
+      }
+      // The hint is on the mallet, not on the blob.
+      const you = (await state())?.you ?? { u: 0, v: 0 };
+      const mallet = await at(you.u, you.v);
+      const hint = await page.evaluate(() => {
+        const e = document.querySelector<HTMLElement>(".hockey-hint");
+        return e ? [Number.parseFloat(e.style.top)] : [];
+      });
+      expect(hint[0]).toBeCloseTo(mallet.y, 0);
+      // A tap on the blob does nothing, nor does one away from the mallet.
+      const blob = await page.evaluate(() => [window.Pr.sx, window.Pr.sy]);
+      await finger("touchStart", blob[0], blob[1]);
+      await finger("touchEnd");
+      const corner = await at(0.1, 0.95);
+      await finger("touchStart", corner.x, corner.y);
+      await finger("touchEnd");
+      await page.waitForTimeout(250);
+      const still = await state();
+      expect(still?.phase).toBe("ready");
+      expect(still?.you.u).toBeCloseTo(you.u, 2);
+      // Held, it goes where the finger goes, for as long as the drag lasts.
+      await finger("touchStart", mallet.x, mallet.y);
+      for (let i = 1; i <= 20; i++) {
+        await finger("touchMove", mallet.x + i * 4, mallet.y);
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(250);
+      const held = (await state())?.you ?? { u: 0, v: 0 };
+      const now = await at(held.u, held.v);
+      expect(Math.abs(now.x - (mallet.x + 80))).toBeLessThan(12);
+      // Up into the blob: that launches it.
+      for (let i = 1; i <= 24; i++) {
+        const k = i / 24;
+        await finger(
+          "touchMove",
+          mallet.x + 80 * (1 - k),
+          mallet.y + ((blob[1] ?? 0) - mallet.y) * k,
+        );
+        await page.waitForTimeout(16);
+      }
+      await page.waitForFunction(() => window.Hockey.state?.phase === "play");
+      await finger("touchEnd");
+    } finally {
+      await page.close();
+    }
+  });
+
+test("the mute, the globe's big line and Continue, and the beatmaker's picker are all clear", async () => {
+  if (!browser) return;
+  const { page } = await phone(browser);
+  const box = (selector: string) =>
+    page.evaluate((s) => {
+      const r = document.querySelector(s)?.getBoundingClientRect();
+      if (!r) throw new Error(`no ${s}`);
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }, selector);
+  try {
+    const mute = await box(".sfx-mute");
+    expect(mute.top).toBeLessThan(20);
+    expect(mute.right).toBeGreaterThan(W - 20);
+    // The big line fits across.
+    await ops(page, [
+      { op: "globe", form: 0.5 },
+      { op: "captions", voice: "globe", label: "GLOBE EXPLORER AGENT" },
+      { op: "caption.big" },
+    ]);
+    await deliver(page, {
+      payload: {
+        type: "messageEnd",
+        content: [{ type: "text", text: "Here is what I found!" }],
+      },
+    });
+    await page.waitForTimeout(1500);
+    const words = await page.evaluate(() =>
+      [...document.querySelectorAll("#caption .w")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.left, r.right];
+      }),
+    );
+    expect(words.length).toBeGreaterThan(3);
+    for (const [left = -1, right = W + 1] of words) {
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(W);
+    }
+    await ops(page, [{ op: "ask", continue: "Continue", field: false }]);
+    await page.waitForSelector(".globe-ask.on");
+    const tap = await page.evaluate(() => {
+      const b = document.querySelector(".globe-ask .continue button");
+      if (!b) return [];
+      return [
+        getComputedStyle(b).getPropertyValue("-webkit-tap-highlight-color"),
+        String(b.getBoundingClientRect().height),
+      ];
+    });
+    expect(tap[0]).toBe("rgba(0, 0, 0, 0)");
+    expect(Number(tap[1])).toBeGreaterThanOrEqual(44);
+    expect(Number(tap[1])).toBeLessThan(56);
+    // The picker's buttons, over the host's message box.
+    await ops(page, [
+      { op: "ask.close" },
+      { op: "globe.close" },
+      { op: "look", step: 3 },
+      ...openOps({ intro: false, done: "part.beat.done" }).map(toJsonObject),
+    ]);
+    await page.waitForFunction(() => window.Beat.state?.deep === true);
+    await page.waitForTimeout(1500);
+    const console = await box(".bm .maker");
+    expect(console.top).toBeGreaterThan(mute.bottom);
+    for (const s of [0, 6, 8])
+      await page.click(`.bm .cell[data-s="${s}"]`, { force: true });
+    await page.waitForSelector(".bm .picker.on");
+    await page.waitForTimeout(900);
+    await shot(page, "picker");
+    for (const button of ["pick-cancel", "pick-add"])
+      expect((await box(`.bm [data-bm="${button}"]`)).bottom).toBeLessThan(
+        H - BOX,
+      );
+  } finally {
+    await page.close();
+  }
+});

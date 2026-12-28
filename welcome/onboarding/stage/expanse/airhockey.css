@@ -1,5 +1,5 @@
-/* Air hockey's hint (expanse/airhockey.js): a finger tapping the blob, with
-   a ring going out: click it. The scene chat's tap hint, on the stage. */
+/* Air hockey's hint (expanse/airhockey.js): a ring round their mallet, and a
+   finger that takes hold of it and drags it towards the blob (--dx, --dy). */
 .hockey-hint {
   position: absolute;
   left: 50%;
@@ -17,7 +17,7 @@
   font-size: 52px;
   line-height: 1;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
-  animation: hockey-tap 1s ease-in-out infinite;
+  animation: hockey-drag 1.9s ease-in-out infinite;
 }
 .hockey-hint .ring {
   position: absolute;
@@ -27,7 +27,11 @@
   height: 52px;
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.8);
-  animation: hockey-ring 1s ease-out infinite;
+  animation: hockey-ring 1.9s ease-out infinite;
+}
+.hockey-hint.held {
+  transition: opacity 0.2s;
+  opacity: 0;
 }
 .hockey-hint.out {
   transition: opacity 0.35s;
@@ -38,22 +42,34 @@
     opacity: 0;
   }
 }
-@keyframes hockey-tap {
-  0%,
-  100% {
+@keyframes hockey-drag {
+  0% {
     transform: translateY(16px);
+    opacity: 0;
   }
-  45% {
+  12% {
+    opacity: 1;
+  }
+  22% {
     transform: translateY(2px) scale(0.92);
+  }
+  70% {
+    transform: translate(var(--dx, 0), calc(2px + var(--dy, 0px))) scale(0.92);
+    opacity: 1;
+  }
+  85%,
+  100% {
+    transform: translate(var(--dx, 0), calc(12px + var(--dy, 0px)));
+    opacity: 0;
   }
 }
 @keyframes hockey-ring {
   0%,
-  40% {
+  18% {
     transform: scale(0.3);
     opacity: 0;
   }
-  50% {
+  28% {
     opacity: 1;
   }
   100% {
@@ -115,4 +131,9 @@
 }
 .hockey-score .hs-reset:hover {
   background: rgba(255, 255, 255, 0.14);
+}
+
+/* On a phone: under "Back to chat" and the mute, not between them. */
+[data-layout="phone"] .hockey-score {
+  top: 66px;
 }

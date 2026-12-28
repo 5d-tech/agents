@@ -155,6 +155,41 @@
     Pr.snap();
   }
 
+  /** The figure of eight on a phone, which is too narrow for it lying down:
+   * the blob draws far back, flies it upright, small, with the whole of it in
+   * view, and comes near again. One flight; returns how long it takes (s). */
+  function upright() {
+    const FAR = 0.4;
+    const MID = 0.54;
+    const BACK = 9; // points on the way back, and on the way near again
+    const pts = [];
+    // Where it's seen (fractions of the room) and how deep, as the presence's
+    // own coordinates.
+    const add = (x, y, d) =>
+      pts.push([0.5 + (x - 0.5) / d, 0.5 + (y - 0.5) / d, d]);
+    const smooth = (k) => k * k * (3 - 2 * k);
+    for (let i = 1; i <= BACK; i++) {
+      const k = smooth(i / BACK);
+      add(0.5, 0.44 + (MID - 0.44) * k, 1 + (FAR - 1) * k);
+    }
+    const N = 44;
+    for (let i = 1; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      add(
+        0.5 + Math.sin(a * 2) * 0.27,
+        MID - Math.sin(a) * 0.23,
+        FAR * (1 - 0.22 * Math.sin(a)),
+      );
+    }
+    for (let i = 1; i <= BACK; i++) {
+      const k = smooth(i / BACK);
+      add(0.5, MID + (0.44 - MID) * k, FAR + (1.2 - FAR) * k);
+    }
+    const s = 6.4;
+    Pr.path(pts, s, 150, { stiff: 60, damp: 14, ease: "cruise" });
+    return s;
+  }
+
   /** Sets the view as the break leaves it, for a start that has no break. */
   const pastBreak = () => {
     window.Rift?.reset?.();
@@ -212,11 +247,25 @@
     // "…agents can express more freely!": and it does, flying one big figure
     // of eight over the whole view as it says so. The line stays a moment
     // after it's back, to be read at rest.
+    const phone = E.layout.phone;
+    const usual = Words.opts;
+    // On a phone the line keeps to the top, over the flight.
+    if (phone) Words.opts = { ...usual, y: room.clientHeight * 0.13 };
     const saying = lines.freely
       ? E.caption(lines.freely, 2600)
       : Promise.resolve();
     await sleep(700);
     Mood.set({ tone: "playful", energy: 0.6, ease: 1 });
+    if (phone) {
+      Words.opts = usual;
+      await sleep(upright() * 1000 - 1000);
+      Mood.set({ tone: "calm", energy: 0.3, ease: 2.5 });
+      await sleep(1200);
+      await saying;
+      Pr.wander = 4;
+      Arrive.state = "done";
+      return;
+    }
     Cam.move({ follow: 0.12, ease: 1 });
     Motion.tune({ area: 1, near: 1.5, far: 0.55 });
     // The figure of eight ends where it comes to rest: back in the middle, a
