@@ -65,3 +65,9 @@ button {
   height: 100%;
   pointer-events: none;
 }
+
+/* ── The phone layout (layout.js) ──
+   No square flashes round what's tapped: buttons show the press themselves. */
+[data-layout="phone"] body {
+  -webkit-tap-highlight-color: transparent;
+}

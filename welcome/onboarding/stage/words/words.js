@@ -142,7 +142,8 @@
       const over = clamp(Math.abs(ax - beside) / (r + gap), 0, 1);
       ay = Math.min(ay, ay + (Pr.sy - r - gap - L.lh - ay) * over);
     }
-    ay = clamp(ay, 20, H() - L.lh - 20);
+    // (on a phone, under the corner's mute)
+    ay = clamp(ay, E.layout.phone ? 48 : 20, H() - L.lh - 20);
     const el = (now - L.t0) * (window.PACE || 1);
     for (const w of L.words) {
       if (el < w.at) continue;

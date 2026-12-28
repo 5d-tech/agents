@@ -42,3 +42,20 @@
 .sfx-mute svg path:first-child {
   fill: currentColor;
 }
+
+/* On a phone the bottom corner is where the chat's icon is: the top right
+   instead, smaller, with room round it for a thumb. */
+[data-layout="phone"] .sfx-mute {
+  left: auto;
+  right: 12px;
+  top: calc(12px + var(--scene-safe-area-inset-top, 0px));
+  bottom: auto;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+}
+[data-layout="phone"] .sfx-mute::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}

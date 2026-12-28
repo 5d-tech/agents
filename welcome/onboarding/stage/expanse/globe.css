@@ -640,3 +640,23 @@
     opacity: 0;
   }
 }
+
+/* ── The phone layout ── */
+[data-layout="phone"] .globe-ask .continue button,
+[data-layout="phone"] .globe-pick .confirm button {
+  font-size: 17px;
+  padding: 13px 34px;
+  min-width: 0;
+}
+[data-layout="phone"] .globe-ask .continue button:active,
+[data-layout="phone"] .globe-pick .confirm button:active {
+  transform: scale(0.96);
+}
+/* The big line: as wide as the screen, on two rows. */
+[data-layout="phone"] .room .caption.big,
+[data-layout="phone"] .room .caption.big[data-voice="globe"] {
+  width: calc(100% - 32px);
+  white-space: normal;
+  text-wrap: balance;
+  font-size: min(44px, 11.4vw);
+}
