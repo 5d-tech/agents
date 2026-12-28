@@ -87,14 +87,30 @@ export function memoryInput(events: readonly AgentEvent[]) {
   const rows = events.map((e) => {
     const p = e.payload;
     const turn = "turnId" in p ? `turn:${p.turnId}` : undefined;
-    if (p.type === "echoCommand" && p.command.type === "prompt")
+    if (p.type === "echoCommand" && p.command.type === "prompt") {
+      // Auto mode continuations are Q's own synthetic prompts, not user requests: summarize them as a short marker
+      // so they never read as user preferences or goals and take almost no summary space.
+      const auto =
+        e.sender?.kind === "agent" &&
+        p.command.content.some(
+          (b) =>
+            b.type === "text" && b.text.trimStart().startsWith("[Auto mode]"),
+        );
       return [
         {
           turn: `turn:${p.command.turnId}`,
           role: e.sender?.kind,
-          content: p.command.content,
+          content: auto
+            ? [
+                {
+                  type: "text",
+                  text: "[Auto mode continuation: Q continued its own work on the pinned original user goal; not a user request]",
+                },
+              ]
+            : p.command.content,
         },
       ];
+    }
     if (p.type === "messageEnd")
       return [{ turn, role: "assistant", content: p.content }];
     if (p.type === "toolCall" && latest.get(p.toolCallId) === e)

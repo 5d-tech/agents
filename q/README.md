@@ -68,3 +68,17 @@ aex check q.axe
 ```
 
 The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).
+
+## What's new in 0.2.61
+
+Auto mode keeps Q working across turns until the goal is done:
+
+- **Auto toggle and `/auto`.** A rocket button sits just left of the fork button. Click it, or send `/auto` or `/auto on`, to turn Auto on for this chat; it stays on until you click it again or send `/auto off`, including across reloads. `/auto [--max-turns N] <request>` turns Auto on and starts the request (N defaults to 8, clamped to 1–50).
+- **Chained turns.** While Auto is on, a request that leaves an active `tasks.save` checkpoint, or runs out of tool rounds, starts the next turn on its own through a short `[Auto mode]` continuation. The chain stops when the checkpoint is complete or blocked, when the turn cap is reached, after two continued turns with no durable progress, when you press Stop, or when you turn Auto off. A quick question answered in one turn does not chain. The original user goal is pinned verbatim into every Auto turn, and the round-14 warning asks for an exact handoff checkpoint.
+- **Dark Overclock.** While Auto is on, the scene switches to a dark charcoal theme with an amber lit rocket and an `AUTO` pill that shows `Turn k of N` while turns chain; continued turns show a turn marker and progress dots in Work. Reduced motion skips the ignition sweep.
+
+## What's new in 0.2.60
+
+Nested test windows now show scenes that an agent sends as a bundle of files:
+
+- **Scene bundles in nested tests.** Some agents, such as @agency/croaker, send their scene as files (`entry` plus `files`) instead of one HTML page: a page plus its scripts, styles or images, which may be session files. Before, Q's nested test window showed only a one-file page, so such an agent appeared as its chat alone, even after it used its scene. Q now folds the bundle into one page before showing it: classic scripts and stylesheets are inlined, images, fonts and media become `data:` URLs, and CSS `url()`/`@import` and module imports are rewritten to match. A bundle whose file is missing or doesn't match its pinned hash is still reported as not shown, with the reason. Only the agent's first `setScene` is shown, as before, and a file that the page loads later from its own code by relative URL is not served.

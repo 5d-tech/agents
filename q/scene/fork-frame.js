@@ -29,9 +29,10 @@ const MAX_FORWARD = 16384,
   MAX_FILE_PATH = 1024,
   FILE_TIMEOUT_MS = 90000,
   MAX_FILE_READS = 8;
-/** Agency's scene policy (portal scene-csp.ts sceneDocumentCsp) without 'self': nothing the frame loads can come from Q's scene origin. */
+/** Agency's scene policy (portal scene-csp.ts sceneDocumentCsp) without 'self': nothing the frame loads can come from Q's scene origin. `data:` scripts are
+ * allowed so a scene bundle's module imports, folded into `data:` URLs by the host (fork-relay.ts `foldSceneBundle`), can load. */
 export const FRAME_CSP =
-  "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src data: blob:; img-src data: blob:; font-src data:; media-src data: blob:; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
+  "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data:; style-src 'unsafe-inline'; connect-src data: blob:; img-src data: blob:; font-src data:; media-src data: blob:; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
 // `files` (a live page that reads session files): its `files/<path>` loads (fetch with a string, URL or Request; the src of img, audio, video and
 // source, set in markup, by property or by setAttribute) are served from the fork's copies, which Q's page reads and passes in as Blobs: fetch
 // answers with a Response made from the Blob (a sandboxed frame cannot fetch its own blob: URLs), elements get a blob: URL, and an element whose

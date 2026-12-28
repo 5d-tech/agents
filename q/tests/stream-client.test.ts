@@ -187,14 +187,13 @@ test("an HTTP fault, abort and our own deadline behave as they do without stream
     await expect(
       postChatCompletionStream(access(fault.url), body, options()),
     ).rejects.toThrow("rate limited");
-    // Deadline mid-stream: the first bytes arrive, the rest is too slow.
-    await expect(
-      postChatCompletionStream(
-        access(slow.url),
-        body,
-        options({ timeoutMs: 200 }),
-      ),
-    ).rejects.toThrow("did not answer within 0.2 seconds");
+    // A live stream may outlast the first-byte timeout while chunks keep arriving.
+    const live = await postChatCompletionStream(
+      access(slow.url),
+      body,
+      options({ timeoutMs: 200, idleTimeoutMs: 400, totalTimeoutMs: 5000 }),
+    );
+    expect(live).toContain("abc");
     // Abort mid-stream surfaces the abort, not the deadline message.
     const controller = new AbortController();
     const pending = postChatCompletionStream(

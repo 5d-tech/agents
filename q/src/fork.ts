@@ -2738,7 +2738,10 @@ export class ForkWorkspace {
                   approvalMs: number;
                   approvalPollMs: number;
                   modelMs: number;
+                  modelStreamIdleMs: number;
+                  modelStreamTotalMs: number;
                   modelRounds: number;
+                  autoHandoffMs: number;
                   contextChars: number;
                   compactionTrigger: string;
                   modelResultChars: number;
