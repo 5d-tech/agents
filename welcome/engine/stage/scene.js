@@ -72,6 +72,9 @@
 // E.whenLive runs. A scene that isn't live soon after the replay (a stored
 // chat, which never is) draws it at once.
 //
+// Any op can carry `phone: {…}`: the fields that are different in the phone
+// layout (kit/layout.js).
+//
 // A page can add ops that run the moment they arrive, ahead of the queue
 // (E.immediate, by name: (op) => void): a stage update made only of them
 // skips the queue, so a `wait` ahead can't hold it up. Live only: replayed,
@@ -384,7 +387,9 @@
   // Runs ops in order, each awaited: a stage update's, or ops the page
   // runs itself (E.run), outside the queue.
   async function runOps(ops) {
-    for (const op of ops) {
+    for (const sent of ops) {
+      const op =
+        sent?.phone && E.layout?.phone ? { ...sent, ...sent.phone } : sent;
       if (op && E.sound?.handles(op.op)) {
         E.sound.op(op);
         continue;
