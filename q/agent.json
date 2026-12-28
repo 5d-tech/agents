@@ -1,7 +1,7 @@
 {
   "name": "q",
   "displayName": "Q",
-  "version": "0.2.61",
+  "version": "0.2.62",
   "manifestVersion": 1,
   "about": {
     "summary": "A hackable Bun harness for experimenting with code mode. Forks itself or any open Agency agent, right from the session."

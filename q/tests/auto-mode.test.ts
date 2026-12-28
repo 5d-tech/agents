@@ -15,6 +15,7 @@ import {
 	parseAutoSlash,
 	stripAutoSlash,
 } from "../src/auto-mode.ts";
+import { localRecords } from "../src/local-records.ts";
 import { memoryReply } from "./memory-fixture";
 import { readJsonRecord, readJsonRecords } from "./wire-fixture.ts";
 
@@ -437,6 +438,28 @@ test("a quick single-turn question while Auto is on does not chain", async () =>
 		0,
 	);
 	expect(autoSnapshot(s.chat.log).enabled).toBe(true);
+}, 30000);
+
+test("a status question while Auto is on answers in one turn even when it saves an active checkpoint", async () => {
+	// Regression (chat 8b100bb4): "what have we accomplished" restarted Auto for 3 more read-only turns.
+	const s = await startServer((_b, work) =>
+		work === 1 ? { code: save(0, "active") } : { text: "We forked croaker." },
+	);
+	await s.chat.promptAndWait("/auto on");
+	await s.chat.promptAndWait("what have we accomplished?");
+	await Bun.sleep(1200);
+	expect(prompts(s.chat.log).filter((p) => p.sender === "agent")).toHaveLength(
+		0,
+	);
+	const snap = autoSnapshot(s.chat.log);
+	expect(snap.enabled).toBe(true);
+	expect(snap.run.active).toBe(false);
+	// The turn did leave an active checkpoint, which chains a work prompt.
+	expect(
+		localRecords(s.chat.log).some(
+			(r) => r.kind === "checkpoint" && r.status === "active",
+		),
+	).toBe(true);
 }, 30000);
 
 test("blocked checkpoint stops chaining", async () => {

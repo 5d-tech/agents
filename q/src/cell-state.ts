@@ -16,8 +16,9 @@ export const STATE_LIMITS = {
   keys: 100,
 };
 const KEY = /^[A-Za-z0-9_.:-]+$/;
+/** What to do instead of storing an over-limit value: keep anchors rather than text, and put bulk data in a session file (never a smaller store). */
 const SUGGEST =
-  "For larger data use results.save (named JSON, up to 16 KiB each) or files.write (session files).";
+  "q.state is for small working values (cursors, maps, path:line anchors), not file or result text. Do not copy file contents here: keep the path and line numbers and re-read just that range (q.fork edit read/search, files.read, results.read), and patch at the anchor. Write bulk data to a session file with files.write (text up to 64 KiB, generated files up to 8 MiB), or save compact findings with results.save (up to 16 KiB each).";
 
 type Entry = { json: string; bytes: number; updatedAt: string };
 type Ctx = Pick<TurnContext, "toolCall" | "history">;
@@ -83,7 +84,7 @@ export class CellState {
       const bytes = Buffer.byteLength(json);
       if (bytes > STATE_LIMITS.valueBytes)
         throw Error(
-          `State value for ${JSON.stringify(key)} is ${bytes} bytes; the per-key limit is ${STATE_LIMITS.valueBytes} bytes. ${SUGGEST}`,
+          `State value for ${JSON.stringify(key)} is ${bytes} bytes; the per-key limit is ${STATE_LIMITS.valueBytes} bytes (48 KiB). ${SUGGEST}`,
         );
       const previous = this.entries.get(key);
       if (!previous && this.entries.size >= STATE_LIMITS.keys)
