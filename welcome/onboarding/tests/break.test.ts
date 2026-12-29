@@ -148,6 +148,7 @@ test("a tap on a bubble drops them all and cracks the glass; five taps on the cr
     // break.arm: the bubbles fidget; a tap on one, and they all fall.
     await ops(page, [{ op: "break.arm" }]);
     await page.waitForSelector("#column.fidget .bubble");
+    await settled(page);
     await page.locator("#column .bubble").nth(1).click({ force: true });
     await sent(page, "part.fallen", 6000);
     expect(await page.locator("#column .bubble").count()).toBe(0);
@@ -278,6 +279,28 @@ test("a tap on a bubble drops them all and cracks the glass; five taps on the cr
   }
 });
 
+/** The chat has stopped sliding up. A click aimed while it moves can land
+ * between two bubbles, where there's nothing to tap. */
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let last = Number.NaN,
+          still = 0;
+        const look = () => {
+          // (its turn's place, as the bubble itself fidgets)
+          const top =
+            document.querySelector("#column .turn")?.getBoundingClientRect()
+              .top ?? 0;
+          still = Math.abs(top - last) < 0.5 ? still + 1 : 0;
+          last = top;
+          if (still > 12) done();
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+
 /** A fresh page, at the crack: the bubbles have fallen, crack.arm sent. */
 async function atCrack(): Promise<{ page: Page; c: { x: number; y: number } }> {
   if (!browser) throw new Error("no browser");
@@ -285,6 +308,7 @@ async function atCrack(): Promise<{ page: Page; c: { x: number; y: number } }> {
   await chatUp(page);
   await ops(page, [{ op: "break.arm" }]);
   await page.waitForSelector("#column.fidget .bubble");
+  await settled(page);
   await page.locator("#column .bubble").nth(1).click({ force: true });
   await sent(page, "part.fallen", 6000);
   await ops(page, [{ op: "crack.arm", ...CRACK }]);
