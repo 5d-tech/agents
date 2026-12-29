@@ -506,6 +506,8 @@ export class Scratch {
   /** Make the reserve file in the background when there is room beyond the headroom. Resolves to whether it exists. */
   makeReserve(): Promise<boolean> {
     this.reserving ??= (async () => {
+      // Publish the attempt before checking space or reentering from ensureRoot().
+      await Promise.resolve();
       try {
         const n = this.o.reserveBytes ?? 0;
         if (!n) return false;

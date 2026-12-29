@@ -193,6 +193,39 @@ test("the reserve file is made only when free space is above four times its size
   expect(await s.makeReserve()).toBe(true);
 });
 
+test("the reserve is made when space recovers after a skipped attempt", async () => {
+  // A low-space return used to leave a settled attempt in the cache forever.
+  const reserveBytes = 4096;
+  let free = 4 * reserveBytes;
+  const s = make({
+    reserveBytes,
+    statfs: () => ({ bsize: 1, blocks: TOTAL, bavail: free, bfree: free }),
+  });
+  const path = join(s.root, RESERVE_FILE);
+  expect(await s.makeReserve()).toBe(false);
+  expect(existsSync(path)).toBe(false);
+
+  free++;
+  const attempt = s.makeReserve();
+  expect(s.makeReserve()).toBe(attempt);
+  expect(await attempt).toBe(true);
+  expect(lstatSync(path).size).toBe(reserveBytes);
+});
+
+test("the reserve is remade after an existing file is observed and then dropped", async () => {
+  // Finding an existing reserve used to leave a settled success after deletion.
+  const reserveBytes = 4096;
+  const s = make({ reserveBytes });
+  const path = join(s.root, RESERVE_FILE);
+  expect(await s.makeReserve()).toBe(true);
+  expect(await s.makeReserve()).toBe(true);
+  expect(await s.dropReserve()).toBe(true);
+  expect(existsSync(path)).toBe(false);
+
+  expect(await s.makeReserve()).toBe(true);
+  expect(lstatSync(path).size).toBe(reserveBytes);
+});
+
 test("ENOSPC once: the reserve is dropped, unpinned caches are evicted, and the retry succeeds; pinned or protected folders stay", async () => {
   const fail = failing(1);
   const s = make({ reserveBytes: 100_000, mkdtemp: fail });
