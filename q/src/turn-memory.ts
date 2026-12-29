@@ -762,11 +762,21 @@ export function prepareCompaction(
     events: visible(
       snapshot.filter((event) => {
         const id = turnId(event) ?? "";
+        if (shows(id, covered)) return true;
+        if (!pointerCovered.has(id)) return false;
+        const { payload } = event;
+        if (payload.type === "toolCall")
+          return readFields.has(payload.toolCallId);
+        // The projector needs the end marker to keep the read's arguments in the archive.
         return (
-          shows(id, covered) ||
-          (pointerCovered.has(id) &&
-            event.payload.type === "toolCall" &&
-            readFields.has(event.payload.toolCallId))
+          payload.type === "turnEnd" &&
+          turns
+            .get(id)
+            ?.some(
+              (e) =>
+                e.payload.type === "toolCall" &&
+                readFields.has(e.payload.toolCallId),
+            )
         );
       }),
     ),

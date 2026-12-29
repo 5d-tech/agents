@@ -19,6 +19,7 @@ import { LOCAL_TITLE, localRecords } from "../src/local-records.ts";
 import {
   ContextProjector,
   FLOOR_OVERFLOW_MESSAGE,
+  INPUT_LOOKBACK,
   type ProjectionMessage,
 } from "../src/model-results.ts";
 import { SavedResults } from "../src/saved-results.ts";
@@ -101,8 +102,6 @@ function endedTurns(n: number, code: number, answer = 600): AgentEvent[] {
   }
   return events;
 }
-const modelHistory = (events: AgentEvent[]) =>
-  buildHistory({ history: events, fileBase: [] }, new SavedResults(events));
 /** The smallest budget a projector accepts these messages in. */
 function floor(messages: ProjectionMessage[]): number {
   let lo = 1000,
@@ -718,21 +717,33 @@ test("reading a decoded payload as an envelope names its real type and the fix i
   ).not.toContain("already returns");
 });
 
-test("a pointer-only fallback retains exact read output until a confirmed reset", () => {
-  const history = endedTurns(5, 20);
-  const raw = "Exact page body";
-  const original = history.find(
-    ({ payload }) =>
-      payload.type === "toolCall" &&
-      payload.toolCallId === "root-0" &&
-      payload.status === "completed",
-  );
-  if (original?.payload.type !== "toolCall")
-    throw Error("No read outcome in the fixture");
-  original.payload.output = { forkReadFields: ["value"] };
-  original.payload.content = [
-    { type: "text", text: JSON.stringify({ status: "completed", value: raw }) },
-  ];
+test("a pointer-only fallback keeps exact read outputs with archived arguments until a confirmed reset", () => {
+  // Dropping turn ends during fallback once treated these completed reads as live calls and replayed their full arguments.
+  const codeLength = 52_000;
+  const history = endedTurns(5, codeLength);
+  const reads = ["Exact page body A", "Exact page body B"] as const;
+  const writes = [{ op: "files.write", path: "note.md", size: 1 }];
+  for (const [i, value] of reads.entries()) {
+    const original = history.find(
+      ({ payload }) =>
+        payload.type === "toolCall" &&
+        payload.toolCallId === `root-${i}` &&
+        payload.status === "completed",
+    );
+    if (original?.payload.type !== "toolCall")
+      throw Error("No read outcome in the fixture");
+    original.payload.output = { forkReadFields: ["value"] };
+    original.payload.content = [
+      {
+        type: "text",
+        text: JSON.stringify({
+          status: "completed",
+          value,
+          localWrites: writes,
+        }),
+      },
+    ];
+  }
   const ctx = fixtureTurn({
     history,
     toolCall: (name) => ({
@@ -757,14 +768,38 @@ test("a pointer-only fallback retains exact read output until a confirmed reset"
     }),
   });
   const resume = () => prepareCompaction(ctx, new SavedResults(history));
-  const includesRead = (events: AgentEvent[]) =>
-    JSON.stringify(
-      new ContextProjector().project(modelHistory(events)),
-    ).includes(raw);
+  const project = (events: AgentEvent[]) =>
+    new ContextProjector(32_000).project(
+      buildHistory(
+        { history: events, fileBase: [] },
+        new SavedResults(history),
+      ),
+      false,
+    );
   const plan = resume();
+  expect(JSON.stringify(project(plan.view.events))).toContain(reads[0]);
   expect(plan.commitFallback(false)).toEqual({ covered: 2 });
-  expect(includesRead(plan.current().events)).toBe(true);
-  expect(includesRead(resume().view.events)).toBe(true);
+  for (const view of [plan.current(), resume().view]) {
+    const messages = project(view.events);
+    const request = JSON.stringify(messages);
+    expect(request).not.toContain("[Earlier tool call");
+    expect(request).not.toMatch(/PROMPT-[01]|answer [01]/);
+    const saved = new SavedResults(history);
+    for (const [i, value] of reads.entries()) {
+      const results = messages.filter((m) => m.content?.includes(value));
+      expect(results).toHaveLength(1);
+      expect(JSON.parse(results[0]?.content ?? "null")).toMatchObject({
+        tool: "execute_code",
+        value,
+        input: INPUT_LOOKBACK,
+        localWrites: writes,
+        savedResult: { id: `root-${i}`, available: true },
+      });
+      expect(saved.text(`root-${i}`, "input")).toBe(
+        JSON.stringify({ code: `//${i} ${"x".repeat(codeLength)}` }),
+      );
+    }
+  }
   expect(
     plan.commitReset({
       plan: "plan.md",
@@ -772,8 +807,10 @@ test("a pointer-only fallback retains exact read output until a confirmed reset"
       proposalTurn: "t4",
     }),
   ).toEqual({ covered: 3 });
-  expect(includesRead(plan.current().events)).toBe(false);
   expect(plan.canSummarize()).toBe(false);
-  expect(includesRead(resume().view.events)).toBe(false);
-  expect(new SavedResults(history).text("root-0")).toContain(raw);
+  for (const view of [plan.current(), resume().view]) {
+    const request = JSON.stringify(project(view.events));
+    for (const value of reads) expect(request).not.toContain(value);
+  }
+  expect(new SavedResults(history).text("root-0")).toContain(reads[0]);
 });
