@@ -260,7 +260,7 @@ export function turnOrder(history: readonly AgentEvent[]): string[] {
   }
   return ids;
 }
-/** The default spend of every test and session, and the most that runs without the user confirming a figure. There is no ceiling above it: any positive amount runs once the user confirms it. */
+/** The default spend of every test and session, and the most that runs without the user confirming a figure. A test has no ceiling above it: any positive amount runs once the user confirms it. A session stops at $10 (`MAX_SESSION_BUDGET_USD`). */
 export const AUTO_TEST_BUDGET_USD = 0.2;
 /** A live test session's budget when Q names none, and the most it may start with without asking ($1, then the window offers more). */
 export const SESSION_BUDGET_USD = 1;

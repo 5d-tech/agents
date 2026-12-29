@@ -92,6 +92,21 @@ test("a session that uses its budget pauses instead of stopping; the user's Add 
   }
 });
 
+// Regression: a start used to skip the $10 cap that the window's Add enforces.
+test("a start above the session cap is refused with the Add's error and starts nothing; the cap itself starts", async () => {
+  const m = f.manager();
+  await expect(m.start(f.params(10.01))).rejects.toMatchObject({
+    name: "SessionError",
+    code: "invalid",
+    message: "A test session's budget stops at $10.",
+  });
+  expect(m.liveView()).toBeUndefined();
+  expect(left()).toEqual([]);
+  const { view } = await m.start(f.params(10));
+  expect(view.budgetUsd).toBe(10);
+  await m.stop(view.sessionId, "user");
+});
+
 test("a fork that crashes is marked stopped with its directory removed", async () => {
   const m = f.manager();
   const c = f.collector();

@@ -219,6 +219,15 @@ export function borrowWords(asked: AskedTools): string[] {
 /** What the window's "Add" adds at once, and the most a test session's budget may reach in all. */
 export const MAX_BUDGET_STEP_USD = 1;
 export const MAX_SESSION_BUDGET_USD = 10;
+/** Refuses a session budget above `MAX_SESSION_BUDGET_USD`: the one cap for a start and for the window's "Add". */
+function checkSessionCap(usd: number, sessionId?: string): void {
+  if (usd > MAX_SESSION_BUDGET_USD + 1e-9)
+    throw new SessionError(
+      "invalid",
+      `A test session's budget stops at $${MAX_SESSION_BUDGET_USD}.`,
+      sessionId,
+    );
+}
 /** A fork's file larger than this is not copied into Q's chat; the session log says so. */
 export const MAX_COPIED_FILE_BYTES = 100 * 1024 * 1024;
 /** One session copies at most this many files and bytes into Q's chat, so a fork that keeps making files cannot fill it; past either, the log says so once. */
@@ -801,6 +810,7 @@ export class ForkSessionManager {
     const chat = chatKey(p.chatId);
     const already = this.lives.get(chat);
     if (already) return { view: this.view(already), refused: "live" };
+    checkSessionCap(p.budgetUsd);
     const id = randomUUID();
     let resolveStopping!: () => void;
     const relay = new ForkRelay(
@@ -1062,12 +1072,7 @@ export class ForkSessionManager {
         `Add between $0 and $${MAX_BUDGET_STEP_USD} at a time.`,
         id,
       );
-    if (s.budgetUsd + usd > MAX_SESSION_BUDGET_USD + 1e-9)
-      throw new SessionError(
-        "invalid",
-        `A test session's budget stops at $${MAX_SESSION_BUDGET_USD}.`,
-        id,
-      );
+    checkSessionCap(s.budgetUsd + usd, id);
     s.host?.proxy.raiseBudget(usd);
     s.budgetUsd = Math.round((s.budgetUsd + usd) * 1e6) / 1e6;
     s.outOfBudget = false;
