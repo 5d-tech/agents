@@ -499,7 +499,8 @@ export const MAX_FAILED_TURNS_PER_PARENT = 2;
 /** What the harness measured about the request it is about to send: the serialized chars of the whole body (system prompt, tools, history,
  * notes), the share of the budget at which compaction starts, the budget itself, and one batch of the turn's own growth. With a known main-model
  * window the share is `triggerTokens` instead of `triggerChars`, and `reportedTokens` is the provider's prompt token count for this chat's
- * latest main-model request, when it reported one (`lastReportedInputTokens`). */
+ * latest main-model request, when it reported one, with `reportedChars` the measured size of the request that produced that count
+ * (`lastReportedInput`). */
 export interface RequestMeasure {
   chars: number;
   triggerChars: number;
@@ -507,11 +508,18 @@ export interface RequestMeasure {
   reserveChars: number;
   triggerTokens?: number | undefined;
   reportedTokens?: number | undefined;
+  reportedChars?: number | undefined;
 }
-/** Tokens the token share compares: the reported count, else chars / 4. Never more than the request's chars: a count reported before a
- * summary or a context reset can outlive the history it measured. */
+/** Tokens the token share compares: the reported count scaled by how much the request has grown or shrunk since that report (reported tokens x
+ * current chars / the reported request's chars), so a large new prompt counts at once and a compacted history counts less. chars / 4 when
+ * there is no report or the reported request's size is unknown or zero. Never more than the request's chars: a token is at least one char. */
 export function requestTokens(r: RequestMeasure) {
-  return Math.min(r.reportedTokens ?? Math.ceil(r.chars / 4), r.chars);
+  const scaled =
+    r.reportedTokens === undefined ||
+    !(r.reportedChars !== undefined && r.reportedChars > 0)
+      ? Math.ceil(r.chars / 4)
+      : (r.reportedTokens * r.chars) / r.reportedChars;
+  return Math.min(scaled, r.chars);
 }
 /** Compact when the request has reached its share of the budget, or would not fit with one batch of its own work added. The fit check stays
  * in chars, which the budget counts at one byte per token, so a request never overflows the window whatever the token share says. */

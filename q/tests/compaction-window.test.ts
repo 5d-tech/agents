@@ -4,13 +4,14 @@
 // HTTP server that answers work requests with a long text (and, when asked, a reported prompt_tokens count) and memory requests with a valid
 // brief (memory-fixture).
 // Accepts: no summary on a 1M window while the chat's reported tokens are under its 200,000-token share (20%), or, with no reported count,
-// while chars / 4 is; a summary at the 60,000-char default when the window is unknown; the summary request asks for the concrete work-state
+// while chars / 4 is; each main-model usage record carries its request's measured size; a summary at the 60,000-char default when the window is unknown; the summary request asks for the concrete work-state
 // handoff; a short turn on a 64K window still answers. Rejects: a summary once the reported count reaches the share.
 // Guard: every model-window request stays under 1.25x the trigger at chars / 4 (the per-request cap), because the window fit binds first.
 import { expect, test } from "bun:test";
 import {
   AgentClient,
   createAgentServer,
+  isJsonObject,
   type JsonObject,
   type JsonValue,
 } from "@portal-protocol/core/v1";
@@ -20,7 +21,7 @@ import {
   windowTriggerTokens,
 } from "../src/context-budget.ts";
 import { runTurn } from "../src/harness.ts";
-import { isString } from "../src/runtime-value.ts";
+import { isNumber, isString } from "../src/runtime-value.ts";
 import { memoryReply } from "./memory-fixture.ts";
 import { runtimeFixture } from "./runtime-fixture.ts";
 import { readJsonRecord, readJsonRecords } from "./wire-fixture.ts";
@@ -45,7 +46,10 @@ async function chatOf(
   {
     answerChars = 24_000,
     promptTokens,
-  }: { answerChars?: number; promptTokens?: number } = {},
+  }: {
+    answerChars?: number;
+    promptTokens?: number | ((requestChars: number) => number);
+  } = {},
 ) {
   const work: number[] = [];
   const memory: string[] = [];
@@ -69,7 +73,8 @@ async function chatOf(
           ],
         });
       }
-      work.push(JSON.stringify(body).length);
+      const requestChars = JSON.stringify(body).length;
+      work.push(requestChars);
       const reply: JsonObject = {
         choices: [
           {
@@ -82,7 +87,12 @@ async function chatOf(
         ],
       };
       if (promptTokens !== undefined)
-        reply.usage = { prompt_tokens: promptTokens, completion_tokens: 100 };
+        reply.usage = {
+          prompt_tokens: isNumber(promptTokens)
+            ? promptTokens
+            : promptTokens(requestChars),
+          completion_tokens: 100,
+        };
       return Response.json(reply);
     },
   });
@@ -121,7 +131,15 @@ async function chatOf(
     model.stop(true);
     fixture.server.stop(true);
   }
-  return { work, memory };
+  const usage = chat.log.flatMap((e) =>
+    e.payload.type === "custom" &&
+    e.payload.name === "q.usage" &&
+    isJsonObject(e.payload.data) &&
+    isJsonObject(e.payload.data.record)
+      ? [e.payload.data.record]
+      : [],
+  );
+  return { work, memory, usage };
 }
 
 test("a 1M-token model is not summarized while its request is far under its token share", async () => {
@@ -191,20 +209,25 @@ test("every model-window request stays under 1.25x the compaction trigger at cha
 const MILLION = async () => ({ contextWindow: 1_000_000, maxTokens: 65_536 });
 const LONG = { answerChars: 130_000 }; // ~117,000-char answers: a fourth request of about 256,000 chars, about 64K tokens at chars / 4
 
-test("a 1M-token model with 199,999 reported tokens is not summarized", async () => {
+// Each work reply reports prompt tokens in proportion to its request, about 1.4 chars per token (denser than chars / 4), so the count
+// scales the way a real provider's does as the chat grows.
+const dense = (perToken: number) => (requestChars: number) =>
+  Math.floor(requestChars / perToken);
+
+test("a 1M-token model whose reported tokens stay under its 200,000-token share is not summarized", async () => {
   const { work, memory } = await chatOf(MILLION, undefined, {
     ...LONG,
-    promptTokens: 199_999,
+    promptTokens: dense(1.4),
   });
   expect(memory).toEqual([]);
   expect(work).toHaveLength(4);
   expect(work[3]).toBeGreaterThan(200_000);
 }, 30_000);
 
-test("a 1M-token model is summarized once the reported tokens reach its 200,000-token share", async () => {
+test("a 1M-token model is summarized once its reported tokens reach its 200,000-token share", async () => {
   const { work, memory } = await chatOf(MILLION, undefined, {
     ...LONG,
-    promptTokens: 200_000,
+    promptTokens: dense(1.25),
   });
   expect(memory.length).toBeGreaterThan(0);
   expect(work).toHaveLength(4);
@@ -215,4 +238,38 @@ test("with no reported tokens a 1M-token model counts chars / 4: 256,000 chars s
   const { work, memory } = await chatOf(MILLION, undefined, LONG);
   expect(memory).toEqual([]);
   expect(work[3]).toBeGreaterThan(200_000);
+}, 30_000);
+
+test("each main-model usage record carries the measured size of its request, and memory requests carry none", async () => {
+  const { work, usage } = await chatOf(MILLION, undefined, {
+    ...LONG,
+    promptTokens: dense(1.25),
+  });
+  const settled = usage.filter((r) => r.status === "received");
+  const main = settled.filter((r) => r.phase !== "memory");
+  // The fake model receives the wire body, which adds the stream flag and stream options (a constant 69 chars here).
+  expect(main.map((r) => r.requestChars)).toEqual(work.map((n) => n - 69));
+  expect(settled.some((r) => r.phase === "memory")).toBe(true);
+  for (const r of settled.filter((r) => r.phase === "memory"))
+    expect(r.requestChars).toBeUndefined();
+}, 30_000);
+
+test("a huge new prompt is counted at once: the scaled count reaches the share although the last report was far under it", async () => {
+  // The fourth prompt is about 500,000 chars, and the third request's count scaled by that growth passes the share.
+  const { work, memory } = await chatOf(
+    MILLION,
+    [
+      "Fork croaker",
+      "Find the persona",
+      "Show the line",
+      "Patch it. " + "pasted log line\n".repeat(28_000),
+    ],
+    { ...LONG, promptTokens: dense(1.4) },
+  );
+  // The third request's report is under the share, and the fourth request stays under 800,000 chars, where chars / 4 alone would
+  // reach it: only the scaled count can start the summary.
+  expect(Math.floor(work[2]! / 1.4)).toBeLessThan(200_000);
+  expect(work[3]).toBeLessThan(800_000);
+  expect(Math.floor(work[3]! / 1.4)).toBeGreaterThan(200_000);
+  expect(memory.length).toBeGreaterThan(0);
 }, 30_000);

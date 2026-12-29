@@ -1,26 +1,34 @@
 // The token-based completed-turn compaction trigger on a known main-model window, and the byte-counted fit check that still bounds it.
-// Real: contextBudget, requestNeedsCompaction, lastReportedInputTokens and checkRequest. Fake: q.usage history events built in the shape
-// ModelUsage publishes them. The harness wiring over real HTTP is pinned in compaction-window.test.ts.
-// Accepts: a share of 20% of the window with a floor of min(64,000, half the window); the reported prompt tokens when present, chars / 4 when
-// not; the latest settled main-model request's count. Rejects: compaction one token under the share; a reported count above the request's
-// chars; memory-model and pending records; a request whose bytes would overflow the window, whatever its reported tokens.
+// Real: contextBudget, requestNeedsCompaction, requestTokens, lastReportedInput, ModelUsage and checkRequest. Fake: q.usage history events
+// built in the shape ModelUsage publishes them. The harness wiring over real HTTP is pinned in compaction-window.test.ts.
+// Accepts: a share of 20% of the window with a floor of min(64,000, half the window); the reported prompt tokens scaled by how much the
+// request grew or shrank since that report, chars / 4 when there is no report or the reported request's size is unknown; the latest settled
+// main-model request's count with the size of the request that produced it; requestChars recorded on a request's usage records. Rejects:
+// compaction one token under the share; a scaled count above the request's chars; memory-model and pending records; a request whose bytes
+// would overflow the window, whatever its reported tokens.
 import { expect, test } from "bun:test";
-import type { AgentEvent, JsonObject } from "@portal-protocol/core/v1";
+import {
+  type AgentEvent,
+  isJsonObject,
+  type JsonObject,
+} from "@portal-protocol/core/v1";
 import {
   checkRequest,
   contextBudget,
   windowTriggerTokens,
 } from "../src/context-budget.ts";
-import { requestNeedsCompaction } from "../src/turn-memory.ts";
-import { lastReportedInputTokens } from "../src/usage.ts";
+import { requestNeedsCompaction, requestTokens } from "../src/turn-memory.ts";
+import { lastReportedInput, ModelUsage } from "../src/usage.ts";
 
 const MILLION = { contextWindow: 1_000_000, maxTokens: 65_536 };
 
-/** A request measure on `budget` with `chars` and an optional reported prompt token count. */
+/** A request measure on `budget` with `chars`, an optional reported prompt token count, and the size of the
+ * request that produced that count. */
 const measure = (
   budget: ReturnType<typeof contextBudget>,
   chars: number,
   reportedTokens?: number,
+  reportedChars?: number,
 ) => ({
   chars,
   triggerChars: budget.triggerChars,
@@ -28,6 +36,7 @@ const measure = (
   reserveChars: budget.workReserve,
   triggerTokens: budget.triggerTokens,
   reportedTokens,
+  reportedChars,
 });
 
 test("the share is 20% of the window, never below 64,000 tokens or half the window", () => {
@@ -53,10 +62,16 @@ test("an unknown window keeps the 60,000-char share, and the experimental ceilin
 
 test("the reported prompt tokens decide: one under the share does not compact, the share does", () => {
   const b = contextBudget("window", MILLION);
-  expect(requestNeedsCompaction(measure(b, 300_000, 199_999))).toBe(false);
-  expect(requestNeedsCompaction(measure(b, 300_000, 200_000))).toBe(true);
+  expect(requestNeedsCompaction(measure(b, 300_000, 199_999, 300_000))).toBe(
+    false,
+  );
+  expect(requestNeedsCompaction(measure(b, 300_000, 200_000, 300_000))).toBe(
+    true,
+  );
   // A dense request whose chars / 4 is far over the share still waits for its reported count.
-  expect(requestNeedsCompaction(measure(b, 900_000, 150_000))).toBe(false);
+  expect(requestNeedsCompaction(measure(b, 900_000, 150_000, 900_000))).toBe(
+    false,
+  );
 });
 
 test("without a reported count the share is measured at chars / 4", () => {
@@ -68,7 +83,9 @@ test("without a reported count the share is measured at chars / 4", () => {
 test("a reported count above the request's chars counts as the chars", () => {
   // Regression guard: a count reported before a summary or a context reset outlives the history it measured.
   const b = contextBudget("window", MILLION);
-  expect(requestNeedsCompaction(measure(b, 150_000, 500_000))).toBe(false);
+  expect(requestNeedsCompaction(measure(b, 150_000, 500_000, 150_000))).toBe(
+    false,
+  );
 });
 
 test("the fit check stays at one byte per token, so no request overflows the window", () => {
@@ -78,10 +95,14 @@ test("the fit check stays at one byte per token, so no request overflows the win
       expect(b.maxBytes + b.output + b.workReserve + 4096).toBe(contextWindow);
     // A tiny reported count never lets a request that would not fit with one work batch through.
     expect(
-      requestNeedsCompaction(measure(b, b.maxChars - b.workReserve + 1, 1)),
+      requestNeedsCompaction(
+        measure(b, b.maxChars - b.workReserve + 1, 1, b.maxChars),
+      ),
     ).toBe(true);
     expect(
-      requestNeedsCompaction(measure(b, b.maxChars - b.workReserve, 1)),
+      requestNeedsCompaction(
+        measure(b, b.maxChars - b.workReserve, 1, b.maxChars),
+      ),
     ).toBe(false);
   }
   const b = contextBudget("window", MILLION);
@@ -116,27 +137,113 @@ const usage = (record: JsonObject): AgentEvent => ({
 test("the reported count is the latest settled main-model request's", () => {
   const main = (inputTokens: number) =>
     usage({ request: 1, phase: "default", status: "received", inputTokens });
-  expect(lastReportedInputTokens([])).toBeUndefined();
-  expect(lastReportedInputTokens([main(10), main(20)])).toBe(20);
+  expect(lastReportedInput([])).toBeUndefined();
+  expect(lastReportedInput([main(10), main(20)])).toEqual({
+    tokens: 20,
+  });
   // A memory request's prompt is the summarizer's, and a pending record has no count yet: both are skipped.
   expect(
-    lastReportedInputTokens([
+    lastReportedInput([
       main(20),
       usage({ phase: "memory", status: "received", inputTokens: 900 }),
       usage({ phase: "default", status: "pending" }),
     ]),
-  ).toBe(20);
+  ).toEqual({ tokens: 20 });
   // The latest settled request reported nothing: an older count does not stand in for it.
   expect(
-    lastReportedInputTokens([
+    lastReportedInput([
       main(20),
       usage({ phase: "default", status: "failed" }),
     ]),
   ).toBeUndefined();
   // A streamed body that fell back to a plain request records its count as the retry's.
   expect(
-    lastReportedInputTokens([
+    lastReportedInput([
       usage({ phase: "default", status: "received", retryInputTokens: 30 }),
     ]),
-  ).toBe(30);
+  ).toEqual({ tokens: 30 });
+  // The size recorded with the count comes back with it; a zero or missing size is left out.
+  expect(
+    lastReportedInput([
+      usage({
+        phase: "default",
+        status: "received",
+        inputTokens: 40,
+        requestChars: 150_000,
+      }),
+    ]),
+  ).toEqual({ tokens: 40, requestChars: 150_000 });
+  expect(
+    lastReportedInput([
+      usage({
+        phase: "default",
+        status: "received",
+        inputTokens: 40,
+        requestChars: 0,
+      }),
+    ]),
+  ).toEqual({ tokens: 40 });
+});
+
+test("growth since the report scales the count up, so a large new prompt counts at once", () => {
+  const b = contextBudget("window", MILLION);
+  // 150,000 tokens reported for a 600,000-char request; the next request is twice the size.
+  expect(requestTokens(measure(b, 1_200_000, 150_000, 600_000))).toBe(300_000);
+  expect(requestNeedsCompaction(measure(b, 600_000, 150_000, 600_000))).toBe(
+    false,
+  );
+  expect(requestNeedsCompaction(measure(b, 1_200_000, 150_000, 600_000))).toBe(
+    true,
+  );
+  // A huge pasted prompt on a chat whose last request was small and far under the share.
+  expect(requestNeedsCompaction(measure(b, 900_000, 20_000, 80_000))).toBe(
+    true,
+  );
+});
+
+test("a shrink after compaction scales the count down", () => {
+  const b = contextBudget("window", MILLION);
+  // 300,000 tokens reported for 900,000 chars; compaction left a third of it.
+  expect(requestTokens(measure(b, 300_000, 300_000, 900_000))).toBe(100_000);
+  expect(requestNeedsCompaction(measure(b, 300_000, 300_000, 900_000))).toBe(
+    false,
+  );
+});
+
+test("with no report, or no size for the reported request, the share is measured at chars / 4", () => {
+  const b = contextBudget("window", MILLION);
+  expect(requestTokens(measure(b, 400_001))).toBe(100_001);
+  // A record written before the size was recorded: the count is not used unscaled.
+  expect(requestTokens(measure(b, 400_000, 150_000))).toBe(100_000);
+  expect(requestTokens(measure(b, 400_000, 150_000, 0))).toBe(100_000);
+  expect(requestNeedsCompaction(measure(b, 799_997, 1))).toBe(true);
+});
+
+test("the scaled count never exceeds the request's chars", () => {
+  const b = contextBudget("window", MILLION);
+  // Scaling up from a tiny reported request would give 800,000 tokens for 100,000 chars.
+  expect(requestTokens(measure(b, 100_000, 80_000, 10_000))).toBe(100_000);
+});
+
+test("a main-model request records its measured size on its usage records", async () => {
+  const published: JsonObject[] = [];
+  const usageLog = new ModelUsage((snapshot) => {
+    published.push(snapshot);
+  });
+  const reply = JSON.stringify({
+    choices: [{ finish_reason: "stop", message: { content: "ok" } }],
+    usage: { prompt_tokens: 50, completion_tokens: 5 },
+  });
+  await usageLog.request(async () => reply, { requestChars: 12_345 });
+  await usageLog.request(async () => reply, { phase: "memory" });
+  const records = published.flatMap((e) =>
+    isJsonObject(e.record) ? [e.record] : [],
+  );
+  expect(records).toHaveLength(4);
+  expect(records.map((r) => r.requestChars ?? null)).toEqual([
+    12_345,
+    12_345,
+    null,
+    null,
+  ]);
 });

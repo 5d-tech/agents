@@ -11,9 +11,10 @@ import {
   type Usage,
 } from "@portal-protocol/core/v1";
 import { isNumber, isObjectValue, isString } from "./runtime-value.ts";
-/** The provider's prompt tokens for this chat's latest settled main-model request, read from its q.usage events; undefined when that request
- * reported none, or there is none (no scene, or a version 1 chat). Memory-model requests are skipped: their prompt is the summarizer's, not the chat's. */
-export function lastReportedInputTokens(history: readonly AgentEvent[]) {
+/** The provider's prompt tokens for this chat's latest settled main-model request, read from its q.usage events, with `requestChars`, the
+ * measured size of the request that produced them (absent on records written before 0.2.65); undefined when that request reported no count,
+ * or there is none (no scene, or a version 1 chat). Memory-model requests are skipped: their prompt is the summarizer's, not the chat's. */
+export function lastReportedInput(history: readonly AgentEvent[]) {
   for (let i = history.length - 1; i >= 0; i--) {
     const p = history[i]?.payload;
     if (p?.type !== "custom" || p.name !== "q.usage") continue;
@@ -25,9 +26,12 @@ export function lastReportedInputTokens(history: readonly AgentEvent[]) {
     )
       continue;
     const tokens = record.inputTokens ?? record.retryInputTokens;
-    return isNumber(tokens) && Number.isSafeInteger(tokens) && tokens >= 0
-      ? tokens
-      : undefined;
+    if (!(isNumber(tokens) && Number.isSafeInteger(tokens) && tokens >= 0))
+      return undefined;
+    const chars = record.requestChars;
+    return isNumber(chars) && Number.isSafeInteger(chars) && chars > 0
+      ? { tokens, requestChars: chars }
+      : { tokens };
   }
   return undefined;
 }
@@ -89,21 +93,34 @@ export class ModelUsage {
       })(),
     );
   }
+  /** `requestChars`: the request's measured size (as the compaction trigger measures it), recorded on the request's usage records so the next
+   * turn can scale the reported count by how much the request has grown since. */
   async request(
     send: () => Promise<string>,
-    attribution: { phase?: string; model?: string; signal?: AbortSignal } = {},
+    attribution: {
+      phase?: string;
+      model?: string;
+      signal?: AbortSignal;
+      requestChars?: number;
+    } = {},
   ) {
     const started = performance.now();
     const index = this.entries.length;
     this.entries.push(null);
     const record: JsonObject = (() => {
-      const record = {
+      const record: JsonObject = {
         request: index + 1,
         kind: "response",
         status: "pending",
         phase: attribution.phase ?? "default",
       };
-      if (attribution.model) return { ...record, model: attribution.model };
+      if (attribution.model) record.model = attribution.model;
+      if (
+        attribution.requestChars !== undefined &&
+        Number.isSafeInteger(attribution.requestChars) &&
+        attribution.requestChars >= 0
+      )
+        record.requestChars = attribution.requestChars;
       return record;
     })();
     this.emit(record);

@@ -184,7 +184,7 @@ import { ensureTerminal } from "./scene.ts";
 import { sharedScratch } from "./scratch.ts";
 import { defaultTheme, themePatch } from "./theme.ts";
 import { TurnFold } from "./turn-fold.ts";
-import { lastReportedInputTokens, ModelUsage } from "./usage.ts";
+import { lastReportedInput, ModelUsage } from "./usage.ts";
 
 export const modelTools: JsonObject[] = [
   {
@@ -725,6 +725,9 @@ async function runTrackedTurn(
   // and the provider bills them as image tokens, not by base64 length, so counting them as text (twice, in `wireOverhead`) left c7's two PNGs a negative budget (0.2.42).
   const sizedOf = (access: ModelAccess, body: JsonObject) =>
     withCacheMarkers(body, access);
+  // The size the compaction trigger measures for a main-model request, recorded with its usage so the next turn can scale the reported count.
+  const triggerCharsOf = (body: JsonObject) =>
+    JSON.stringify(sizedOf(deps.model, body)).length;
   const complete = async (
     access: ModelAccess,
     body: JsonObject,
@@ -1302,6 +1305,7 @@ async function runTrackedTurn(
       "window",
       await deps.modelCapacity(ctx.signal),
     );
+  const reported = lastReportedInput(ctx.history);
   const inputChars = JSON.stringify(
     sizedOf(deps.model, {
       messages,
@@ -1315,7 +1319,8 @@ async function runTrackedTurn(
     maxChars: requestBudget.maxChars,
     reserveChars: requestBudget.workReserve,
     triggerTokens: requestBudget.triggerTokens,
-    reportedTokens: lastReportedInputTokens(ctx.history),
+    reportedTokens: reported?.tokens,
+    reportedChars: reported?.requestChars,
   };
   const takeRepairs = (): RepairCounts => {
     const out = { ...repairTotals };
@@ -1682,38 +1687,42 @@ async function runTrackedTurn(
     };
     let response: string;
     try {
-      const ask = (tools: typeof modelTools, retry = false) =>
-        usage.request(() =>
-          complete(
-            deps.model,
-            (() => {
-              const record = {
-                messages: requestMessages,
-                // The same tools array in every request of a turn, answer-only rounds included: a provider caches tools and system prompt
-                // ahead of the messages, so dropping the array (as `tools: []` did) rewrites the whole prompt. `tool_choice: "none"` is what
-                // forbids calls, and a call returned anyway is refused below, never executed.
-                tools,
-              };
-              let withTool_choice: { tool_choice: string } | undefined;
-              if (answerOnly) withTool_choice = { tool_choice: "none" };
-              return {
-                ...record,
-                ...withTool_choice,
-                max_tokens: requestBudget.output,
-              };
-            })(),
-            // A retry after text was already shown adds none: deltas cannot be retracted, and the final message carries the answer.
-            {
-              signal: ctx.signal,
-              timeoutMs: limits.modelMs,
-              idleTimeoutMs: limits.modelStreamIdleMs,
-              totalTimeoutMs: limits.modelStreamTotalMs,
-              onText: (delta: string) => {
-                if (!(retry && live.seen)) live.push(delta);
+      const ask = (tools: typeof modelTools, retry = false) => {
+        const body = (() => {
+          const record = {
+            messages: requestMessages,
+            // The same tools array in every request of a turn, answer-only rounds included: a provider caches tools and system prompt
+            // ahead of the messages, so dropping the array (as `tools: []` did) rewrites the whole prompt. `tool_choice: "none"` is what
+            // forbids calls, and a call returned anyway is refused below, never executed.
+            tools,
+          };
+          let withTool_choice: { tool_choice: string } | undefined;
+          if (answerOnly) withTool_choice = { tool_choice: "none" };
+          return {
+            ...record,
+            ...withTool_choice,
+            max_tokens: requestBudget.output,
+          };
+        })();
+        return usage.request(
+          () =>
+            complete(
+              deps.model,
+              body,
+              // A retry after text was already shown adds none: deltas cannot be retracted, and the final message carries the answer.
+              {
+                signal: ctx.signal,
+                timeoutMs: limits.modelMs,
+                idleTimeoutMs: limits.modelStreamIdleMs,
+                totalTimeoutMs: limits.modelStreamTotalMs,
+                onText: (delta: string) => {
+                  if (!(retry && live.seen)) live.push(delta);
+                },
               },
-            },
-          ),
+            ),
+          { requestChars: triggerCharsOf(body) },
         );
+      };
       response = await ask(modelTools);
       if (answerOnly)
         response = await withoutTools(response, () => ask([], true));
@@ -1752,22 +1761,21 @@ async function runTrackedTurn(
             ],
             "The final answer request did not fit the context budget with its evidence.",
           );
-          const raw = await usage.request(() =>
-            complete(
-              deps.model,
-              {
-                messages: askText,
-                tools: [],
-                tool_choice: "none",
-                max_tokens: requestBudget.output,
-              },
-              {
+          const answerBody = {
+            messages: askText,
+            tools: [],
+            tool_choice: "none",
+            max_tokens: requestBudget.output,
+          };
+          const raw = await usage.request(
+            () =>
+              complete(deps.model, answerBody, {
                 signal: ctx.signal,
                 timeoutMs: limits.modelMs,
                 idleTimeoutMs: limits.modelStreamIdleMs,
                 totalTimeoutMs: limits.modelStreamTotalMs,
-              },
-            ),
+              }),
+            { requestChars: triggerCharsOf(answerBody) },
           );
           const next = firstChoice(raw);
           if (
@@ -1827,26 +1835,35 @@ async function runTrackedTurn(
             "The answer continuation did not fit the context budget with its evidence.",
           );
           const ask = (tools: typeof modelTools, retry = false) =>
-            usage.request(() =>
-              complete(
-                deps.model,
-                {
+            usage.request(
+              () =>
+                complete(
+                  deps.model,
+                  {
+                    messages: continueWith,
+                    tools,
+                    tool_choice: "none",
+                    max_tokens: requestBudget.output,
+                  },
+                  {
+                    signal: ctx.signal,
+                    timeoutMs: limits.modelMs,
+                    idleTimeoutMs: limits.modelStreamIdleMs,
+                    totalTimeoutMs: limits.modelStreamTotalMs,
+                    onText: (delta: string) => {
+                      if (!(retry && live.text.length > answerText.length))
+                        live.push(delta);
+                    },
+                  },
+                ),
+              {
+                requestChars: triggerCharsOf({
                   messages: continueWith,
                   tools,
                   tool_choice: "none",
                   max_tokens: requestBudget.output,
-                },
-                {
-                  signal: ctx.signal,
-                  timeoutMs: limits.modelMs,
-                  idleTimeoutMs: limits.modelStreamIdleMs,
-                  totalTimeoutMs: limits.modelStreamTotalMs,
-                  onText: (delta: string) => {
-                    if (!(retry && live.text.length > answerText.length))
-                      live.push(delta);
-                  },
-                },
-              ),
+                }),
+              },
             );
           const continuation = await withoutTools(await ask(modelTools), () =>
             ask([], true),
@@ -1900,22 +1917,31 @@ async function runTrackedTurn(
           WORD_BUDGET_MISSED,
         );
         const ask = (tools: typeof modelTools) =>
-          usage.request(() =>
-            complete(
-              deps.model,
-              {
+          usage.request(
+            () =>
+              complete(
+                deps.model,
+                {
+                  messages: reviseWith,
+                  tools,
+                  tool_choice: "none",
+                  max_tokens: requestBudget.output,
+                },
+                {
+                  signal: ctx.signal,
+                  timeoutMs: limits.modelMs,
+                  idleTimeoutMs: limits.modelStreamIdleMs,
+                  totalTimeoutMs: limits.modelStreamTotalMs,
+                },
+              ),
+            {
+              requestChars: triggerCharsOf({
                 messages: reviseWith,
                 tools,
                 tool_choice: "none",
                 max_tokens: requestBudget.output,
-              },
-              {
-                signal: ctx.signal,
-                timeoutMs: limits.modelMs,
-                idleTimeoutMs: limits.modelStreamIdleMs,
-                totalTimeoutMs: limits.modelStreamTotalMs,
-              },
-            ),
+              }),
+            },
           );
         const revised = await withoutTools(await ask(modelTools), () =>
           ask([]),
