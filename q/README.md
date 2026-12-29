@@ -77,6 +77,8 @@ The count starts from the prompt tokens the provider reported for the chat's lat
 
 Each request, including the ones partway through a turn, is capped at 1.25 times the trigger: 250,000 tokens on a 1M-token model, where 0.2.64 capped it at 500,000 chars. The cap is counted at chars / 4, and the window fit check, which counts one byte per token, is always lower, so the fit check is the bound that applies: about 947,000 chars (about 237,000 tokens) on a 1M-token model, and the window less its reserve on 128K and 200K models. A request over it goes through the same steps as before: older results are cut, then earlier turns become pointers, then the turn's earlier rounds are folded into one note.
 
+A live test session now starts with at most $10, the same total the window's "Add $1" already stopped at. A higher figure is refused with the same message and nothing starts. The fork test panel's note after a test stops at its budget no longer says "(up to $2)": a test's budget has no ceiling once you confirm it.
+
 ## What's new in 0.2.64
 
 Fixes from a long fork session that read a 17,280-line bundle for 11 turns and never applied an edit:
