@@ -107,22 +107,19 @@ export class ModelUsage {
     const started = performance.now();
     const index = this.entries.length;
     this.entries.push(null);
-    const record: JsonObject = (() => {
-      const record: JsonObject = {
-        request: index + 1,
-        kind: "response",
-        status: "pending",
-        phase: attribution.phase ?? "default",
-      };
-      if (attribution.model) record.model = attribution.model;
-      if (
-        attribution.requestChars !== undefined &&
-        Number.isSafeInteger(attribution.requestChars) &&
-        attribution.requestChars >= 0
-      )
-        record.requestChars = attribution.requestChars;
-      return record;
-    })();
+    const record: JsonObject = {
+      request: index + 1,
+      kind: "response",
+      status: "pending",
+      phase: attribution.phase ?? "default",
+    };
+    if (attribution.model) record.model = attribution.model;
+    if (
+      attribution.requestChars !== undefined &&
+      Number.isSafeInteger(attribution.requestChars) &&
+      attribution.requestChars >= 0
+    )
+      record.requestChars = attribution.requestChars;
     this.emit(record);
     try {
       // Race only the transport, not accounting: a late transport result cannot mutate
