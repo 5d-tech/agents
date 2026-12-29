@@ -155,38 +155,32 @@
     Pr.snap();
   }
 
-  /** The figure of eight on a phone, which is too narrow for it lying down:
-   * the blob draws far back, flies it upright, small, with the whole of it in
-   * view, and comes near again. One flight; returns how long it takes (s). */
-  function upright() {
-    const FAR = 0.4;
-    const MID = 0.54;
-    const BACK = 9; // points on the way back, and on the way near again
-    const pts = [];
-    // Where it's seen (fractions of the room) and how deep, as the presence's
-    // own coordinates.
-    const add = (x, y, d) =>
-      pts.push([0.5 + (x - 0.5) / d, 0.5 + (y - 0.5) / d, d]);
+  /** On a phone, which is too narrow for the figure of eight: one quick round
+   * circle under the line, from the middle down and back to it, drawing back
+   * to half its size on the way. Returns how long it takes (s). */
+  function circle() {
+    const w = room.clientWidth;
+    const h = room.clientHeight;
+    const R = Math.min(w * 0.3, h * 0.17);
+    const FAR = 0.5;
     const smooth = (k) => k * k * (3 - 2 * k);
-    for (let i = 1; i <= BACK; i++) {
-      const k = smooth(i / BACK);
-      add(0.5, 0.44 + (MID - 0.44) * k, 1 + (FAR - 1) * k);
-    }
-    const N = 44;
+    const N = 48;
+    const pts = [];
     for (let i = 1; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      add(
-        0.5 + Math.sin(a * 2) * 0.27,
-        MID - Math.sin(a) * 0.23,
-        FAR * (1 - 0.22 * Math.sin(a)),
-      );
+      const k = i / N;
+      const a = k * Math.PI * 2;
+      const d =
+        k < 0.5
+          ? 1 + (FAR - 1) * smooth(Math.min(1, k / 0.3))
+          : FAR + (1.2 - FAR) * smooth(Math.max(0, (k - 0.65) / 0.35));
+      // Where it's seen (fractions of the room), as the presence's own
+      // coordinates at that depth.
+      const x = 0.5 + (Math.sin(a) * R) / w;
+      const y = 0.44 + ((1 - Math.cos(a)) * R) / h;
+      pts.push([0.5 + (x - 0.5) / d, 0.5 + (y - 0.5) / d, d]);
     }
-    for (let i = 1; i <= BACK; i++) {
-      const k = smooth(i / BACK);
-      add(0.5, MID + (0.44 - MID) * k, FAR + (1.2 - FAR) * k);
-    }
-    const s = 6.4;
-    Pr.path(pts, s, 150, { stiff: 60, damp: 14, ease: "cruise" });
+    const s = 2;
+    Pr.path(pts, s, 150, { stiff: 140, damp: 22, ease: "cruise" });
     return s;
   }
 
@@ -245,22 +239,22 @@
       }
     }
     // "…agents can express more freely!": and it does, flying one big figure
-    // of eight over the whole view as it says so. The line stays a moment
-    // after it's back, to be read at rest.
+    // of eight over the whole view as it says so (on a phone, one quick
+    // circle). The line stays a moment after it's back, to be read at rest.
     const phone = E.layout.phone;
     const usual = Words.opts;
     // On a phone the line keeps to the top, over the flight.
     if (phone) Words.opts = { ...usual, y: room.clientHeight * 0.13 };
     const saying = lines.freely
-      ? E.caption(lines.freely, 2600)
+      ? E.caption(lines.freely, phone ? 600 : 2600)
       : Promise.resolve();
     await sleep(700);
     Mood.set({ tone: "playful", energy: 0.6, ease: 1 });
     if (phone) {
       Words.opts = usual;
-      await sleep(upright() * 1000 - 1000);
-      Mood.set({ tone: "calm", energy: 0.3, ease: 2.5 });
-      await sleep(1200);
+      await sleep(circle() * 1000 - 400);
+      Mood.set({ tone: "calm", energy: 0.3, ease: 1.5 });
+      await sleep(700);
       await saying;
       Pr.wander = 4;
       Arrive.state = "done";

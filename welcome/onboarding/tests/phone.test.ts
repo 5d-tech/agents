@@ -1,6 +1,6 @@
 // The phone layout (engine/stage/kit/layout.js) in the built welcome-push
 // stage, in Chrome, at a phone's size with touch: which widths get it, the
-// arrival's upright figure of eight, air hockey (the whole table on screen,
+// arrival's quick circle, air hockey (the whole table on screen,
 // the mallet dragged with a finger), and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
 // Set PHONE_SHOTS to a folder to save screenshots.
@@ -94,7 +94,7 @@ test("a phone's width gets the phone layout; anything a computer gives the scene
   }
 });
 
-test("the figure of eight stands upright, far back, all in view and clear of its line", async () => {
+test("the arrival is one quick round circle, all in view and clear of its line", async () => {
   if (!browser) return;
   const { page } = await phone(browser, { arrived: false });
   try {
@@ -102,7 +102,7 @@ test("the figure of eight stands upright, far back, all in view and clear of its
     await page.waitForFunction(() =>
       document.querySelector(".mwords")?.textContent?.includes("freely"),
     );
-    // From when it's far back to when it starts coming near again.
+    // From the line's first word to the end; the flight is what's drawn back.
     const seen = await page.evaluate(
       () =>
         new Promise<{ x: number; y: number; r: number; under: number }[]>(
@@ -114,7 +114,7 @@ test("the figure of eight stands upright, far back, all in view and clear of its
               const line = [
                 ...document.querySelectorAll(".mline:not(.out) span"),
               ].map((e) => e.getBoundingClientRect().bottom);
-              if (P.sr < 32)
+              if (P.sr < 60)
                 out.push({
                   x: P.sx,
                   y: P.sy,
@@ -132,8 +132,9 @@ test("the figure of eight stands upright, far back, all in view and clear of its
     const down = seen.map((p) => p.y);
     const width = Math.max(...across) - Math.min(...across);
     const height = Math.max(...down) - Math.min(...down);
-    expect(height).toBeGreaterThan(width * 1.2);
     expect(width).toBeGreaterThan(W * 0.35);
+    expect(height / width).toBeGreaterThan(0.75);
+    expect(height / width).toBeLessThan(1.25);
     for (const p of seen) {
       expect(p.x - p.r).toBeGreaterThan(0);
       expect(p.x + p.r).toBeLessThan(W);
