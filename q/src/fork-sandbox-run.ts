@@ -78,16 +78,13 @@ export async function runInSandbox(opts: {
       );
       ctlDir = ctlLease.dir;
     }
-    const spec = (() => {
-      const record = {
-        testDir: opts.dir,
-        command: opts.argv,
-        cutNetwork: true,
-        extraReadOnly: underSystem ? [] : [bunPath],
-      };
-      if (ctlDir) return { ...record, ctlDir };
-      return record;
-    })();
+    const spec = {
+      testDir: opts.dir,
+      command: opts.argv,
+      cutNetwork: true,
+      extraReadOnly: underSystem ? [] : [bunPath],
+      ...(ctlDir && { ctlDir }),
+    };
     prepareThirdPartyControl(plan, spec);
     if (ctlDir) chmodSync(ctlDir, 0o755);
     const proc = Bun.spawn(wrapThirdParty(plan, spec), {

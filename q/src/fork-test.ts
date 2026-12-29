@@ -432,32 +432,26 @@ export async function runForkTest(
     stop.abort();
   };
 
-  const host = ForkHost.create(
-    (() => {
-      let withScratch: { scratch: Scratch } | undefined;
-      if (options.scratch) withScratch = { scratch: options.scratch };
-      return {
-        ...withScratch,
-        forkDir,
-        budgetUsd,
-        model,
-        prices,
-        aliasModels,
-        modelLimits: options.modelLimits,
-        startupTimeoutMs,
-        bun: options.bun,
-        isolation: options.isolation,
-        target: options.target,
-        targetIsolation: options.targetIsolation,
-        detached: options.detached,
-        lifeline: options.lifeline,
-        retain: options.retain,
-        onScene: options.onScene,
-        onEvent: options.onEvent,
-        onHalt: (reason) => halt(reason),
-      };
-    })(),
-  );
+  const host = ForkHost.create({
+    ...(options.scratch && { scratch: options.scratch }),
+    forkDir,
+    budgetUsd,
+    model,
+    prices,
+    aliasModels,
+    modelLimits: options.modelLimits,
+    startupTimeoutMs,
+    bun: options.bun,
+    isolation: options.isolation,
+    target: options.target,
+    targetIsolation: options.targetIsolation,
+    detached: options.detached,
+    lifeline: options.lifeline,
+    retain: options.retain,
+    onScene: options.onScene,
+    onEvent: options.onEvent,
+    onHalt: (reason) => halt(reason),
+  });
   let stats = host.proxy.snapshot();
 
   const promptResults: ForkTestPromptResult[] = prompts.map((p) => ({
@@ -693,31 +687,19 @@ export class ForkHost {
           }),
         )
       : options.modelLimits;
-    const proxy = startModelProxy(
-      (() => {
-        const record = {
-          token,
-          upstreamUrl: options.model.completionsUrl,
-          upstreamBearer: options.model.bearer,
-          budgetUsd: options.budgetUsd,
-          prices: options.prices ?? MODEL_PRICES,
-          aliasModels: models
-            ? models.aliasModels
-            : (options.aliasModels ?? ALIAS_MODELS),
-        };
-        let withUpstreamAliases:
-          | { upstreamAliases: Record<string, string> }
-          | undefined;
-        if (models)
-          withUpstreamAliases = { upstreamAliases: models.upstreamAliases };
-        return {
-          ...record,
-          ...withUpstreamAliases,
-          modelLimits,
-          halt: (reason) => options.onHalt(reason),
-        };
-      })(),
-    );
+    const proxy = startModelProxy({
+      token,
+      upstreamUrl: options.model.completionsUrl,
+      upstreamBearer: options.model.bearer,
+      budgetUsd: options.budgetUsd,
+      prices: options.prices ?? MODEL_PRICES,
+      aliasModels: models
+        ? models.aliasModels
+        : (options.aliasModels ?? ALIAS_MODELS),
+      ...(models && { upstreamAliases: models.upstreamAliases }),
+      modelLimits,
+      halt: (reason) => options.onHalt(reason),
+    });
     const runtime = options.relay
       ? startRuntimeRelay({
           ...options.relay,
@@ -884,17 +866,14 @@ export class ForkHost {
       if (unshare && !ctlDir) {
         ctlDir = await this.lease("q-ctl");
       }
-      const spec = (() => {
-        const record = {
-          testDir: dir,
-          command,
-          cutNetwork: cut,
-          extraReadOnly,
-          ...extra,
-        };
-        if (ctlDir) return { ...record, ctlDir };
-        return record;
-      })();
+      const spec = {
+        testDir: dir,
+        command,
+        cutNetwork: cut,
+        extraReadOnly,
+        ...extra,
+        ...(ctlDir && { ctlDir }),
+      };
       prepareThirdPartyControl(plan, spec);
       return wrapThirdParty(plan, spec);
     };
@@ -1377,18 +1356,12 @@ function collectTurn(
   for (const p of records) {
     if (p.turnId !== turnId) continue;
     if (p.type === "toolCall" && p.toolCallId)
-      calls.set(
-        p.toolCallId,
-        (() => {
-          const record = {
-            toolCallId: p.toolCallId,
-            toolName: String(p.toolName),
-            status: String(p.status),
-          };
-          if (p.isError !== undefined) return { ...record, isError: p.isError };
-          return record;
-        })(),
-      );
+      calls.set(p.toolCallId, {
+        toolCallId: p.toolCallId,
+        toolName: String(p.toolName),
+        status: String(p.status),
+        ...(p.isError !== undefined && { isError: p.isError }),
+      });
     if (p.type === "errorEvent")
       result.errors.push(`${p.code}: ${String(p.message).slice(0, 300)}`);
   }

@@ -152,19 +152,11 @@ export function agencyRejection(
     .filter(object)
     .map(
       (i) =>
-        (() => {
-          const record: JsonObject = {};
-          if (isString(i.code)) {
-            record.code = clip(i.code, 60);
-          }
-          if (isString(i.message)) {
-            record.message = clip(i.message, 240);
-          }
-          if (isString(i.path)) {
-            record.path = clip(i.path, 100);
-          }
-          return record;
-        })() satisfies JsonObject,
+        ({
+          ...(isString(i.code) && { code: clip(i.code, 60) }),
+          ...(isString(i.message) && { message: clip(i.message, 240) }),
+          ...(isString(i.path) && { path: clip(i.path, 100) }),
+        }) satisfies JsonObject,
     );
   if (!/\bnot published\b/i.test(body.error) && issues.length === 0)
     return undefined;
@@ -672,19 +664,12 @@ export class ForkWorkspace {
       const done = !this.state || STARTED.includes(String(this.state.status));
       if (done) await this.removeForkDir(dir);
       else
-        this.dirs.put(
-          this.ctx.sessionId,
-          (() => {
-            const record: KeptDir = { dir, key: this.stateKey() };
-            if (this.savedPrint) {
-              record.savedPrint = this.savedPrint;
-            }
-            if (this.restored) {
-              record.restored = this.restored;
-            }
-            return record;
-          })(),
-        );
+        this.dirs.put(this.ctx.sessionId, {
+          dir,
+          key: this.stateKey(),
+          ...(this.savedPrint && { savedPrint: this.savedPrint }),
+          ...(this.restored && { restored: this.restored }),
+        });
     }
   }
   private setProposal(proposal: JsonObject | null) {
@@ -932,17 +917,12 @@ export class ForkWorkspace {
     this.restored = undefined;
     this.savedPrint = "unsaved";
     this.reused = true;
-    this.staleNote = (() => {
-      const record = { files: files.slice(0, 40) };
-      let withMore: { more: number } | undefined;
-      if (files.length > 40) withMore = { more: files.length - 40 };
-      return {
-        ...record,
-        ...withMore,
-        message:
-          "This chat's earlier working folder held edits that were never saved, and the saved state had moved on, so Q kept using that folder instead of restoring the saved snapshot over them. The files listed differ from the last published snapshot. Check them, then save (or edit what you do not want back).",
-      };
-    })();
+    this.staleNote = {
+      files: files.slice(0, 40),
+      ...(files.length > 40 && { more: files.length - 40 }),
+      message:
+        "This chat's earlier working folder held edits that were never saved, and the saved state had moved on, so Q kept using that folder instead of restoring the saved snapshot over them. The files listed differ from the last published snapshot. Check them, then save (or edit what you do not want back).",
+    };
     return kept.dir;
   }
   private async directory() {
@@ -1124,27 +1104,22 @@ export class ForkWorkspace {
         )
       : [];
     const pick = (k: string) => (t[k] === undefined ? {} : { [k]: t[k] });
-    return (() => {
-      const record: JsonObject = {
-        displayName: t.displayName ?? null,
-        summary: t.summary ?? null,
-        missing: t.missing ?? [],
-        refusedCalls: t.refusedCalls ?? [],
-        models,
-        ...pick("source"),
-        ...pick("network"),
-        ...pick("internetAllowed"),
-        ...pick("edited"),
-        ...pick("forkedFrom"),
-      };
-      if (object(t.origin)) {
-        record.origin = `@${t.origin.owner ?? "?"}/${t.origin.name} ${t.origin.version}`;
-      }
-      if (detailId) {
-        record.detailId = detailId;
-      }
-      return record;
-    })() satisfies JsonObject;
+    return {
+      displayName: t.displayName ?? null,
+      summary: t.summary ?? null,
+      missing: t.missing ?? [],
+      refusedCalls: t.refusedCalls ?? [],
+      models,
+      ...pick("source"),
+      ...pick("network"),
+      ...pick("internetAllowed"),
+      ...pick("edited"),
+      ...pick("forkedFrom"),
+      ...(object(t.origin) && {
+        origin: `@${t.origin.owner ?? "?"}/${t.origin.name} ${t.origin.version}`,
+      }),
+      ...(detailId && { detailId }),
+    } satisfies JsonObject;
   }
   private async perform(
     args: JsonObject,
@@ -1547,31 +1522,21 @@ export class ForkWorkspace {
       }
       // Diff bodies are scene-only chunks, never model context or local state records.
       const slugConfirmed = this.state.slugConfirmed !== false;
-      const review = (() => {
-        const record = {
-          id: reviewId,
-          name: packed.manifest.displayName ?? packed.manifest.name,
-          slug: packed.manifest.name,
-          slugConfirmed,
-          version: packed.manifest.version,
-          visibility: String(this.state.visibility),
-          sha256: packed.sha256,
-          size: packed.sizeBytes,
-          checks: commands.map((c) => c.join(" ")),
-        };
-        let withForkedFrom: { forkedFrom: JsonValue } | undefined;
-        if (forked) withForkedFrom = { forkedFrom: forked.forkedFrom };
-        return {
-          ...record,
-          ...withForkedFrom,
-          changes: changes.map((c) => ({
-            path: c.path,
-            generated: c.generated,
-          })),
-          artifact: snapshot,
-          test,
-        };
-      })();
+      const review = {
+        id: reviewId,
+        name: packed.manifest.displayName ?? packed.manifest.name,
+        slug: packed.manifest.name,
+        slugConfirmed,
+        version: packed.manifest.version,
+        visibility: String(this.state.visibility),
+        sha256: packed.sha256,
+        size: packed.sizeBytes,
+        checks: commands.map((c) => c.join(" ")),
+        ...(forked && { forkedFrom: forked.forkedFrom }),
+        changes: changes.map((c) => ({ path: c.path, generated: c.generated })),
+        artifact: snapshot,
+        test,
+      };
       if (Buffer.byteLength(JSON.stringify(changes)) > 8 * 1024 * 1024)
         throw Error(
           "Review diff exceeds 8 MiB; split the change before publishing",
@@ -1607,11 +1572,10 @@ export class ForkWorkspace {
         version: review.version,
         visibility: review.visibility,
         sha256: review.sha256,
-        checks: (() => {
-          const record = { ...checksResult(review.checks, Boolean(forked)) };
-          if (checksReused) return { ...record, reused: true };
-          return record;
-        })(),
+        checks: {
+          ...checksResult(review.checks, Boolean(forked)),
+          ...(checksReused && { reused: true }),
+        },
         changes: review.changes,
         test,
         testNote:
@@ -1799,22 +1763,15 @@ export class ForkWorkspace {
   private turnExtra(r: TurnResult): JsonObject {
     return {
       answer: clip(r.answer, 600),
-      turn: (() => {
-        const record: JsonValue = { ms: r.ms };
-        if (r.stopReason) {
-          record.stopReason = r.stopReason;
-        }
-        if (r.timedOut) {
-          record.timedOut = true;
-        }
-        if (r.stoppedDuring) {
-          record.stoppedDuring = true;
-        }
-        if (r.errors.length) {
-          record.errors = r.errors.slice(0, 3).map((e) => clip(e, 200));
-        }
-        return record;
-      })(),
+      turn: {
+        ms: r.ms,
+        ...(r.stopReason && { stopReason: r.stopReason }),
+        ...(r.timedOut && { timedOut: true }),
+        ...(r.stoppedDuring && { stoppedDuring: true }),
+        ...(r.errors.length > 0 && {
+          errors: r.errors.slice(0, 3).map((e) => clip(e, 200)),
+        }),
+      },
     };
   }
   private async dropTarget(t: ResolvedTarget) {
@@ -1847,16 +1804,12 @@ export class ForkWorkspace {
         sha256: downloaded.sha256,
         size: downloaded.sizeBytes,
         source: "agent",
-        origin: (() => {
-          let withOwner: { owner: string } | undefined;
-          if (downloaded.owner) withOwner = { owner: downloaded.owner };
-          return {
-            ...withOwner,
-            name: downloaded.name,
-            version: downloaded.version,
-            agentId: downloaded.agentId,
-          };
-        })(),
+        origin: {
+          ...(downloaded.owner && { owner: downloaded.owner }),
+          name: downloaded.name,
+          version: downloaded.version,
+          agentId: downloaded.agentId,
+        },
       });
     }
     const path = args.bundle;
@@ -2031,15 +1984,13 @@ export class ForkWorkspace {
       refused: true,
       reason: "internet",
       message: `${name}: ${NO_INTERNET_FOR_TESTS}. Nothing was run.`,
-      target: targetView(
-        t.read,
-        (() => {
-          const record = { source: t.source, sha256: t.sha, size: t.size };
-          let withOrigin: { origin: AgentOrigin } | undefined;
-          if (t.origin) withOrigin = { origin: t.origin };
-          return { ...record, ...withOrigin, ...this.editedInfo() };
-        })(),
-      ),
+      target: targetView(t.read, {
+        source: t.source,
+        sha256: t.sha,
+        size: t.size,
+        ...(t.origin && { origin: t.origin }),
+        ...this.editedInfo(),
+      }),
     };
   }
   /** Confirmation for a target's spend: a budget above the automatic cap is a two-step. The hash names the bundle, so a yes for another one never counts. */
@@ -2198,28 +2149,18 @@ export class ForkWorkspace {
       throw Error(
         "inspect needs agent: an app.agency link or @handle/name (and an optional version)",
       );
-    const t = await this.resolveTarget(
-      (() => {
-        const record = { agent: args.agent };
-        if (args.version !== undefined)
-          return { ...record, version: args.version };
-        return record;
-      })(),
-    );
+    const t = await this.resolveTarget({
+      agent: args.agent,
+      ...(args.version !== undefined && { version: args.version }),
+    });
     try {
       const m = t.read.manifest;
-      const view = targetView(
-        t.read,
-        (() => {
-          const record = {
-            source: "agent" as const,
-            sha256: t.sha,
-            size: t.size,
-          };
-          if (t.origin) return { ...record, origin: t.origin };
-          return record;
-        })(),
-      );
+      const view = targetView(t.read, {
+        source: "agent" as const,
+        sha256: t.sha,
+        size: t.size,
+        ...(t.origin && { origin: t.origin }),
+      });
       const files: { path: string; size: number }[] = [];
       for (const rel of readdirSync(t.dir, {
         recursive: true,
@@ -2327,15 +2268,13 @@ export class ForkWorkspace {
       );
       const target = {
         launch: this.targetLaunch(t.read, t.sha),
-        view: targetView(
-          t.read,
-          (() => {
-            const record = { source: t.source, sha256: t.sha, size: t.size };
-            let withOrigin: { origin: AgentOrigin } | undefined;
-            if (t.origin) withOrigin = { origin: t.origin };
-            return { ...record, ...withOrigin, ...this.editedInfo() };
-          })(),
-        ),
+        view: targetView(t.read, {
+          source: t.source,
+          sha256: t.sha,
+          size: t.size,
+          ...(t.origin && { origin: t.origin }),
+          ...this.editedInfo(),
+        }),
       };
       if (this.options.sessions && this.options.model)
         return await this.managedTest(
@@ -2423,15 +2362,14 @@ export class ForkWorkspace {
         "the same sessionStart",
       );
       const limits = await this.realLimits(signal);
-      const view = targetView(
-        t.read,
-        (() => {
-          const record = { source: t.source, sha256: t.sha, size: t.size };
-          let withOrigin: { origin: AgentOrigin } | undefined;
-          if (t.origin) withOrigin = { origin: t.origin };
-          return { ...record, ...withOrigin, ...this.editedInfo(), live: true };
-        })(),
-      );
+      const view = targetView(t.read, {
+        source: t.source,
+        sha256: t.sha,
+        size: t.size,
+        ...(t.origin && { origin: t.origin }),
+        ...this.editedInfo(),
+        live: true,
+      });
       if (view.edited) sessions.noteCurrentStamp(t.sha, chat);
       // Checked again after the awaits above: a start that will be refused never empties the live session's folder.
       const filesFolder = sessions.liveView(chat)
@@ -2708,25 +2646,15 @@ export class ForkWorkspace {
       held = scratch.holdShared("bun-install-cache", "q-bun-cache", "cache");
       const bunCache = held.lease;
       const code = `const ca="/etc/ssl/certs/ca-certificates.crt"; const trust=await Bun.file(ca).exists()?{NODE_EXTRA_CA_CERTS:ca}:{}; const checks=[]; for(const command of ${JSON.stringify(commands)}) {const log=${JSON.stringify(join(dir, "check.log"))}; const p=Bun.spawn(command,{cwd:${JSON.stringify(dir)},stdout:Bun.file(log),stderr:Bun.file(log),env:{PATH:process.env.PATH,HOME:${JSON.stringify(dir)},TMPDIR:${JSON.stringify(tmp.dir)},BUN_INSTALL_CACHE_DIR:${JSON.stringify(bunCache.dir)},...${JSON.stringify(env)},...trust}}); const exit=await p.exited; if(exit!==0)throw Error(command.join(" ")+" failed: "+(await Bun.file(log).text()).slice(-4000)); checks.push(command.join(" "));} return checks;`;
-      return await execute(
-        code,
-        (() => {
-          const record = {
-            signal,
-            workerPath: this.options.workerPath,
-            scratch,
-          };
-          let withLimits: { limits: NonNullable<typeof runLimits> } | undefined;
-          if (runLimits) withLimits = { limits: runLimits };
-          return {
-            ...record,
-            ...withLimits,
-            invoke: async () => {
-              throw Error("Fork checks cannot call connectors");
-            },
-          };
-        })(),
-      );
+      return await execute(code, {
+        signal,
+        workerPath: this.options.workerPath,
+        scratch,
+        ...(runLimits && { limits: runLimits }),
+        invoke: async () => {
+          throw Error("Fork checks cannot call connectors");
+        },
+      });
     } finally {
       held?.release();
       await tmp.release();
@@ -3063,14 +2991,10 @@ export class ForkWorkspace {
     for (const t of tests)
       if (t.state === "finished") this.indexTestResult(t.testId);
     return {
-      tests: tests.map((t) =>
-        (() => {
-          const record = { ...t };
-          if (t.state === "finished")
-            return { ...record, resultId: `fork-test:${t.testId}` };
-          return record;
-        })(),
-      ) satisfies JsonObject[],
+      tests: tests.map((t) => ({
+        ...t,
+        ...(t.state === "finished" && { resultId: `fork-test:${t.testId}` }),
+      })) satisfies JsonObject[],
       running: tests.find((t) => t.state === "running")?.testId ?? null,
     };
   }
@@ -3091,17 +3015,14 @@ export class ForkWorkspace {
     const testId = managed?.env.testId ?? randomUUID();
     const effectiveMs =
       deadlineMs ?? this.options.test?.deadlineMs ?? DEFAULT_DEADLINE_MS;
-    const base = (() => {
-      const record = {
-        automatic,
-        budgetUsd,
-        testId,
-        deadlineMs: effectiveMs,
-        deadlineSeconds: effectiveMs / 1000,
-      };
-      if (deadlineClamped) return { ...record, deadlineClamped: true };
-      return record;
-    })();
+    const base = {
+      automatic,
+      budgetUsd,
+      testId,
+      deadlineMs: effectiveMs,
+      deadlineSeconds: effectiveMs / 1000,
+      ...(deadlineClamped && { deadlineClamped: true }),
+    };
     const sceneId = this.options.sceneId;
     // A managed test outlives the turn that started it: its relay goes through the manager (buffered while no turn drives the scene), not this turn's ctx.
     const relay = managed
@@ -3405,11 +3326,7 @@ export class ForkWorkspace {
       status,
       unpublishedEdits: unpublished,
       changedFiles: changed.slice(0, 40),
-      deleted: (() => {
-        const record = { folder, files: deleted };
-        if (failed.length) return { ...record, failed };
-        return record;
-      })(),
+      deleted: { folder, files: deleted, ...(failed.length > 0 && { failed }) },
       stopped,
       message: `The fork is discarded and deleted: its folder and its ${deleted.length} saved snapshot file${deleted.length === 1 ? "" : "s"} are gone.${failed.length ? ` ${failed.length} file${failed.length === 1 ? "" : "s"} could not be deleted (deleted.failed).` : ""} Earlier edit records stay in this chat's history log.${status === "published" ? " The agent already published on Agency is not affected." : ""}`,
     };

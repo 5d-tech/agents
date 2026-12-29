@@ -406,21 +406,14 @@ export function history(
           content = cutResult(content, block.id, block.name, cut);
       }
       if (content)
-        messages.push(
-          (() => {
-            const record: ProjectionMessage = {
-              role: message.role === "tool" ? "user" : message.role,
-              content,
-            };
-            if (result) {
-              record.result = true;
-            }
-            if (block.type === "toolCall" || block.type === "toolResult") {
-              record.segmentRoots = [block.id];
-            }
-            return record;
-          })(),
-        );
+        messages.push({
+          role: message.role === "tool" ? "user" : message.role,
+          content,
+          ...(result && { result: true }),
+          ...((block.type === "toolCall" || block.type === "toolResult") && {
+            segmentRoots: [block.id],
+          }),
+        });
     }
   }
   for (const position of turnStartPositions(events, projected, ctx)) {
@@ -620,27 +613,19 @@ export async function runTurn(ctx: TurnContext, deps: HarnessDependencies) {
     if (sceneId) ctx.custom(sceneId, "q.usage", snapshot);
   });
   // Nested fork tests use Q's own broker access; direct (OpenRouter) mode cannot serve the fork's model aliases, so it gets none.
-  const fork = new ForkWorkspace(
-    ctx,
-    (() => {
-      const record = {
-        ...deps.forkOptions,
-        sceneId,
-        workerPath: deps.workerPath,
-        sessions: deps.forkSessions,
-      };
-      if (deps.model.via === "broker")
-        return {
-          ...record,
-          model: {
-            completionsUrl: deps.model.completionsUrl,
-            bearer: deps.model.bearer,
-          },
-          modelLimits: deps.forkTestLimits,
-        };
-      return record;
-    })(),
-  );
+  const fork = new ForkWorkspace(ctx, {
+    ...deps.forkOptions,
+    sceneId,
+    workerPath: deps.workerPath,
+    sessions: deps.forkSessions,
+    ...(deps.model.via === "broker" && {
+      model: {
+        completionsUrl: deps.model.completionsUrl,
+        bearer: deps.model.bearer,
+      },
+      modelLimits: deps.forkTestLimits,
+    }),
+  });
   const memoryAbort = new AbortController();
   const memoryWork: Promise<unknown>[] = [];
   try {
@@ -1532,20 +1517,12 @@ async function runTrackedTurn(
       }
       const measured = projected
         ? checkRequest(
-            sizedOf(
-              deps.model,
-              (() => {
-                const record = { messages: projected, tools: modelTools };
-                let withTool_choice: { tool_choice: "none" } | undefined;
-                if (answerOnly)
-                  withTool_choice = { tool_choice: "none" as const };
-                return {
-                  ...record,
-                  ...withTool_choice,
-                  max_tokens: requestBudget.output,
-                };
-              })(),
-            ),
+            sizedOf(deps.model, {
+              messages: projected,
+              tools: modelTools,
+              ...(answerOnly && { tool_choice: "none" as const }),
+              max_tokens: requestBudget.output,
+            }),
             requestBudget,
           )
         : undefined;
@@ -1655,24 +1632,16 @@ async function runTrackedTurn(
     // Text streams to the viewer only when nothing can replace it afterwards. A word budget may swap the whole draft for a revision, so under a budget the text is emitted once, final, at the end of the round.
     const stream = !budget;
     // Scene viewers get the same text as throttled durable chunks (Portal sends transient deltas only to chat views); under a budget they are labelled a draft.
-    const live = new LiveAnswer(
-      () => ctx.message(),
-      (() => {
-        const record = {
-          deltas: stream,
-          gapMs: deps.answerProgressMs ?? ANSWER_PROGRESS_MS,
-          turn: answerChunkBudget,
-        };
-        if (sceneId)
-          return {
-            ...record,
-            chunk: (c) => {
-              ctx.custom(sceneId, "q.answerProgress", { version: 1, ...c });
-            },
-          };
-        return record;
-      })(),
-    );
+    const live = new LiveAnswer(() => ctx.message(), {
+      deltas: stream,
+      gapMs: deps.answerProgressMs ?? ANSWER_PROGRESS_MS,
+      turn: answerChunkBudget,
+      ...(sceneId && {
+        chunk: (c) => {
+          ctx.custom(sceneId, "q.answerProgress", { version: 1, ...c });
+        },
+      }),
+    });
     // Text already shown for a round that then fails must close as an incomplete answer: Portal would otherwise close the message with
     // the bare partial text, and history would read it as Q's finished answer. An abort needs nothing (the turn is gone).
     const closeIncomplete = (cause: unknown): void => {
@@ -1688,22 +1657,15 @@ async function runTrackedTurn(
     let response: string;
     try {
       const ask = (tools: typeof modelTools, retry = false) => {
-        const body = (() => {
-          const record = {
-            messages: requestMessages,
-            // The same tools array in every request of a turn, answer-only rounds included: a provider caches tools and system prompt
-            // ahead of the messages, so dropping the array (as `tools: []` did) rewrites the whole prompt. `tool_choice: "none"` is what
-            // forbids calls, and a call returned anyway is refused below, never executed.
-            tools,
-          };
-          let withTool_choice: { tool_choice: string } | undefined;
-          if (answerOnly) withTool_choice = { tool_choice: "none" };
-          return {
-            ...record,
-            ...withTool_choice,
-            max_tokens: requestBudget.output,
-          };
-        })();
+        const body = {
+          messages: requestMessages,
+          // The same tools array in every request of a turn, answer-only rounds included: a provider caches tools and system prompt
+          // ahead of the messages, so dropping the array (as `tools: []` did) rewrites the whole prompt. `tool_choice: "none"` is what
+          // forbids calls, and a call returned anyway is refused below, never executed.
+          tools,
+          ...(answerOnly && { tool_choice: "none" }),
+          max_tokens: requestBudget.output,
+        };
         return usage.request(
           () =>
             complete(
@@ -2047,26 +2009,15 @@ async function runTrackedTurn(
           >();
           const isolation = await deps.executionIsolation?.();
           const cellLive = sceneId
-            ? new CellProgress(
-                (() => {
-                  const record = {
-                    toolCallId: card.toolCallId,
-                    turn: cellChunkBudget,
-                  };
-                  let withGapMs: { gapMs: number } | undefined;
-                  if (deps.cellProgressMs !== undefined)
-                    withGapMs = { gapMs: deps.cellProgressMs };
-                  return {
-                    ...record,
-                    ...withGapMs,
-                    emit: (c) =>
-                      ctx.custom(sceneId, "q.cellProgress", {
-                        version: 1,
-                        ...c,
-                      }),
-                  };
-                })(),
-              )
+            ? new CellProgress({
+                toolCallId: card.toolCallId,
+                turn: cellChunkBudget,
+                ...(deps.cellProgressMs !== undefined && {
+                  gapMs: deps.cellProgressMs,
+                }),
+                emit: (c) =>
+                  ctx.custom(sceneId, "q.cellProgress", { version: 1, ...c }),
+              })
             : undefined;
           let result: Awaited<ReturnType<typeof execute>>;
           try {
@@ -2279,15 +2230,11 @@ async function runTrackedTurn(
             "Only search_tools(query) and execute_code(code) are available",
           );
         card.complete(
-          (() => {
-            let withSegmentSafe: { segmentSafe: boolean } | undefined;
-            if (segments) withSegmentSafe = { segmentSafe: roundSafe };
-            return {
-              ...withSegmentSafe,
-              metrics,
-              savedResult: saved.add(card.toolCallId, call.name, answer),
-            };
-          })(),
+          {
+            ...(segments && { segmentSafe: roundSafe }),
+            metrics,
+            savedResult: saved.add(card.toolCallId, call.name, answer),
+          },
           [textBlock(answer)],
         );
       } catch (error) {

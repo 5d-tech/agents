@@ -87,18 +87,13 @@ export class TurnFold {
           : undefined;
         if (saved && saved.id === id && saved.available === undefined)
           delete receipt.savedResult; // the call id is the saved id
-        added.push(
-          (() => {
-            const record = {
-              round: this.rounds + 1,
-              id,
-              tool: isObject(call.function) ? (call.function.name ?? "?") : "?",
-            };
-            let withSaid: { said: string } | undefined;
-            if (k === 0 && said) withSaid = { said };
-            return { ...record, ...withSaid, ...receipt };
-          })(),
-        );
+        added.push({
+          round: this.rounds + 1,
+          id,
+          tool: isObject(call.function) ? (call.function.name ?? "?") : "?",
+          ...(k === 0 && said && { said }),
+          ...receipt,
+        });
       });
       for (let i = start; i < end; i++) drop.add(i);
       this.rounds++;

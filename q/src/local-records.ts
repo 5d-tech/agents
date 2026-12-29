@@ -35,11 +35,5 @@ export function recordLocal(
 ) {
   const card = ctx.toolCall(name, {}, LOCAL_TITLE + name);
   card.inProgress();
-  card.complete(
-    (() => {
-      const record1 = { qLocal: record };
-      if (savedResult) return { ...record1, savedResult };
-      return record1;
-    })(),
-  );
+  card.complete({ qLocal: record, ...(savedResult && { savedResult }) });
 }

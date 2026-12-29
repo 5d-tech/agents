@@ -627,13 +627,11 @@ export class ForkSessionManager {
       }
     const buffer = this.buffers.get(chat) ?? { items: [], bytes: 0 };
     this.buffers.set(chat, buffer);
-    buffer.items.push(
-      (() => {
-        const record1 = { kind: "record" as const, record };
-        if (o.onLost) return { ...record1, onLost: o.onLost };
-        return record1;
-      })(),
-    );
+    buffer.items.push({
+      kind: "record" as const,
+      record,
+      ...(o.onLost && { onLost: o.onLost }),
+    });
   }
 
   // ---- views ----
@@ -713,19 +711,13 @@ export class ForkSessionManager {
     });
   }
   private record(s: Live, phase: "started" | "stopped") {
-    this.emitRecord(
-      s.chatId,
-      (() => {
-        const record = {
-          kind: "forkSession",
-          phase,
-          ...this.view(s),
-          dir: s.dir,
-        };
-        if (s.pid !== undefined) return { ...record, pid: s.pid };
-        return record;
-      })(),
-    );
+    this.emitRecord(s.chatId, {
+      kind: "forkSession",
+      phase,
+      ...this.view(s),
+      dir: s.dir,
+      ...(s.pid !== undefined && { pid: s.pid }),
+    });
   }
   private owned(id: string, chatId?: string): Live | undefined {
     const s = this.all.get(id);
@@ -867,119 +859,67 @@ export class ForkSessionManager {
         await this.scratch.leaseOrRecover(DIR_PREFIX.slice(0, -1), "chat")
       ).dir;
       await copyTree(p.builtDir, s.dir);
-      const host = ForkHost.create(
-        (() => {
-          const record2 = {
-            scratch: this.scratch,
-            forkDir: s.dir,
-            budgetUsd: p.budgetUsd,
-            model: p.model,
-            modelLimits: p.modelLimits,
-            startupTimeoutMs: this.o.startupTimeoutMs,
-            bun: this.o.bun,
-            isolation: async () => plan,
-          };
-          let withTarget:
-            | {
-                target: TargetLaunch;
-                targetIsolation: (() => Promise<ThirdPartyPlan>) | undefined;
-              }
-            | undefined;
-          if (p.target)
-            withTarget = {
-              target: p.target.launch,
-              targetIsolation: this.o.targetIsolation,
-            };
-          const record3 = {
-            // Its own process group by default: a fork that dies on its own leaves grandchildren that pid tracking cannot find, but the group can.
-            detached: this.o.detached ?? true,
-            // A pipe from Q on the child's stdin: if Q is killed the pipe closes and the child exits instead of outliving its owner.
-            lifeline: true,
-            prices: this.o.prices,
-            aliasModels: this.o.aliasModels,
-          };
-          // The agent's runtime: the tools it asked for, borrowed from Q's chat under Agency's own approvals, and a scratch memory of its own.
-          let withRelay:
-            | {
-                relay:
-                  | {
-                      asked: AskedTools;
-                      approvals: {
-                        waiting: (
-                          state: string,
-                          card: JsonObject | undefined,
-                          tool: string,
-                        ) => void;
-                        settled: (state: string, outcome: string) => void;
-                      };
-                    }
-                  | {
-                      upstream: RuntimeAccess;
-                      asked: AskedTools;
-                      approvals: {
-                        waiting: (
-                          state: string,
-                          card: JsonObject | undefined,
-                          tool: string,
-                        ) => void;
-                        settled: (state: string, outcome: string) => void;
-                      };
-                    };
-              }
-            | undefined;
-          if (p.asked)
-            withRelay = {
-              relay: (() => {
-                const record = {
-                  asked: p.asked,
-                  approvals: {
-                    waiting: (
-                      state: string,
-                      card: JsonObject | undefined,
-                      tool: string,
-                    ) => this.approvalWaiting(s, p.chatId, state, card, tool),
-                    settled: (state: string, outcome: string) =>
-                      this.approvalSettled(s, p.chatId, state, outcome),
-                  },
-                };
-                if (this.o.runtime)
-                  return { ...record, upstream: this.o.runtime };
-                return record;
-              })(),
-            };
-          return {
-            ...record2,
-            ...withTarget,
-            ...record3,
-            ...withRelay,
-            // Nothing is kept in memory from a long session: the relay and the scene see events and pages as they arrive.
-            retain: { events: 0, eventBytes: 0, sceneBytes: 0 },
-            onScene: (scene) => {
-              // Only the first page is relayed to the window, so input is addressed to that one; a newer page is noted, and input is refused.
-              s.latestSceneId = scene.sceneId;
-              if (s.sceneId === undefined) s.sceneId = scene.sceneId;
-              s.relay.scene(scene.sceneId, scene.html, scene.fileAccess);
-              if (scene.notShown && s.sceneId === scene.sceneId) {
-                s.pageNotShown = scene.notShown;
-                if (s.state !== "starting") this.status(s);
-              }
-              if (
-                s.sceneId !== scene.sceneId &&
-                s.state !== "starting" &&
-                !s.stopPromise
-              )
-                this.status(s);
+      const host = ForkHost.create({
+        scratch: this.scratch,
+        forkDir: s.dir,
+        budgetUsd: p.budgetUsd,
+        model: p.model,
+        modelLimits: p.modelLimits,
+        startupTimeoutMs: this.o.startupTimeoutMs,
+        bun: this.o.bun,
+        isolation: async () => plan,
+        ...(p.target && {
+          target: p.target.launch,
+          targetIsolation: this.o.targetIsolation,
+        }),
+        // Its own process group by default: a fork that dies on its own leaves grandchildren that pid tracking cannot find, but the group can.
+        detached: this.o.detached ?? true,
+        // A pipe from Q on the child's stdin: if Q is killed the pipe closes and the child exits instead of outliving its owner.
+        lifeline: true,
+        prices: this.o.prices,
+        aliasModels: this.o.aliasModels,
+        // The agent's runtime: the tools it asked for, borrowed from Q's chat under Agency's own approvals, and a scratch memory of its own.
+        ...(p.asked && {
+          relay: {
+            asked: p.asked,
+            approvals: {
+              waiting: (
+                state: string,
+                card: JsonObject | undefined,
+                tool: string,
+              ) => this.approvalWaiting(s, p.chatId, state, card, tool),
+              settled: (state: string, outcome: string) =>
+                this.approvalSettled(s, p.chatId, state, outcome),
             },
-            onEvent: (event) => this.onEvent(s, event),
-            // A cut-off window turn aborts its model request, whose usage is then unknown: it stops the session like any unknown usage, but under its own name.
-            // A used-up budget pauses the session instead of ending it, so the user can add more and keep the fork's chat and page (Dec 4, 2026).
-            onHalt: (reason) =>
-              reason === "budget"
-                ? this.budgetUsedUp(s)
-                : void this.finish(s, s.cancelCause ?? "unknown_usage"),
-          };
-        })(),
-      );
+            ...(this.o.runtime && { upstream: this.o.runtime }),
+          },
+        }),
+        // Nothing is kept in memory from a long session: the relay and the scene see events and pages as they arrive.
+        retain: { events: 0, eventBytes: 0, sceneBytes: 0 },
+        onScene: (scene) => {
+          // Only the first page is relayed to the window, so input is addressed to that one; a newer page is noted, and input is refused.
+          s.latestSceneId = scene.sceneId;
+          if (s.sceneId === undefined) s.sceneId = scene.sceneId;
+          s.relay.scene(scene.sceneId, scene.html, scene.fileAccess);
+          if (scene.notShown && s.sceneId === scene.sceneId) {
+            s.pageNotShown = scene.notShown;
+            if (s.state !== "starting") this.status(s);
+          }
+          if (
+            s.sceneId !== scene.sceneId &&
+            s.state !== "starting" &&
+            !s.stopPromise
+          )
+            this.status(s);
+        },
+        onEvent: (event) => this.onEvent(s, event),
+        // A cut-off window turn aborts its model request, whose usage is then unknown: it stops the session like any unknown usage, but under its own name.
+        // A used-up budget pauses the session instead of ending it, so the user can add more and keep the fork's chat and page (Dec 4, 2026).
+        onHalt: (reason) =>
+          reason === "budget"
+            ? this.budgetUsedUp(s)
+            : void this.finish(s, s.cancelCause ?? "unknown_usage"),
+      });
       s.host = host;
       await host.launch();
       s.pid = host.pid;
@@ -1032,14 +972,10 @@ export class ForkSessionManager {
       );
     if (event.sequence !== undefined) this.logEvent(s, p);
     if (p.type === "turnEnd")
-      s.turnEnds.get(p.turnId)?.(
-        (() => {
-          const record = { stopReason: p.stopReason };
-          if (p.error)
-            return { ...record, error: `${p.error.code}: ${p.error.message}` };
-          return record;
-        })(),
-      );
+      s.turnEnds.get(p.turnId)?.({
+        stopReason: p.stopReason,
+        ...(p.error && { error: `${p.error.code}: ${p.error.message}` }),
+      });
   }
 
   /** Agency parked one of the agent's borrowed calls on the user: show Agency's approval in Q's chat, as Q shows its own ([RuntimeMCP.md](https://github.com/5d-tech/protocols/blob/main/axe/specs/RuntimeMCP.md), "Approvals (MRTR)"). */
@@ -1054,14 +990,10 @@ export class ForkSessionManager {
       card && isString(card.title)
         ? String(card.title).slice(0, 200)
         : undefined;
-    s.approvals.set(
-      state,
-      (() => {
-        const record = { tool: tool.slice(0, 200) };
-        if (title) return { ...record, title };
-        return record;
-      })(),
-    );
+    s.approvals.set(state, {
+      tool: tool.slice(0, 200),
+      ...(title && { title }),
+    });
     s.log.add(
       "refused",
       `The agent's ${tool.slice(0, 200)} call waits for the user's approval in Q's chat.`,
@@ -1693,16 +1625,13 @@ export class ForkSessionManager {
             await Bun.sleep(50);
           settle();
           return ended(
-            (() => {
-              const record = {
-                view: this.view(s),
-                answer: "",
-                ms: Date.now() - t0,
-              };
-              let withTimedOut: { timedOut: true } | undefined;
-              if (outcome === "cap") withTimedOut = { timedOut: true };
-              return { ...record, ...withTimedOut, errors: [] };
-            })(),
+            {
+              view: this.view(s),
+              answer: "",
+              ms: Date.now() - t0,
+              ...(outcome === "cap" && { timedOut: true as const }),
+              errors: [],
+            },
             outcome === "cap" ? "cancelled at the answer limit" : "cancelled",
           );
         }
@@ -1904,48 +1833,20 @@ export class ForkSessionManager {
     result?: JsonObject,
     cleanup?: SessionCleanup,
   ) {
-    this.emitRecord(
-      t.chatId,
-      (() => {
-        type RecordFields = {
-          cleanup?: SessionCleanup | undefined;
-          result?: JsonObject | undefined;
-          finishedAt?: string | undefined;
-          pid?: number | undefined;
-          kind: string;
-          phase: "started" | "finished";
-          testId: string;
-          startedAt: string;
-          budgetUsd: number;
-          deadlineMs: number;
-          promptCount: number;
-          dir: string;
-        };
-        const record: RecordFields = {
-          kind: "forkTest",
-          phase,
-          testId: t.id,
-          startedAt: t.startedAt,
-          budgetUsd: t.budgetUsd,
-          deadlineMs: t.deadlineMs,
-          promptCount: t.promptCount,
-          dir: t.dir,
-        };
-        if (t.pid !== undefined) {
-          record.pid = t.pid;
-        }
-        if (t.finishedAt) {
-          record.finishedAt = t.finishedAt;
-        }
-        if (result) {
-          record.result = result;
-        }
-        if (cleanup) {
-          record.cleanup = cleanup;
-        }
-        return record;
-      })(),
-    );
+    this.emitRecord(t.chatId, {
+      kind: "forkTest",
+      phase,
+      testId: t.id,
+      startedAt: t.startedAt,
+      budgetUsd: t.budgetUsd,
+      deadlineMs: t.deadlineMs,
+      promptCount: t.promptCount,
+      dir: t.dir,
+      ...(t.pid !== undefined && { pid: t.pid }),
+      ...(t.finishedAt && { finishedAt: t.finishedAt }),
+      ...(result && { result }),
+      ...(cleanup && { cleanup }),
+    });
   }
   /** The chat's running test, or the tests of the chat that this process (or its records) knows, newest first. */
   listTests(chatId?: string): TestRunView[] {
@@ -2172,13 +2073,11 @@ export class ForkSessionManager {
         const outcome = object(r.result) ? String(r.result.outcome ?? "") : "";
         this.recordedTests.set(id, {
           chatId: chat,
-          view: (() => {
-            const record = { ...base };
-            let withFinishedAt: { finishedAt: string } | undefined;
-            if (isString(r.finishedAt))
-              withFinishedAt = { finishedAt: r.finishedAt };
-            return { ...record, ...withFinishedAt, outcome };
-          })(),
+          view: {
+            ...base,
+            ...(isString(r.finishedAt) && { finishedAt: r.finishedAt }),
+            outcome,
+          },
         });
         continue;
       }
@@ -2230,33 +2129,28 @@ export class ForkSessionManager {
     for (const [id, r] of last) {
       if (this.all.has(id) || this.recorded.has(id)) continue;
       const missing = Math.max(0, Math.floor(finite(r.missingUsage)));
-      const view: SessionView = (() => {
-        const record: SessionView = {
-          sessionId: id,
-          state: "stopped",
-          sourceStamp: String(r.sourceStamp ?? ""),
-          stale: false,
-          spentUsd: finite(r.spentUsd),
-          missingUsage: missing,
-          costComplete: r.costComplete === true && missing === 0,
-          budgetUsd: finite(r.budgetUsd),
-          idleMinutes: finite(r.idleMinutes, this.o.idleMs / 60_000),
-          answerSeconds: finite(r.answerSeconds, this.o.turnMs / 1000),
-          isolation: r.isolation === "namespace" ? "namespace" : "none",
-          startedAt: String(r.startedAt ?? ""),
-        };
-        if (isString(r.lastInputAt)) {
-          record.lastInputAt = r.lastInputAt;
-        }
-        if (r.isolationProfile === "third-party") {
-          record.isolationProfile = "third-party" as const;
-        }
-        if (object(r.target)) {
+      const view: SessionView = {
+        sessionId: id,
+        state: "stopped",
+        sourceStamp: String(r.sourceStamp ?? ""),
+        stale: false,
+        spentUsd: finite(r.spentUsd),
+        missingUsage: missing,
+        costComplete: r.costComplete === true && missing === 0,
+        budgetUsd: finite(r.budgetUsd),
+        idleMinutes: finite(r.idleMinutes, this.o.idleMs / 60_000),
+        answerSeconds: finite(r.answerSeconds, this.o.turnMs / 1000),
+        isolation: r.isolation === "namespace" ? "namespace" : "none",
+        startedAt: String(r.startedAt ?? ""),
+        ...(isString(r.lastInputAt) && { lastInputAt: r.lastInputAt }),
+        ...(r.isolationProfile === "third-party" && {
+          isolationProfile: "third-party" as const,
+        }),
+        ...(object(r.target) && {
           // SAFETY: The persisted forkSession record is written by record() with this exact view field.
-          record.target = r.target as SessionView["target"];
-        }
-        return record;
-      })();
+          target: r.target as SessionView["target"],
+        }),
+      };
       let restarted = false;
       if (r.phase === "stopped") {
         const reason = SESSION_STOP_REASONS.find(
@@ -2278,19 +2172,13 @@ export class ForkSessionManager {
           String(r.dir ?? ""),
           Number(r.pid),
         );
-        this.emitRecord(
-          chat,
-          (() => {
-            const record = {
-              kind: "forkSession",
-              phase: "stopped",
-              ...view,
-              dir: String(r.dir ?? ""),
-            };
-            if (isNumber(r.pid)) return { ...record, pid: r.pid };
-            return record;
-          })(),
-        );
+        this.emitRecord(chat, {
+          kind: "forkSession",
+          phase: "stopped",
+          ...view,
+          dir: String(r.dir ?? ""),
+          ...(isNumber(r.pid) && { pid: r.pid }),
+        });
       }
       this.recorded.set(id, { view, chatId: chat });
       out.push(view);

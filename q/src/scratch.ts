@@ -575,10 +575,7 @@ export class Scratch {
       let cut = (
         await this.evict(
           (r) => r.life === "cache",
-          (() => {
-            if (o.deadline !== undefined) return { deadline: o.deadline };
-            return {};
-          })(),
+          o.deadline !== undefined ? { deadline: o.deadline } : {},
         )
       ).cut;
       try {
@@ -589,14 +586,10 @@ export class Scratch {
       if (!cut && o.deadline !== undefined && this.now() >= o.deadline)
         cut = true;
       if (!cut)
-        await this.sweep(
-          (() => {
-            const record = { unknownAgeMs: 3600_000 };
-            if (o.deadline !== undefined)
-              return { ...record, deadline: o.deadline };
-            return record;
-          })(),
-        ); // dead or long-idle roots of other processes
+        await this.sweep({
+          unknownAgeMs: 3600_000,
+          ...(o.deadline !== undefined && { deadline: o.deadline }),
+        }); // dead or long-idle roots of other processes
       try {
         return this.lease(kind, life, o);
       } catch (e2) {

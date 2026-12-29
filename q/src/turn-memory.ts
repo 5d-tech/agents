@@ -1341,31 +1341,23 @@ export function prepareCompaction(
             for (const [id] of group) covered.add(id);
             parent = digestRecord(record);
             const repaired = options.takeRepairs?.();
-            recordLocal(
-              ctx,
-              "compaction progress",
-              (() => {
-                const record: JsonObject = {
-                  kind: "compactionProgress",
-                  outcome: "committed",
-                  turnId: ctx.turnId,
-                  coveredTurns: group.length,
-                  requestCharsBefore: requestBefore,
-                  requestCharsAfter: requestAfter,
-                  previousChars,
-                  pendingTurns: left.turns,
-                  briefCharsAfter: JSON.stringify(next).length,
-                };
-                if (shrunkFrom !== undefined) {
-                  record.shrunkFromChars = shrunkFrom;
-                  record.archivedClaims = bounded.evicted;
-                }
-                if (repaired && anyRepair(repaired)) {
-                  record.repaired = { ...repaired };
-                }
-                return record;
-              })(),
-            );
+            recordLocal(ctx, "compaction progress", {
+              kind: "compactionProgress",
+              outcome: "committed",
+              turnId: ctx.turnId,
+              coveredTurns: group.length,
+              requestCharsBefore: requestBefore,
+              requestCharsAfter: requestAfter,
+              previousChars,
+              pendingTurns: left.turns,
+              briefCharsAfter: JSON.stringify(next).length,
+              ...(shrunkFrom !== undefined && {
+                shrunkFromChars: shrunkFrom,
+                archivedClaims: bounded.evicted,
+              }),
+              ...(repaired &&
+                anyRepair(repaired) && { repaired: { ...repaired } }),
+            });
             remaining = remaining.slice(group.length);
             done += group.length;
             committedGroups++;

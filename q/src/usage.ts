@@ -68,30 +68,21 @@ export class ModelUsage {
     const total = this.total();
     const partial =
       !total && this.entries.some(Boolean) ? this.known() : undefined;
-    this.publish(
-      (() => {
-        const record1 = {
-          version: 2,
-          requests: this.count,
-          complete: !!total,
-          record: { ...record },
-          ...total,
-        };
-        if (
-          partial &&
-          Number.isSafeInteger(partial.inputTokens) &&
-          Number.isSafeInteger(partial.outputTokens)
-        )
-          return {
-            ...record1,
-            incomplete: true,
-            knownInputTokens: partial.inputTokens,
-            knownOutputTokens: partial.outputTokens,
-            unknownRequests: partial.unknownRequests,
-          };
-        return record1;
-      })(),
-    );
+    this.publish({
+      version: 2,
+      requests: this.count,
+      complete: !!total,
+      record: { ...record },
+      ...total,
+      ...(partial &&
+        Number.isSafeInteger(partial.inputTokens) &&
+        Number.isSafeInteger(partial.outputTokens) && {
+          incomplete: true,
+          knownInputTokens: partial.inputTokens,
+          knownOutputTokens: partial.outputTokens,
+          unknownRequests: partial.unknownRequests,
+        }),
+    });
   }
   /** `requestChars`: the request's measured size (as the compaction trigger measures it), recorded on the request's usage records so the next
    * turn can scale the reported count by how much the request has grown since. */

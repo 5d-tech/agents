@@ -211,20 +211,12 @@ export class ForkRelay {
   }
   /** The test's status for the scene's panel: `running` at the start, the compact result at the end. */
   status(test: JsonObject) {
-    this.emit(
-      "q.forkTest",
-      (() => {
-        const record = { testId: this.testId };
-        let withReviewId: { reviewId: string } | undefined;
-        if (this.reviewId) withReviewId = { reviewId: this.reviewId };
-        return {
-          ...record,
-          ...withReviewId,
-          test: { ...test, testId: this.testId },
-          relay: { ...this.stats },
-        };
-      })() satisfies JsonObject,
-    );
+    this.emit("q.forkTest", {
+      testId: this.testId,
+      ...(this.reviewId && { reviewId: this.reviewId }),
+      test: { ...test, testId: this.testId },
+      relay: { ...this.stats },
+    } satisfies JsonObject);
   }
   /** A live session's state for the scene's window (`q.forkSession`). The id is always the relay's own. */
   sessionStatus(view: JsonObject) {
@@ -250,21 +242,14 @@ export class ForkRelay {
     }
     this.stats.sceneChunks = parts.length;
     parts.forEach((text, index) => {
-      this.emit(
-        "q.forkScene",
-        (() => {
-          const record = {
-            [this.idKey]: this.testId,
-            sceneId,
-            index,
-            count: parts.length,
-            text,
-          };
-          if (index === 0 && fileAccess?.length)
-            return { ...record, fileAccess };
-          return record;
-        })(),
-      );
+      this.emit("q.forkScene", {
+        [this.idKey]: this.testId,
+        sceneId,
+        index,
+        count: parts.length,
+        text,
+        ...(index === 0 && !!fileAccess?.length && { fileAccess }),
+      });
     });
   }
   /** Relay durable events for nested scenes so the same events can be replayed. */
