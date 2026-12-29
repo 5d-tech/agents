@@ -243,6 +243,8 @@ export const GLOBE = {
   explore: "Let's explore the world with an agent!",
   intro: "I am the globe explorer!",
   pick: "Drag me around, and pick any place you like! Scroll to zoom in.",
+  /** On a phone there's nothing to scroll: that word is shown as another. */
+  onPhone: { Scroll: "Pinch" },
 };
 export const BEAT = {
   create: "We can get creative with an agent!",

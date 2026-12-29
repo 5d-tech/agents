@@ -22,6 +22,8 @@
 //           (onboarding/place/live.ts), added to the panel when it's found.
 //           Each opens its page through the host, which asks the person
 //   panel.close   it slides away
+// On a phone it's a card that comes down from the top, over the globe, and
+// goes back up.
 // While it's open the room has data-panel="open", so the captions and the
 // globe's message box keep to the left of it.
 (() => {
@@ -45,12 +47,26 @@
   window.GlobePanel = { box };
   const fit = () => {
     if (!el) return;
+    // On a phone it's a card across the top (globe-phone.js, panel.css).
+    if (E.layout.phone) {
+      GlobePhone.lay();
+      return;
+    }
     const b = box(room().clientWidth || innerWidth);
     el.style.right = `${b.margin}px`;
     el.style.width = `${b.width}px`;
   };
   addEventListener("resize", fit);
   let shown = null; // what it shows: the op
+  // Its lower edge fades while there's more to read (on a phone: panel.css).
+  const more = () => {
+    const s = el?.querySelector(".scroll");
+    if (s)
+      el.classList.toggle(
+        "end",
+        s.scrollHeight - s.clientHeight - s.scrollTop < 8,
+      );
+  };
 
   const fmt = (v, pos, neg) =>
     `${Math.abs(v).toFixed(2)}° ${v >= 0 ? pos : neg}`;
@@ -244,7 +260,9 @@
       );
       room().append(el);
       fit();
-      el.querySelector(".scroll").append(content(o));
+      const scroll = el.querySelector(".scroll");
+      scroll.append(content(o));
+      scroll.addEventListener("scroll", more, { passive: true });
       if (E.replaying()) el.classList.add("on");
       else requestAnimationFrame(() => el?.classList.add("on"));
       return;

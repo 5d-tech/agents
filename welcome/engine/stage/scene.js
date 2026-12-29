@@ -254,11 +254,13 @@
     "camera.shake"({ amount, s }) {
       if (!E.replaying()) Cam.shake(amount, s);
     },
-    async captions({ at, voice, label }) {
-      if (voice !== undefined)
+    async captions({ at, voice, label, swap }) {
+      if (voice !== undefined) {
+        E.captionSwap = swap ?? null;
         E.captionVoice = voice
           ? { name: String(voice), label: label ? String(label) : "" }
           : null;
+      }
       if (at === undefined) return;
       const room = document.getElementById("room");
       const where = at === "top" ? "top" : "bottom";

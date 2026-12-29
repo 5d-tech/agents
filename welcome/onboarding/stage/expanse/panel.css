@@ -661,3 +661,66 @@
     zoom: 1.45;
   }
 }
+
+/* On a phone: a card across the top, under the mute, with Continue and the
+   whole globe, small, below it (globe-phone.js has where). */
+[data-layout="phone"] .globe-panel {
+  top: var(--card-top);
+  bottom: auto;
+  left: 12px;
+  right: 12px;
+  width: auto;
+  height: var(--card-height);
+  transform: translateY(calc(-100% - var(--card-top) - 20px));
+  transition:
+    opacity 0.3s ease,
+    transform 0.9s var(--ease-out);
+}
+[data-layout="phone"] .globe-panel.on {
+  transform: none;
+}
+[data-layout="phone"] .globe-panel.out {
+  opacity: 0;
+  transform: translateY(calc(-100% - var(--card-top) - 20px));
+  transition:
+    opacity 0.3s ease 0.3s,
+    transform 0.6s ease-in;
+}
+[data-layout="phone"] .globe-panel:not(.end) .scroll {
+  mask: linear-gradient(#000 calc(100% - 44px), transparent);
+}
+[data-layout="phone"] .globe-panel .body {
+  padding: 20px 20px 24px;
+}
+/* (the photo leaves room for the name and what's said of the place) */
+[data-layout="phone"] .globe-panel .hero figure {
+  aspect-ratio: 16 / 7;
+}
+[data-layout="phone"] .globe-panel .name {
+  overflow-wrap: anywhere;
+}
+[data-layout="phone"] .globe-panel .where .label {
+  letter-spacing: 0.16em;
+}
+[data-layout="phone"] .globe-panel .coords {
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* A line that's still up as the card comes goes where it is. */
+[data-layout="phone"] .room[data-panel="open"] .caption[data-voice="globe"] {
+  top: var(--globe-words);
+  left: 50%;
+  width: calc(100% - 28px);
+}
+[data-layout="phone"] .room[data-panel="open"] .globe-ask {
+  top: var(--globe-go);
+  left: 50%;
+  width: calc(100% - 24px);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-layout="phone"] .globe-panel,
+  [data-layout="phone"] .globe-panel.out {
+    transform: none;
+    transition: opacity 0.3s;
+  }
+}

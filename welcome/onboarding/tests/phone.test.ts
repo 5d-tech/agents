@@ -1,6 +1,7 @@
 // The phone layout (engine/stage/kit/layout.js) in the built welcome-push
 // stage, in Chrome, at a phone's size with touch: which widths get it, the
-// arrival's quick circle, air hockey (the whole table on screen,
+// arrival's quick circle, the globe (whole at every step, pinched, its card
+// over it), air hockey (the whole table on screen,
 // the mallet dragged with a finger), the beatmaker's pads (swiped both ways, the
 // 3D keys with them), and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
@@ -20,7 +21,8 @@ import {
   status,
 } from "../../engine/harness/tests/browser.ts";
 import { openOps } from "../beat/part.ts";
-import { ARRIVAL } from "../parts/2-scene/lines.ts";
+import { ARRIVAL, GLOBE } from "../parts/2-scene/lines.ts";
+import { globeOpen } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
 import "./scene.ts";
 
@@ -548,6 +550,226 @@ for (const [width, height] of [
         expect(after.bottom).toBeLessThan(height - BOX);
         if (await page.evaluate(() => window.Beat.state?.final)) break;
       }
+    } finally {
+      await page.close();
+    }
+  });
+
+for (const [width, height] of [
+  [360, 640],
+  [393, 745],
+  [430, 830],
+] as const)
+  test(`the globe at ${width}×${height}: whole at every step, with all that's round it on screen; pinched; then small under its card`, async () => {
+    if (!browser) return;
+    const { page, touch } = await phone(browser, { width, height });
+    /** The globe's outline, from where its dots are drawn. */
+    const globe = () =>
+      page.evaluate(() => {
+        let [left, top, right, bottom] = [1e9, 1e9, -1e9, -1e9];
+        for (let i = 0; i < 1500; i++) {
+          const y = (i / 1500) * 2 - 1;
+          const r = Math.sqrt(1 - y * y);
+          const a = i * 2.39996;
+          const q = window.Globe.screenOf([
+            r * Math.cos(a),
+            y,
+            r * Math.sin(a),
+          ]);
+          left = Math.min(left, q.x);
+          right = Math.max(right, q.x);
+          top = Math.min(top, q.y);
+          bottom = Math.max(bottom, q.y);
+        }
+        return { left, top, right, bottom };
+      });
+    const box = (selector: string) =>
+      page.evaluate((s) => {
+        const r = document.querySelector(s)?.getBoundingClientRect();
+        if (!r) throw new Error(`no ${s}`);
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      }, selector);
+    type Box = Awaited<ReturnType<typeof box>>;
+    /** On screen, clear of the host's box, and in this order downwards. */
+    const stacked = (...boxes: Box[]) => {
+      let above = 0;
+      for (const b of boxes) {
+        expect(b.left).toBeGreaterThanOrEqual(0);
+        expect(b.right).toBeLessThanOrEqual(width);
+        expect(b.top).toBeGreaterThanOrEqual(above);
+        above = b.bottom;
+      }
+      expect(above).toBeLessThan(height - BOX);
+    };
+    const state = () => page.evaluate(() => window.Globe.state);
+    const fingers = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      ...at: [number, number][]
+    ) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: at.map(([x, y], id) => ({ x, y, id })),
+      });
+    try {
+      for (const it of globeOpen(() => 0.3)) {
+        if ("ops" in it && it.ops) await ops(page, it.ops.map(toJsonObject));
+      }
+      // While it forms, and once it's there.
+      await page.waitForFunction(() => window.Globe.state?.formed === 1, null, {
+        timeout: 30_000,
+      });
+      stacked(await globe());
+      await page.waitForSelector(".globe-pick.on", { timeout: 30_000 });
+      await deliver(page, {
+        payload: {
+          type: "messageEnd",
+          content: [{ type: "text", text: GLOBE.pick }],
+        },
+      });
+      await page.waitForFunction(() =>
+        document.querySelector("#caption")?.textContent?.includes("zoom"),
+      );
+      await page.waitForTimeout(2000);
+      const line = await page.evaluate(
+        () => document.querySelector("#caption")?.textContent,
+      );
+      expect(line).toContain("Pinch to zoom in.");
+      expect(line).not.toContain("Scroll");
+      const whole = await globe();
+      expect(whole.right - whole.left).toBeGreaterThan(width * 0.75);
+      stacked(whole, await box("#caption"), await box(".globe-pick .chips"));
+      const chips = await page.evaluate(() =>
+        [...document.querySelectorAll(".globe-pick .chips button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return [r.left, r.right];
+        }),
+      );
+      expect(chips.length).toBeGreaterThan(3);
+      for (const [left = -1, right = 1e9] of chips) {
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(width);
+      }
+      await shot(page, `globe-${width}-pick`);
+      // Two fingers apart: nearer, the spot between them still between them.
+      // It picks nothing, nor does letting go one finger at a time.
+      const x = width / 2 + 30,
+        y = (whole.top + whole.bottom) / 2 - 20;
+      const spot = () =>
+        page.evaluate(([a, b]) => window.Globe.under(a, b), [x, y] as const);
+      const was = await spot();
+      await fingers("touchStart", [x - 30, y]);
+      await fingers("touchStart", [x - 30, y], [x + 30, y]);
+      for (let i = 1; i <= 15; i++) {
+        await fingers("touchMove", [x - 30 - i * 2, y], [x + 30 + i * 2, y]);
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(500);
+      expect((await state())?.zoom).toBeCloseTo(2, 1);
+      const is = await spot();
+      expect(Math.abs((is?.lat ?? 90) - (was?.lat ?? -90))).toBeLessThan(5);
+      expect(Math.abs((is?.lon ?? 180) - (was?.lon ?? -180))).toBeLessThan(5);
+      await fingers("touchEnd", [x + 60, y]);
+      await fingers("touchEnd");
+      await page.waitForTimeout(200);
+      expect((await state())?.chosen).toBeNull();
+      // Together again, past where it started: whole, and no smaller.
+      await fingers("touchStart", [x - 80, y]);
+      await fingers("touchStart", [x - 80, y], [x + 80, y]);
+      for (let i = 1; i <= 15; i++) {
+        await fingers("touchMove", [x - 80 + i * 4, y], [x + 80 - i * 4, y]);
+        await page.waitForTimeout(16);
+      }
+      await fingers("touchEnd");
+      await page.waitForTimeout(400);
+      expect((await state())?.zoom).toBeCloseTo(1, 2);
+      expect((await state())?.chosen).toBeNull();
+      // One finger, a tap on land: chosen.
+      const land = await page.evaluate(
+        ([w, top, bottom]) => {
+          for (let v = 0.5; v < 0.8; v += 0.02)
+            for (let u = 0.3; u < 0.7; u += 0.02) {
+              const px = u * w,
+                py = top + v * (bottom - top);
+              if (window.Globe.under(px, py)?.land) return [px, py];
+            }
+          return [];
+        },
+        [width, whole.top, whole.bottom] as const,
+      );
+      await fingers("touchStart", [land[0] ?? 0, land[1] ?? 0]);
+      await fingers("touchEnd");
+      await page.waitForSelector(".globe-pick.chosen");
+      await page.waitForTimeout(700);
+      stacked(
+        await box("#caption"),
+        await box(".globe-pick .chips"),
+        await box(".globe-pick .confirm"),
+      );
+      // The find: large with its line, then small under the card, still lit.
+      await ops(page, [
+        { op: "globe.pick.close" },
+        { op: "globe.mark", lat: 35.01, lon: 135.77 },
+        { op: "globe.fly", lat: 35.01, lon: 135.77, s: 0.5 },
+        { op: "caption.big" },
+      ]);
+      await page.waitForFunction(() => !window.Globe.state?.flying);
+      const landed = await globe();
+      stacked(landed);
+      const text =
+        "It was the seat of the imperial court for over a thousand years. ";
+      await ops(page, [
+        {
+          op: "panel",
+          name: "Llanfairpwllgwyngyllgogerychwyrndrobwll",
+          description: "A place with a long name",
+          lat: 35.01,
+          lon: 135.77,
+          paragraphs: [text.repeat(6), text.repeat(6)],
+        },
+        { op: "ask", continue: "Continue", field: false },
+      ]);
+      await page.waitForSelector(".globe-ask.on");
+      await page.waitForTimeout(1600);
+      const small = await globe();
+      expect(small.right - small.left).toBeLessThan(
+        (landed.right - landed.left) * 0.65,
+      );
+      const card = await box(".globe-panel");
+      stacked(
+        await box(".sfx-mute"),
+        card,
+        await box(".globe-ask .continue button"),
+        small,
+      );
+      expect(card.right - card.left).toBeGreaterThan(width * 0.9);
+      const place = await page.evaluate(() =>
+        window.Globe.screenOf(window.Globe.state?.mark?.p ?? [0, 0, 1]),
+      );
+      const middle = (small.left + small.right) / 2;
+      expect(Math.abs(place.x - middle)).toBeLessThan(
+        (small.right - small.left) / 4,
+      );
+      await shot(page, `globe-${width}-card`);
+      // It scrolls to its end, and nothing in it is cut off at the side.
+      const end = await page.evaluate(() => {
+        const s = document.querySelector(".globe-panel .scroll");
+        if (!s) return null;
+        s.scrollTop = 1e6;
+        return { down: s.scrollTop, over: s.scrollWidth - s.clientWidth };
+      });
+      expect(end?.down).toBeGreaterThan(50);
+      expect(end?.over).toBe(0);
+      await page.waitForSelector(".globe-panel.end");
+      // Continue: the card goes, and it's whole in the middle again.
+      await ops(page, [
+        { op: "ask.close" },
+        { op: "panel.close" },
+        { op: "globe.fly", home: true, s: 1 },
+      ]);
+      await page.waitForTimeout(1500);
+      const home = await globe();
+      stacked(home);
+      expect(home.right - home.left).toBeGreaterThan(width * 0.75);
     } finally {
       await page.close();
     }
