@@ -292,7 +292,7 @@ export function createForkWindow(deps) {
     disconnect = null,
     disconnectRoot = null;
   let status = { mode: "replay", busy: true };
-  const uis = {}; // per-session window state: {mode,restore,pos,dismissed,notice,error,stopping,lastState}
+  const uis = {}; // per-session window state: {mode,restore,pos,dismissed,draft,notice,error,stopping,lastState}
   let held = null,
     sending = null,
     refused = false,
@@ -332,6 +332,13 @@ export function createForkWindow(deps) {
   const entryOf = (id) => (id ? sessions.byId[id] : undefined);
   const current = () => entryOf(currentId());
   const stopped = (entry) => entry?.session.state === "stopped";
+  const composerDisabled = (entry) =>
+    !entry ||
+    status.mode === "readOnly" ||
+    stopped(entry) ||
+    ui(entry.sessionId).stopping === true ||
+    entry.session.state === "booting" ||
+    entry.session.state === "stopping";
 
   // ---- sending: one held message; sent once Q is idle ------------------------------------------------------------
   const canSend = (item) => {
@@ -414,6 +421,11 @@ export function createForkWindow(deps) {
     } catch {}
     giveBackChips(item);
   }
+  /** Restore unsent text to its own session without replacing a newer draft. */
+  function restoreDraft(item) {
+    if (item.kind === "send" && entryOf(item.sessionId))
+      ui(item.sessionId).draft ||= item.text;
+  }
   /** A message that never reached the fork gives its files back to the composer. */
   function giveBackChips(item) {
     if (!item?.chips?.length) return;
@@ -458,6 +470,7 @@ export function createForkWindow(deps) {
       return;
     }
     const item = held;
+    const u = ui(item.sessionId);
     held = null;
     sending = item;
     if (item.kind === "send" && item.inputId) {
@@ -479,16 +492,20 @@ export function createForkWindow(deps) {
           item.ok?.(r);
         } catch {}
         // The held message went out: the note that it replaced an earlier one is done too (it would otherwise stay in the header).
-        if (!held && /^Replaced /.test(ui(item.sessionId).notice ?? ""))
-          ui(item.sessionId).notice = undefined;
-        if (item.kind === "stop") watchStop(item.sessionId);
-        render();
+        if (uis[item.sessionId] === u) {
+          if (!held && /^Replaced /.test(u.notice ?? "")) u.notice = undefined;
+          if (item.kind === "stop") watchStop(item.sessionId);
+        }
         flush();
       },
       (e) => {
         sending = null;
-        const entry = current(),
-          u = ui(item.sessionId);
+        if (uis[item.sessionId] !== u) {
+          drop(item, "The test session was removed.");
+          flush();
+          return;
+        }
+        const entry = current();
         if (
           isBusyError(e) &&
           entry &&
@@ -507,8 +524,7 @@ export function createForkWindow(deps) {
         } else {
           // Any other refusal is a real failure: say so, and give a typed message back to the composer.
           if (item.kind === "stop") u.stopping = false;
-          if (item.kind === "send" && parts.input && !parts.input.value)
-            parts.input.value = item.text ?? "";
+          restoreDraft(item);
           u.error =
             item.kind === "stop"
               ? "Couldn’t stop the session. Try again."
@@ -527,7 +543,7 @@ export function createForkWindow(deps) {
     restored = new Set();
   function sendMessage(text) {
     const entry = current();
-    if (!entry) return false;
+    if (composerDisabled(entry)) return false;
     const value = String(text ?? "")
       .trim()
       .slice(0, MAX_TEXT);
@@ -605,8 +621,7 @@ export function createForkWindow(deps) {
     held = null;
     drop(item, "Cancelled.");
     if (item.kind === "stop") ui(item.sessionId).stopping = false;
-    else if (item.kind === "send" && parts.input && !parts.input.value)
-      parts.input.value = item.text ?? "";
+    else restoreDraft(item);
     ui(item.sessionId).notice = undefined;
     render();
   }
@@ -1074,14 +1089,21 @@ export function createForkWindow(deps) {
       render();
     });
     const submitInput = () => {
-      const text = input.value;
-      if (sendMessage(text)) {
-        input.value = "";
-        syncSend();
-        grow();
+      const id = layer.dataset.session;
+      if (!id || id !== currentId()) return;
+      const u = ui(id);
+      if (sendMessage(input.value)) {
+        u.draft = "";
+        if (layer.dataset.session === id) {
+          input.value = "";
+          syncSend();
+          grow();
+        }
       }
     };
     input.addEventListener("input", () => {
+      const id = layer.dataset.session;
+      if (id) ui(id).draft = input.value;
       syncSend();
       grow();
     });
@@ -1442,6 +1464,9 @@ export function createForkWindow(deps) {
       // Nothing to show: drop the iframe so a dismissed or evicted session leaves nothing running in the page.
       endBoot();
       layer.hidden = true;
+      delete layer.dataset.session;
+      parts.input.value = "";
+      syncSend();
       removeFrame();
       return;
     }
@@ -1558,12 +1583,7 @@ export function createForkWindow(deps) {
     const readOnly = status.mode === "readOnly";
     const who = tgt ? tgt.displayName : sname;
     // As in Agency, the bar stays where it is once the session ends; it is only switched off.
-    parts.input.disabled =
-      readOnly ||
-      isStopped ||
-      u.stopping === true ||
-      isBoot ||
-      s.state === "stopping";
+    parts.input.disabled = composerDisabled(entry);
     parts.add.disabled = parts.input.disabled || s.state === "starting";
     if (s.upload && isObjectValue(s.upload))
       fileStored(s.upload, entry.sessionId);
@@ -1572,6 +1592,11 @@ export function createForkWindow(deps) {
       ? "Input is unavailable in this view"
       : `Message ${who}...`;
     parts.aiLine.textContent = `${who} is AI.`;
+    const draft = u.draft ?? "";
+    if (parts.input.value !== draft) {
+      parts.input.value = draft;
+      grow();
+    }
     syncSend();
     applyPos(u);
     bootStep(entry);
@@ -1580,15 +1605,8 @@ export function createForkWindow(deps) {
   /** The send arrow is off while there is nothing to send (or nowhere to send it). */
   function syncSend() {
     if (!parts.submit) return;
-    const readOnly = status.mode === "readOnly",
-      e = current(),
-      u = e && ui(e.sessionId);
     parts.submit.disabled =
-      readOnly ||
-      !e ||
-      u.stopping === true ||
-      e.session.state === "booting" ||
-      e.session.state === "stopping" ||
+      composerDisabled(current()) ||
       !String(parts.input.value ?? "").trim() ||
       attachments.some((x) => x.state === "uploading");
   }
@@ -1858,6 +1876,7 @@ export function createForkWindow(deps) {
     const id = entry.sessionId;
     const booting = boot && boot.id === id && boot.state !== "done";
     if (entry.html === undefined) {
+      removeFrame();
       if (booting || noPage(entry)) {
         parts.empty.hidden = true;
         return;
@@ -2170,8 +2189,7 @@ export function createForkWindow(deps) {
             drop(item, "The test session has stopped.");
             held = null;
             if (item.kind === "send") {
-              if (parts.input && !parts.input.value)
-                parts.input.value = item.text ?? "";
+              restoreDraft(item);
               u.error = `The session stopped, so your message wasn’t sent: “${clip(item.text ?? "", 120)}”`;
             }
           }
@@ -2181,8 +2199,15 @@ export function createForkWindow(deps) {
     }
     if (!replay)
       for (const id of sessions.order) giveBackRefused(sessions.byId[id]);
-    for (const id of Object.keys(uis)) if (!sessions.byId[id]) delete uis[id];
-    if (frame && !sessions.byId[frame.sessionId]) removeFrame();
+    if (held && held.sessionId !== currentId()) {
+      const item = held;
+      held = null;
+      restoreDraft(item);
+      drop(item, "The test window moved to another session.");
+    }
+    for (const id of Object.keys(uis)) if (!entryOf(id)) delete uis[id];
+    for (const [inputId, item] of sentSends)
+      if (!entryOf(item.sessionId)) sentSends.delete(inputId);
     refused = false;
     render();
     if (layer && !layer.hidden) flush();
@@ -2192,10 +2217,11 @@ export function createForkWindow(deps) {
   function giveBackRefused(entry) {
     const r = entry?.session?.refusedInput;
     if (!r || !isString(r.inputId) || restored.has(r.inputId)) return;
-    restored.add(r.inputId);
     const item = sentSends.get(r.inputId);
+    if (!item || item.sessionId !== entry.sessionId || r.kind !== "send")
+      return;
+    restored.add(r.inputId);
     sentSends.delete(r.inputId);
-    if (!item || r.kind !== "send") return;
     const u = ui(entry.sessionId),
       why =
         r.reason === "stopped"
@@ -2205,10 +2231,9 @@ export function createForkWindow(deps) {
             : r.reason === "busy"
               ? "The fork was still answering"
               : "The fork was not ready";
-    if (parts.input && !parts.input.value) parts.input.value = item.text ?? "";
+    restoreDraft(item);
     if (entry.session.state !== "stopped") giveBackChips(item);
     u.error = `${why}, so your message ${r.reason === "interrupted" ? "wasn’t answered" : "wasn’t sent"}${entry.session.state === "stopped" ? `: “${clip(item.text ?? "", 120)}”` : ". It’s back in the box."}`;
-    syncSend();
   }
   function setStatus(next) {
     status = {
