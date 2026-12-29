@@ -369,6 +369,37 @@ test("fork lookup aliases respect search options and reject ambiguous edits with
   }
 }, 30_000);
 
+test("invalid file paths and offsets explain the supplied fields while file failures stay distinct", async () => {
+  const f = await fixture();
+  try {
+    await f.run(act({ action: "start", name: "Lookup errors" }));
+    // Value checks used to lose the nested field name and the safe correction.
+    const invalid: [JsonObject, string][] = [
+      [{ read: { path: "" } }, "read.path must be a relative file path"],
+      [{ path: "../private.txt" }, "path must stay inside the fork folder"],
+      [
+        { outline: ".git/private.txt" },
+        "outline is under node_modules or .git",
+      ],
+      [{ read: { path: "app.ts", offset: -1 } }, "read.offset must be"],
+      [{ read: "app.ts", offset: 999 }, "offset must be"],
+    ];
+    for (const [args, reason] of invalid) {
+      const { error } = await f.run(act({ action: "edit", ...args }));
+      expect(error).toContain(reason);
+      expect(error).toContain("Arguments supplied:");
+      expect(error).toContain('q.fork({action:"edit"');
+      expect(error).not.toContain("private.txt");
+      expect(error).not.toContain("app.ts");
+    }
+    const missing = await f.run(act({ action: "edit", path: "missing.ts" }));
+    expect(missing.error).toContain("No file missing.ts in the fork");
+    expect(missing.error).not.toContain("Arguments supplied:");
+  } finally {
+    await f.close();
+  }
+}, 30_000);
+
 test("edit patches are atomic and refuse ambiguous matches and paths outside the folder", async () => {
   const f = await fixture();
   try {

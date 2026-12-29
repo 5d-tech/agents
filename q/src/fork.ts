@@ -3446,15 +3446,14 @@ export class ForkWorkspace {
    * It restores the folder first when needed, so no separate resume is required. Every output is bounded.
    */
   private async edit(input: JsonObject): Promise<JsonObject> {
-    const { mode, args } = forkEdit.editArguments(input);
+    const { mode, args, explainLookupError } = forkEdit.editArguments(input);
     const dir = await this.directory();
     const info = await this.dirInfo();
     if (mode === "outline")
       return {
-        ...(await forkEdit.outline(
-          dir,
-          isString(args.outline) ? args.outline : undefined,
-        )),
+        ...(await forkEdit
+          .outline(dir, isString(args.outline) ? args.outline : undefined)
+          .catch(explainLookupError)),
         directory: dir,
         ...info,
       };
@@ -3468,10 +3467,12 @@ export class ForkWorkspace {
         directory: dir,
       };
     if (mode === "read")
-      return forkEdit.read(dir, args.read, args.from, args.to, args.offset, {
-        directory: dir,
-        next: EDIT_NEXT,
-      });
+      return forkEdit
+        .read(dir, args.read, args.from, args.to, args.offset, {
+          directory: dir,
+          next: EDIT_NEXT,
+        })
+        .catch(explainLookupError);
     const applied = await forkEdit.patch(dir, args.patch);
     // A new file outside the bundle's file list is not packed, so it would silently not survive: say so.
     const allow = Array.isArray(this.state?.allowlist)

@@ -42,6 +42,16 @@ function listPreview(items: string[], limit: number) {
   );
 }
 
+/** A rejected argument can include repair guidance. File and I/O errors pass through unchanged. */
+class InvalidLookupValue extends Error {
+  constructor(
+    readonly field: "path" | "offset",
+    readonly reason: string,
+  ) {
+    super(`${field} ${reason}`);
+  }
+}
+
 /** Summarize the supplied shape without echoing filenames, queries, patch contents or arbitrary nested data. */
 function editArgumentPreview(key: string, value: JsonValue | undefined) {
   if (Array.isArray(value)) return `array[${value.length}]`;
@@ -120,11 +130,22 @@ export function editArguments(args: JsonObject) {
       normalized[key] = fieldValue;
     }
   }
-  if (issues.length)
-    throw Error(
-      `${listPreview(issues, 12)}. Arguments supplied: ${listPreview(supplied, 16)}. ${editExamples}`,
+  const diagnostic = (problems: string[]) =>
+    Error(
+      `${listPreview(problems, 12)}. Arguments supplied: ${listPreview(supplied, 16)}. ${editExamples}`,
     );
-  return { mode, args: normalized };
+  if (issues.length) throw diagnostic(issues);
+  function explainLookupError(error: Error): never {
+    if (!(error instanceof InvalidLookupValue)) throw error;
+    const field =
+      error.field === "path"
+        ? primaryField
+        : nested && Object.hasOwn(nested, "offset")
+          ? "read.offset"
+          : "offset";
+    throw diagnostic([`${field} ${error.reason}`]);
+  }
+  return { mode, args: normalized, explainLookupError };
 }
 
 const SKIP = /^(?:node_modules|\.git)(?:\/|$)/;
@@ -134,17 +155,18 @@ const isText = (b: Uint8Array) => !b.subarray(0, 4096).includes(0);
 /** A path inside the folder: relative, no `..`, not under node_modules or .git, and not leaving the folder through a symlink. */
 export function safePath(dir: string, rel: JsonValue | undefined): string {
   if (!isString(rel) || !rel || rel.length > 300 || rel.includes("\0"))
-    throw Error("path must be a relative file path");
+    throw new InvalidLookupValue("path", "must be a relative file path");
   const norm = rel.replace(/\\/g, "/");
   if (
     norm.startsWith("/") ||
     /^[a-zA-Z]:/.test(norm) ||
     norm.split("/").some((s) => s === "..")
   )
-    throw Error(`path "${clip(rel, 80)}" must stay inside the fork folder`);
+    throw new InvalidLookupValue("path", "must stay inside the fork folder");
   if (SKIP.test(norm.replace(/^\.\//, "")))
-    throw Error(
-      `path "${clip(rel, 80)}" is under node_modules or .git, which are not edited`,
+    throw new InvalidLookupValue(
+      "path",
+      "is under node_modules or .git, which are not edited",
     );
   const abs = resolve(dir, norm);
   const root = realpathSync(dir);
@@ -382,8 +404,9 @@ export async function read(
     start > first.length ||
     splitsCodePoint(first, start)
   )
-    throw Error(
-      "offset must be a UTF-16 offset at a character boundary on the from line",
+    throw new InvalidLookupValue(
+      "offset",
+      "must be a UTF-16 offset at a character boundary on the from line",
     );
   const note =
     lines.length > EDIT_LIMITS.largeFileLines
