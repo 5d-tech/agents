@@ -2,9 +2,9 @@
 // with real scratch leases and a real fork host. A lease barrier controls cancellation, and a fake broker observes billed calls.
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { listProcesses } from "../src/fork-test.ts";
+import { ForkHost, listProcesses } from "../src/fork-test.ts";
 import { errorMessage } from "../src/runtime-value.ts";
 import { Scratch } from "../src/scratch.ts";
 import { createSessionFixture } from "./fork-session-fixture.ts";
@@ -163,5 +163,40 @@ test("aborting the calling turn during a managed test's lease skips the fork and
     scratch.resume.resolve();
     await sessions.stopAll();
     await f.close();
+  }
+});
+
+// Portal can start a billable opening turn on session creation. A stop during either the host's readiness
+// probe or the SDK's root probe must prevent the POST, even if the child still answers while shutting down.
+test.each([
+  1, 2,
+])("a stop during probe %i prevents the opening turn", async (probe) => {
+  const forkDir = join(sf.root, `probe-${probe}`);
+  await mkdir(join(forkDir, "dist"), { recursive: true });
+  await writeFile(
+    join(forkDir, "dist/server.js"),
+    `import { writeFileSync } from "node:fs";
+let probes = 0;
+Bun.serve({ hostname: process.env.HOST, port: Number(process.env.PORT), fetch(req) {
+  if (req.method === "GET") writeFileSync("probe-" + ++probes, "");
+  else writeFileSync("opened", "");
+  return new Response("{}", { status: req.method === "GET" ? 200 : 400 });
+} });`,
+  );
+  const host = ForkHost.create({
+    forkDir,
+    budgetUsd: 0.2,
+    model: sf.model,
+    isolation: async () => ({ isolation: "none", reason: "test" }),
+    onHalt() {},
+  });
+  try {
+    await host.launch();
+    const stopped = () => sf.exists(join(forkDir, `probe-${probe}`));
+    expect(await host.connect(stopped)).toBe(false);
+    expect(stopped()).toBe(true);
+    expect(sf.exists(join(forkDir, "opened"))).toBe(false);
+  } finally {
+    await host.close();
   }
 });

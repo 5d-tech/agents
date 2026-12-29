@@ -1074,23 +1074,41 @@ export class ForkHost {
         );
       await Bun.sleep(100);
     }
-    const client = new AgentClient({ baseUrl: base, bearerToken: this.token });
+    if (stopped()) return false;
+    // Portal can start the opening turn on the session POST. Its client probes the root first,
+    // so check again at dispatch in case a stop arrived while the probe was in flight.
+    const client = new AgentClient({
+      baseUrl: base,
+      bearerToken: this.token,
+      fetch: Object.assign(
+        async (...args: Parameters<typeof fetch>) => {
+          if (!this.session && stopped())
+            throw new Error("Fork stopped during startup");
+          return fetch(...args);
+        },
+        { preconnect: fetch.preconnect },
+      ),
+    });
     // Every wait below shares the startup deadline, so a fork that answers the probe but never serves a session fails in seconds, naming the step.
     const left = () => Math.max(1, readyBy - Date.now());
     const session = await boundedWait(
       "opening a session with the fork",
       client.createSession(),
       left(),
-    );
+    ).catch((error) => {
+      if (stopped()) return undefined;
+      throw error;
+    });
+    if (!session || stopped()) return false;
     this.session = session;
-    // Subscribe before connecting: the opening turn and its setScene happen on connect.
+    // Subscribe before connecting to receive the opening turn and its scene.
     session.onEvent((event) => this.record(event));
     await boundedWait(
       "connecting to the fork's session",
       session.connect(),
       left(),
     );
-    // The fork starts its own opening turn on connect. Let it finish so the first prompt does not collide with it.
+    // Let the opening turn finish so the first prompt does not collide with it.
     await Bun.sleep(300);
     while (this.turnsOpen > 0 && !stopped()) {
       if (Date.now() > readyBy)
