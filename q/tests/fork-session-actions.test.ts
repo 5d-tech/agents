@@ -153,7 +153,7 @@ test("the session tool: start, refuse a second start, send, go stale after a sav
   }
 });
 
-test("a session budget up to $1 starts at once; over $1 needs the user's yes on the very next turn, once; there is no ceiling", async () => {
+test("a session budget up to $1 starts at once; over $1 needs the user's yes on the very next turn, once", async () => {
   const f = await fixture({ sessions }, undefined, { history: false });
   try {
     await named(f);
@@ -193,6 +193,24 @@ test("a session budget up to $1 starts at once; over $1 needs the user's yes on 
     expect(
       (await f.run(act({ action: "sessionStart", budgetUsd: 0 }))).error,
     ).toContain("positive");
+  } finally {
+    await f.close();
+  }
+});
+
+// Dec 29, 2026: a $15 sessionStart asked for a yes and only then hit the manager's $10 cap. The cap now comes first.
+test("a session budget above the $10 cap is refused up front with the cap's message, no yes is asked for, and a yes does not start it", async () => {
+  const f = await fixture({ sessions }, undefined, { history: false });
+  try {
+    await named(f);
+    const over = act({ action: "sessionStart", budgetUsd: 15 });
+    const asked = await f.run(over);
+    expect(asked.error).toContain("A test session's budget stops at $10.");
+    expect(asked.error).not.toContain("needs the user's confirmation");
+    expect((await f.run(over, "yes")).error).toContain(
+      "A test session's budget stops at $10.",
+    );
+    expect(sessions.liveView()).toBeUndefined();
   } finally {
     await f.close();
   }

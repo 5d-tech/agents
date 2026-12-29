@@ -53,12 +53,13 @@ import * as forkEdit from "./fork-edit";
 import { publishManifestIssues } from "./fork-publish-rules";
 import { ForkRelay, safePreview } from "./fork-relay";
 import { runInSandbox } from "./fork-sandbox-run";
-import type {
-  CheckOutcome,
-  ForkSessionManager,
-  SessionView,
-  TestEnv,
-  TurnResult,
+import {
+  type CheckOutcome,
+  checkSessionCap,
+  type ForkSessionManager,
+  type SessionView,
+  type TestEnv,
+  type TurnResult,
 } from "./fork-session";
 import { turnSink } from "./fork-session-commands";
 import {
@@ -2350,6 +2351,7 @@ export class ForkWorkspace {
       throw Error(
         "This runtime gives Q no broker model access, so a test session cannot run.",
       );
+    checkSessionCap(budget); // before the yes: a budget the manager would refuse is never confirmed
     const t = await this.targetFor(args);
     try {
       const refused = this.refuseInternet(t);
@@ -2530,6 +2532,7 @@ export class ForkWorkspace {
         throw Error(
           "This runtime gives Q no broker model access, so a test session cannot run.",
         );
+      checkSessionCap(budget); // before the yes: a budget the manager would refuse is never confirmed
       this.confirmBudget(
         ["session", budget],
         budget,

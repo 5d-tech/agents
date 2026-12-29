@@ -963,6 +963,27 @@ test("a pending proposal is not a fork: starting a fork, listing and other actio
   }
 });
 
+// Dec 29, 2026: another agent's sessionStart above $10 asked for a yes before the manager refused it. The cap now comes first.
+test("another agent's session above the $10 cap is refused up front with the cap's message, and a yes does not start it", async () => {
+  const f = await fixture(opts(), undefined, { history: false });
+  try {
+    const big = await attach(f, "over-cap", { allowlist: ALLOW });
+    const over = act({
+      action: "sessionStart",
+      bundle: big.path,
+      budgetUsd: 15,
+    });
+    const asked = await f.run(over, "test it");
+    expect(asked.error).toContain("A test session's budget stops at $10.");
+    expect(asked.error).not.toContain("needs the user's confirmation");
+    const again = await f.run(over, "yes");
+    expect(again.error).toContain("A test session's budget stops at $10.");
+    expect(again.result).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
 test("a review says plainly when no checks ran and why, and lists exactly the checks that did", async () => {
   const f = await fixture(opts(), undefined, { history: false });
   try {

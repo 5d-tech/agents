@@ -219,8 +219,8 @@ export function borrowWords(asked: AskedTools): string[] {
 /** What the window's "Add" adds at once, and the most a test session's budget may reach in all. */
 export const MAX_BUDGET_STEP_USD = 1;
 export const MAX_SESSION_BUDGET_USD = 10;
-/** Refuses a session budget above `MAX_SESSION_BUDGET_USD`: the one cap for a start and for the window's "Add". */
-function checkSessionCap(usd: number, sessionId?: string): void {
+/** Refuses a session budget above `MAX_SESSION_BUDGET_USD`: the one cap for a start, for the window's "Add", and for `sessionStart` before it asks for a yes. */
+export function checkSessionCap(usd: number, sessionId?: string): void {
   if (usd > MAX_SESSION_BUDGET_USD + 1e-9)
     throw new SessionError(
       "invalid",
