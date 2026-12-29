@@ -9,8 +9,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@5d-tech/agent-core": "0.1.0",
-    "@portal-protocol/core": "0.1.0",
+    "@5d-tech/agent-core": "0.1.2",
+    "@portal-protocol/core": "0.1.2",
     "chess.js": "^1.4.0"
   },
   "devDependencies": {
