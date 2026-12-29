@@ -199,14 +199,37 @@ for (const [width, height] of [
         expect(p.y).toBeGreaterThan(0);
         expect(p.y).toBeLessThan(height - BOX);
       }
-      // The hint is on the mallet, not on the blob.
-      const you = (await state())?.you ?? { u: 0, v: 0 };
-      const mallet = await at(you.u, you.v);
-      const hint = await page.evaluate(() => {
-        const e = document.querySelector<HTMLElement>(".hockey-hint");
-        return e ? [Number.parseFloat(e.style.top)] : [];
-      });
-      expect(hint[0]).toBeCloseTo(mallet.y, 0);
+      // The hint: a hand on the mallet, which goes with it to both sides, and
+      // never towards the blob.
+      const seen = await page.evaluate(
+        () =>
+          new Promise<{ us: number[]; vs: number[]; off: number }>((done) => {
+            const us: number[] = [],
+              vs: number[] = [];
+            let off = 0;
+            const t0 = performance.now();
+            const look = () => {
+              const you = window.Hockey.state?.you;
+              const hint = document.querySelector<HTMLElement>(".hockey-hint");
+              if (you && hint) {
+                us.push(you.u);
+                vs.push(you.v);
+                const p = window.Field.screen(you.u, you.v);
+                off = Math.max(
+                  off,
+                  Math.abs(Number.parseFloat(hint.style.left) - p.x),
+                );
+              }
+              if (performance.now() - t0 > 3700) done({ us, vs, off });
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+      expect(Math.min(...seen.us)).toBeLessThan(0.3);
+      expect(Math.max(...seen.us)).toBeGreaterThan(0.7);
+      expect(Math.min(...seen.vs)).toBeGreaterThan(0.82);
+      expect(seen.off).toBeLessThan(2);
       // A tap on the blob does nothing, nor does one away from the mallet.
       const blob = await page.evaluate(() => [window.Pr.sx, window.Pr.sy]);
       await finger("touchStart", blob[0], blob[1]);
@@ -217,29 +240,41 @@ for (const [width, height] of [
       await page.waitForTimeout(250);
       const still = await state();
       expect(still?.phase).toBe("ready");
-      expect(still?.you.u).toBeCloseTo(you.u, 2);
-      // Held, it goes where the finger goes, for as long as the drag lasts.
+      expect(await page.locator(".hockey-hint.held").count()).toBe(0);
+      // Taken hold of (wherever the hint has it), it's theirs at once: it
+      // stays, then goes where the finger goes, for as long as the drag lasts.
+      const grabbed = (await state())?.you ?? { u: 0, v: 0 };
+      const mallet = await at(grabbed.u, grabbed.v);
       await finger("touchStart", mallet.x, mallet.y);
+      expect(await page.locator(".hockey-hint.held").count()).toBe(1);
+      expect(await page.locator(".hockey-target").count()).toBe(1);
+      const taken = (await state())?.you.u ?? 0;
+      await page.waitForTimeout(400);
+      expect((await state())?.you.u).toBeCloseTo(taken, 2);
+      const way = mallet.x < width / 2 ? 1 : -1;
       for (let i = 1; i <= 20; i++) {
-        await finger("touchMove", mallet.x + i * 4, mallet.y);
+        await finger("touchMove", mallet.x + way * i * 4, mallet.y);
         await page.waitForTimeout(16);
       }
       await page.waitForTimeout(250);
       const held = (await state())?.you ?? { u: 0, v: 0 };
       const now = await at(held.u, held.v);
-      expect(Math.abs(now.x - (mallet.x + 80))).toBeLessThan(12);
+      expect(Math.abs(now.x - (mallet.x + way * 80))).toBeLessThan(16);
       // Up into the blob: that launches it.
       for (let i = 1; i <= 24; i++) {
         const k = i / 24;
         await finger(
           "touchMove",
-          mallet.x + 80 * (1 - k),
+          mallet.x + way * 80 + ((blob[0] ?? 0) - mallet.x - way * 80) * k,
           mallet.y + ((blob[1] ?? 0) - mallet.y) * k,
         );
         await page.waitForTimeout(16);
       }
       await page.waitForFunction(() => window.Hockey.state?.phase === "play");
       await finger("touchEnd");
+      await page.waitForFunction(
+        () => !document.querySelector(".hockey-hint, .hockey-target"),
+      );
     } finally {
       await page.close();
     }

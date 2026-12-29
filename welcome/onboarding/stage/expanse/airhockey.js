@@ -6,10 +6,12 @@
 //   scan    the blob sweeps across the top of the scene, and the table
 //           builds itself under its beam as it passes: it's making it
 //   meet    it drops onto the middle of the table and waits there
-//   ready   their mallet is their mouse (on their half), with a finger
-//           dragging it towards the blob. A hit with the mallet, or a click on
-//           the blob, launches it at the far end. On a phone they take hold of
-//           the mallet and drag it, and only a hit launches the blob
+//   ready   their mallet is their mouse (on their half), with a hand sliding
+//           from side to side on it. A hit with the mallet, or a click on
+//           the blob, launches it at the far end. On a phone the hand taps
+//           the mallet and the mallet slides with it, until they take hold
+//           and drag it themselves; then a ring round the blob is what to
+//           hit, and only a hit launches it
 //   play    it starts slow; every hit makes it faster, quickly, until it's
 //           in a goal. The far mallet is the scene's: it guards its goal,
 //           with a top speed, so once the blob is fast it starts to miss.
@@ -321,18 +323,79 @@
     g.restore();
   }
 
-  // ── The hint: a finger dragging their mallet towards the blob ──
+  // ── The hint: a hand that slides their mallet from side to side ──
+  // On a phone it comes down on the mallet (a tap, with a ring) and the mallet
+  // goes with it. With a mouse the mallet is already theirs, so the hand only
+  // slides over it.
+  const HINT = { tap: 0.7, slide: 1.9, lift: 0.4, rest: 0.6 }; // s
+  const SWAY = 0.15; // how far to each side, in the table's units
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  // (its fingertip is at 25, 7)
+  const HAND =
+    '<svg class="hand" viewBox="0 0 64 64" width="58" height="58"><path d="M20 31V12a5 5 0 0 1 10 0v15.5a4.6 4.6 0 0 1 8.6 1.3 4.6 4.6 0 0 1 8.2 2 4.4 4.4 0 0 1 7.2 3.4V42c0 10-6.5 17-16.5 17h-3.5c-6 0-10-2.4-13.4-7.2L10.4 40.2a4.7 4.7 0 0 1 7.2-6L20 36.5z"/><path class="lines" d="M30 28v8M38.6 30v7M46.8 32v6"/></svg>';
   let finger = null;
   function showFinger(on) {
     if (on && !finger) {
       finger = E.el(
-        `<div class="hockey-hint" aria-hidden="true"><i class="ring"></i><span class="finger">👆</span></div>`,
+        `<div class="hockey-hint" aria-hidden="true"><i class="ring"></i>${HAND}</div>`,
       );
+      finger.classList.toggle("taps", st.phone);
+      st.hintFrom = now();
       room().append(finger);
     }
     if (!on && finger) {
       const f = finger;
       finger = null;
+      f.classList.add("out");
+      setTimeout(() => f.remove(), 400);
+    }
+  }
+
+  /** The hand's place in its round, and with it (on a phone) the mallet's. */
+  function moveHint(t, dt) {
+    const { tap, slide, lift, rest } = HINT;
+    const m = Field.screen(U(st.you.x), st.you.y);
+    finger.style.left = `${m.x}px`;
+    finger.style.top = `${m.y}px`;
+    const s = finger.style;
+    let sway = 0,
+      seen = 1,
+      up = 0;
+    if (!calm.matches) {
+      const at = (t - st.hintFrom) % (tap + slide + lift + rest);
+      const off = clamp((at - tap - slide) / lift, 0, 1);
+      sway = -Math.sin(clamp((at - tap) / slide, 0, 1) * 2 * Math.PI) * SWAY;
+      seen = clamp(at / 0.25, 0, 1) * (1 - off);
+      up = (1 - clamp(at / 0.4, 0, 1)) ** 2 + off;
+      // (the ring goes out from where it's pressed)
+      s.setProperty("--ring", clamp((at - 0.35) / 0.8, 0, 1).toFixed(3));
+      s.setProperty("--press", at > 0.35 && !off ? "0.92" : "1");
+    }
+    s.setProperty("--seen", seen.toFixed(3));
+    s.setProperty("--up", `${(up * 22).toFixed(1)}px`);
+    if (!st.phone) {
+      const to = Field.screen(U(st.you.x + sway), st.you.y);
+      s.setProperty("--dx", `${(to.x - m.x).toFixed(1)}px`);
+      return;
+    }
+    if (st.held) return;
+    // From wherever they let go of it, home first.
+    const k = 1 - 0.002 ** dt;
+    st.home.x += (A / 2 - st.home.x) * k;
+    st.home.y += (0.84 - st.home.y) * k;
+    st.aim = { x: clamp(st.home.x + sway, M, A - M), y: st.home.y };
+  }
+
+  // Once they hold the mallet: what to hit with it.
+  let target = null;
+  function showTarget(on) {
+    if (on && !target) {
+      target = E.el('<div class="hockey-target" aria-hidden="true"></div>');
+      room().append(target);
+    }
+    if (!on && target) {
+      const f = target;
+      target = null;
       f.classList.add("out");
       setTimeout(() => f.remove(), 400);
     }
@@ -366,7 +429,9 @@
       dv: st.you.y - at.v,
       from: now(),
     };
+    st.aim = { x: st.you.x, y: st.you.y };
     finger?.classList.add("held");
+    if (st.hint && st.phase === "ready") showTarget(true);
   }
   function drag(e) {
     const held = st?.held;
@@ -378,7 +443,11 @@
   function letGo(e) {
     if (st?.held?.id !== e.pointerId) return;
     st.held = null;
-    finger?.classList.remove("held");
+    showTarget(false);
+    if (!finger) return;
+    finger.classList.remove("held");
+    st.home = { x: st.you.x, y: st.you.y };
+    st.hintFrom = now();
   }
   const HOLDS = [
     ["pointerdown", grab],
@@ -430,6 +499,8 @@
       you: { x: A / 2, y: 0.84, vx: 0, vy: 0 },
       far: { x: A / 2, y: 0.13, vx: 0, vy: 0 },
       aim: { x: A / 2, y: 0.84 },
+      home: { x: A / 2, y: 0.84 }, // the middle of the hint's slide
+      hintFrom: 0,
       touching: { you: false, far: false },
       trailK: 0,
       closing: 0,
@@ -505,6 +576,7 @@
   function launch(by) {
     st.phase = "play";
     showFinger(false);
+    showTarget(false);
     document.getElementById("caption")?.classList.add("out");
     if (!by) {
       // Off towards the far end, at an angle.
@@ -670,13 +742,10 @@
 
     if (st.phase === "ready" || st.phase === "play" || st.phase === "over")
       place();
-    if (finger) {
-      // From their mallet, most of the way to the blob.
-      const m = Field.screen(U(st.you.x), st.you.y);
-      finger.style.left = `${m.x}px`;
-      finger.style.top = `${m.y}px`;
-      finger.style.setProperty("--dx", `${(Pr.sx - m.x) * 0.6}px`);
-      finger.style.setProperty("--dy", `${(Pr.sy - m.y) * 0.6}px`);
+    if (finger) moveHint(t, dt);
+    if (target) {
+      target.style.left = `${Pr.sx}px`;
+      target.style.top = `${Pr.sy}px`;
     }
     // The tail: where it's been drawn, newest first, while it flies.
     const moving = st.phase === "play";
@@ -848,6 +917,7 @@
 
   function close() {
     showFinger(false);
+    showTarget(false);
     board(false);
     if (!st) return;
     st.closing = now();
