@@ -4,7 +4,11 @@ import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import type { ChatMessage } from "../vendor/axe-kit/model.ts";
 import { TURN_START } from "./cache-marker.ts";
 import { limits } from "./config.ts";
-import { type ForkReadFields, includeForkRead } from "./fork-read-output.ts";
+import {
+  type ForkReadFields,
+  forkReadCut,
+  includeForkRead,
+} from "./fork-read-output.ts";
 import {
   isBoolean,
   isNumber,
@@ -669,7 +673,7 @@ function archiveCalls(
  * step can cut them to a pointer that `results.read({id,part:"input"})` resolves. Calls of ended turns have no stub: their result carries the same pointer (`lookbackResult`). */
 export type ProjectionMessage = ChatMessage & {
   result?: boolean;
-  forkRead?: { data: ForkReadFields; id: string };
+  forkRead?: ForkReadFields;
   segmentRoots?: string[];
   argRefs?: Record<string, string>;
   [TURN_START]?: true;
@@ -865,11 +869,10 @@ export class ContextProjector {
       if (forkRead) {
         // Adding the fields to the content string adds their escaped size and a comma in place of the empty braces.
         const bytes =
-          Buffer.byteLength(
-            JSON.stringify(includeForkRead("{}", forkRead.data)),
-          ) - 3;
+          Buffer.byteLength(JSON.stringify(includeForkRead("{}", forkRead))) -
+          3;
         this.bytes += bytes;
-        this.forkReads.set(i, { data: forkRead.data, bytes });
+        this.forkReads.set(i, { data: forkRead, bytes });
       }
       this.projected.push(projected);
       this.seen.push(source);
@@ -1015,11 +1018,7 @@ export class ContextProjector {
         for (const [index, read] of this.forkReads) {
           if (this.bytes <= budget) break;
           if (read.cut) continue;
-          const data = {
-            forkReadCut:
-              "An older fork read exceeded the remaining context budget. Read the original at results.read with this id.",
-            forkReadId: messages[index].forkRead?.id ?? null,
-          };
+          const data = forkReadCut(messages[index].content ?? "{}", read.data);
           const bytes =
             Buffer.byteLength(JSON.stringify(includeForkRead("{}", data))) - 3;
           if (bytes >= read.bytes) continue;

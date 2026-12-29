@@ -119,3 +119,31 @@ export function isForkReadReply(
     isString(value.text)
   );
 }
+
+/** Keep the requested range and cursor when available, and only promise a retrievable copy if it was saved. */
+export function forkReadCut(content: string, fields: JsonObject): JsonObject {
+  const ref = JSON.parse(content).savedResult;
+  const range = object(fields.value)
+    ? {
+        path: fields.value.path,
+        from: fields.value.from,
+        to: fields.value.to,
+        offset: fields.value.offset,
+        nextFrom: fields.value.nextFrom,
+        nextOffset: fields.value.nextOffset,
+      }
+    : undefined;
+  return {
+    ...(range && { forkReadRange: range }),
+    ...(ref?.available === true
+      ? {
+          forkReadCut:
+            "This read exceeded the remaining context budget. Retrieve the original with results.read({id: forkReadId}).",
+          forkReadId: ref.id,
+        }
+      : {
+          forkReadCut:
+            "This read exceeded the remaining context budget. The saved result is unavailable. Read a smaller range from the fork if needed.",
+        }),
+  };
+}

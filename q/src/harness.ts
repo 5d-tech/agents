@@ -401,7 +401,7 @@ export function history(
       } else {
         const ref = saved.ref(block.id);
         const read = extractForkRead(block.text, readFields.get(block.id));
-        if (read.exact) forkRead = { data: read.exact, id: block.id };
+        forkRead = read.exact;
         content = modelResult(read.raw, ref);
         if (roots.has(block.id)) content = completedResult(content);
         if (endedCalls.has(block.id)) {
@@ -1388,6 +1388,17 @@ async function runTrackedTurn(
     messages = [...rebuilt, ...messages.slice(baseLength)];
     baseLength = rebuilt.length;
   };
+  // A segment replaces rounds from either side of the history boundary and inserts a note near the start.
+  // Keep the surviving live suffix separate so a later history rebuild neither duplicates prompts nor skips calls.
+  const compactSegments = async (memory: SegmentMemory, required: boolean) => {
+    const next = await memory.compact(messages, summarizeSegment, required);
+    if (next !== messages) {
+      const live = new Set(messages.slice(baseLength));
+      const first = next.findIndex((message) => live.has(message));
+      baseLength = first < 0 ? next.length : first;
+    }
+    return next;
+  };
   // Concurrent compaction may start just under overlapChars; this turn's own rounds can then outgrow the budget.
   // Once, await that still-pending work (the end-of-turn grace does not apply mid-turn), rebuild the history from
   // its view, keep this turn's rounds, and let the caller retry. A failed, cancelled or unhelpful summary changes nothing.
@@ -1581,7 +1592,7 @@ async function runTrackedTurn(
         break;
       }
       const before = JSON.stringify(messages).length;
-      const next = await segments.compact(messages, summarizeSegment, required);
+      const next = await compactSegments(segments, required);
       const reduced = next !== messages && JSON.stringify(next).length < before;
       messages = next;
       if (!reduced) {
@@ -1612,10 +1623,9 @@ async function runTrackedTurn(
       extra: ProjectionMessage[],
       noRoom: string,
     ): Promise<ChatMessage[]> => {
-      // The main request is held to characters unless the round measure also counts bytes: with execution segments (midTurnCompaction) or an experimental
-      // contextCeiling it does (`required` below). A follow-up is held to the same criterion in every mode, so a non-ASCII history the main request passed is
-      // not refused its revision for its UTF-8 size, and one it would have been compacted for is not appended whole.
-      const strict = !!(segments || deps.contextCeiling);
+      // Match the main request: exact fork reads, segments and experimental ceilings also count UTF-8 bytes.
+      const hasReads = messages.some((message) => message.forkRead);
+      const strict = !!(segments || deps.contextCeiling || hasReads);
       const measure = (m: ChatMessage[]) =>
         checkRequest(
           sizedOf(deps.model, {
@@ -1638,11 +1648,15 @@ async function runTrackedTurn(
       // The projector budgets bare messages; the wire also carries the tools, the compaction notice and the cache-marker wrappers (about 25
       // chars per user message). The fixed 1,024-char slack covers the usual case; when the wire is still over, the overshoot is measured
       // and the history is re-projected once into that much less room (see follow-up-room.ts).
+      const extraWire = JSON.stringify(extra);
+      const extraSize = hasReads
+        ? Buffer.byteLength(extraWire)
+        : extraWire.length;
       let readOverflow = false;
       const rebuild = (allowCuts: boolean) =>
         rebuildWithRoom({
           extra,
-          budget: requestBudget.maxChars - JSON.stringify(extra).length - 1024,
+          budget: requestBudget.maxChars - extraSize - 1024,
           project: (chars) => {
             try {
               return new ContextProjector(chars, lastResort, wireExtra).project(
@@ -1667,12 +1681,11 @@ async function runTrackedTurn(
       let rebuilt = rebuild(false);
       if (!rebuilt && readOverflow) {
         if (await summarizeForReadPressure()) rebuilt = rebuild(false);
-        if (!rebuilt && readOverflow && segments) {
-          const next = await segments.compact(messages, summarizeSegment, true);
-          if (next !== messages) {
-            messages = next;
-            rebuilt = rebuild(false);
-          }
+        while (!rebuilt && readOverflow && segments) {
+          const next = await compactSegments(segments, true);
+          if (next === messages) break;
+          messages = next;
+          rebuilt = rebuild(false);
         }
         if (!rebuilt && readOverflow) rebuilt = rebuild(true);
       }
@@ -2301,9 +2314,7 @@ async function runTrackedTurn(
               role: "tool",
               tool_call_id: call.callId,
               content: modelResult(read.raw, savedResult),
-              ...(read.exact && {
-                forkRead: { data: read.exact, id: card.toolCallId },
-              }),
+              ...(read.exact && { forkRead: read.exact }),
             });
             continue;
           }
@@ -2342,9 +2353,7 @@ async function runTrackedTurn(
           read.raw,
           saved.add(card.toolCallId, call.name, answer),
         ),
-        ...(read.exact && {
-          forkRead: { data: read.exact, id: card.toolCallId },
-        }),
+        ...(read.exact && { forkRead: read.exact }),
       });
     }
     segments?.add(roundRoots, messages.slice(roundStart), roundSafe);

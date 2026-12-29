@@ -13,11 +13,15 @@ import {
   textBlock,
 } from "@portal-protocol/core/v1";
 import { continuePrompt } from "../src/auto-mode.ts";
+import { limits } from "../src/config.ts";
 import { contextBudget } from "../src/context-budget.ts";
 import { ForkDirs } from "../src/fork-dirs.ts";
 import { runTurn } from "../src/harness.ts";
 import { localRecords } from "../src/local-records.ts";
+import { ContextProjector } from "../src/model-results.ts";
+import { modelResult } from "../src/result-offload.ts";
 import { isString } from "../src/runtime-value.ts";
+import { SavedResults } from "../src/saved-results.ts";
 import { object } from "../src/wire.ts";
 import { FilesRootStore } from "../vendor/axe-kit/files-store.ts";
 import { memoryReply } from "./memory-fixture.ts";
@@ -63,7 +67,7 @@ const content = (body?: JsonObject) =>
 async function fixture(
   files: Record<string, string>,
   contextWindow?: number,
-  options: { segments?: boolean; failSummary?: boolean } = {},
+  options: { segments?: boolean; failSummary?: boolean; draft?: string } = {},
 ) {
   const sourceDir = await mkdtemp(join(tmpdir(), "q-fork-reads-"));
   await writeFile(
@@ -111,6 +115,11 @@ async function fixture(
       order.push("work");
       work.push(body);
       const code = queue.shift();
+      if (!code && options.draft && body.tool_choice !== "none")
+        return completion(
+          { role: "assistant", content: options.draft },
+          "length",
+        );
       return code
         ? completion(snippet(code, `cell-${work.length}`), "tool_calls")
         : completion({
@@ -431,6 +440,99 @@ test.each([
     expect(after.some((value) => value.value === first)).toBe(failSummary);
     expect(after.some((value) => value.value === last)).toBe(true);
     expect(JSON.stringify(session.log)).toContain(files[pages[0]]);
+  } finally {
+    await session.close();
+  }
+}, 30_000);
+
+test("a continuation counts the draft and fork reads in UTF-8 bytes", async () => {
+  const page = "x".repeat(46_000);
+  await using f = await fixture({ "part.txt": page }, 128_000, {
+    draft: "界".repeat(21_000),
+  });
+  const session = await f.host().client.createSession({ platform: "test" });
+  try {
+    f.queue.push(start, `return ${read("part.txt")}`);
+    const result = await session.promptAndWait("Inspect this page.");
+    expect(result.turnEnd.stopReason).toBe("endTurn");
+    expect(f.work).toHaveLength(4);
+    expect(JSON.stringify(f.work[2])).toContain(page);
+    const continued = f.work[3];
+    expect(continued.tool_choice).toBe("none");
+    expect(Buffer.byteLength(JSON.stringify(continued))).toBeLessThanOrEqual(
+      120_000,
+    );
+    expect(content(continued).some((v) => v.forkReadCut)).toBe(true);
+  } finally {
+    await session.close();
+  }
+});
+
+test("a read cut under a full saved-result quota reports that the original is unavailable", () => {
+  const saved = new SavedResults([], { ...limits, savedResultCount: 0 });
+  const value = {
+    path: "part.txt",
+    from: 4,
+    to: 4,
+    text: `4: ${"x".repeat(10_000)}`,
+    nextFrom: 4,
+    nextOffset: 10_000,
+  };
+  const ref = saved.add("full", "execute_code", JSON.stringify({ value }));
+  expect(ref.available).toBe(false);
+  const projected = new ContextProjector(4000).project([
+    { role: "system", content: "Inspect the file." },
+    {
+      role: "tool",
+      tool_call_id: "cell",
+      content: modelResult('{"status":"completed"}', ref),
+      forkRead: { value },
+    },
+  ]);
+  const cut = readJsonRecord(JSON.parse(String(projected.at(-1)?.content)));
+  expect(cut.forkReadCut).toContain("unavailable");
+  expect(cut.forkReadId).toBeUndefined();
+  expect(cut.forkReadRange).toEqual({
+    path: "part.txt",
+    from: 4,
+    to: 4,
+    nextFrom: 4,
+    nextOffset: 10_000,
+  });
+});
+
+test("completed-turn compaction after a segment summary preserves one current prompt and the live rounds", async () => {
+  const files = {
+    "early.txt": line("early"),
+    "middle.txt": line("middle"),
+    "later.txt": line("later"),
+    "big.txt": "B".repeat(49_000),
+    "last.txt": "L".repeat(49_000),
+  };
+  await using f = await fixture(files, undefined, { segments: true });
+  const session = await f.host().client.createSession({ platform: "test" });
+  try {
+    for (let i = 0; i < 3; i++)
+      await session.promptAndWait(`Prepare for inspection, step ${i}.`);
+    const prompt = "Inspect these five pages together.";
+    f.queue.push(
+      start,
+      ...Object.keys(files).map((path) => `return (${read(path)}).text`),
+    );
+    const result = await session.promptAndWait(prompt);
+    expect(result.turnEnd.stopReason).toBe("endTurn");
+    const records = localRecords(session.log).map((r) => r.kind);
+    expect(records).toContain("segmentBrief");
+    expect(records.indexOf("workingBrief")).toBeGreaterThan(
+      records.indexOf("segmentBrief"),
+    );
+    const last = f.work.at(-1);
+    expect(
+      readJsonRecords(last?.messages).filter((m) => m.content === prompt),
+    ).toHaveLength(1);
+    expect(
+      content(last).some((v) => v.value === `1: ${files["last.txt"]}`),
+    ).toBe(true);
   } finally {
     await session.close();
   }

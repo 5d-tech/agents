@@ -329,9 +329,7 @@ export function nextStep(action: string, r: JsonObject): string | undefined {
     case "save":
       return "Keep editing, or review when the user is ready; do not call status to check.";
     case "edit":
-      return r.edits !== undefined
-        ? undefined
-        : "Patch now, 1–2 hunks: edit {patch:{path, from, to, replace}} for lines you just read, or {patch:{path, find, replace}} (indentation and whitespace may differ). It saves itself; review when the user is ready.";
+      return r.edits !== undefined ? undefined : EDIT_NEXT;
     default:
       return undefined;
   }
