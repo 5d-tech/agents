@@ -1465,7 +1465,10 @@ export function createForkWindow(deps) {
       endBoot();
       layer.hidden = true;
       delete layer.dataset.session;
-      parts.input.value = "";
+      if (parts.input.value) {
+        parts.input.value = "";
+        grow();
+      }
       syncSend();
       removeFrame();
       return;

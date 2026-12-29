@@ -287,13 +287,16 @@ test("reset discards drafts and pending sends whose session is gone", async () =
   t.win.sendMessage("in flight when removed");
   t.win.sendMessage("held when removed");
   const input = t.q("fw-input");
-  input.value = "draft when removed";
+  input.value = "draft\nwhen removed";
+  input.scrollHeight = 60;
   input.fire("input");
+  expect(t.q("fw-composer").dataset.wraps).toBe("true");
   t.state.forkSessions = { order: [], byId: {} };
   t.win.update(t.state);
   t.session({ sessionId: "sess-2" });
   expect(t.win.view().held).toBe(null);
   expect(input.value).toBe("");
+  expect(t.q("fw-composer").dataset.wraps).toBe("false");
   rejected.reject(new Error("not-visible"));
   await tick();
   expect(input.value).toBe("");
@@ -1008,7 +1011,7 @@ test("focus order: Tab goes from the docked slot into the window and back out af
   expect(t.doc.activeElement).toBe(entry);
   exit.fire("keydown", { key: "Tab", shiftKey: true, preventDefault: pd });
   expect(t.doc.activeElement).toBe(t.q("fw-input"));
-  // Once stopped the composer is hidden, so the last control is Dismiss.
+  // Once stopped the composer is disabled, so the last control is Dismiss.
   t.session({
     state: "stopped",
     stopReason: "user",
