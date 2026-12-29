@@ -1,5 +1,5 @@
 // Fork and edit another agent: start from an attached .axe (or the agent a live session runs), edit, save, review with the agent's own checks in the sandbox,
-// test the edited copy, and publish as a NEW agent with its provenance. The platform is never called: the publish tool results and the upload are fakes.
+// Test the edited copy and publish it as a new agent with its provenance. Explicit test targets keep their own identity. Platform calls use local fakes.
 
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -270,6 +270,87 @@ test("edits flow into sessionStart and test of the edited copy, with the same is
     expect(test.prompts[0].answer).toBe("EDITED:hello");
   } finally {
     await f.close();
+  }
+});
+
+test.each([
+  "test",
+  "sessionStart",
+] as const)("%s keeps the explicit target separate from the current fork", async (action) => {
+  const packed = await packDirectory(
+    await fx.bundle("open-target", {
+      name: "open-target",
+      displayName: "Open Target",
+      allowlist: ALLOW,
+    }),
+  );
+  const platform = startFakePlatform([
+    {
+      owner: "fixtures",
+      name: "open-target",
+      version: "1.0.0",
+      bytes: packed.bytes,
+    },
+  ]);
+  const f = await fixture(
+    opts({ agentDownload: { platformUrl: platform.url, allowInsecure: true } }),
+    undefined,
+    { history: false },
+  );
+  try {
+    const original = await attach(f, "original");
+    const local = await attach(f, "attached", {
+      displayName: "Attached Target",
+    });
+    const started = await f.run(
+      act({ action: "start", bundle: original.path, name: "Current Fork" }),
+    );
+    expect(started.error).toBeUndefined();
+    expect(started.result.forkedFrom.sha256).toBe(original.sha256);
+
+    const targets: { ref: JsonObject; name: string; source: string }[] = [
+      {
+        ref: { bundle: local.path },
+        name: "Attached Target",
+        source: "bundle",
+      },
+      {
+        ref: { agent: "@fixtures/open-target" },
+        name: "Open Target",
+        source: "agent",
+      },
+    ];
+    const views: JsonObject[] = [];
+    for (const { ref } of targets) {
+      const result = await f.run(
+        act({
+          action,
+          ...ref,
+          ...(action === "test" && {
+            prompts: [{ text: "hello", expect: "An echo." }],
+            budgetUsd: 0.1,
+          }),
+        }),
+      );
+      expect(result.error).toBeUndefined();
+      views.push((result.result.test ?? result.result).target);
+      if (action === "sessionStart")
+        await f.run(
+          act({ action: "sessionStop", sessionId: result.result.sessionId }),
+        );
+    }
+    for (const [index, target] of targets.entries()) {
+      expect(views[index]).toMatchObject({
+        displayName: target.name,
+        source: target.source,
+      });
+      expect(views[index].edited).toBeUndefined();
+      expect(views[index].forkedFrom).toBeUndefined();
+      expect(views[index].summary).not.toContain("Edited copy");
+    }
+  } finally {
+    await f.close();
+    platform.stop();
   }
 });
 

@@ -371,6 +371,7 @@ export interface ResolvedTarget {
   size: number;
   bytes?: Uint8Array;
   origin?: AgentOrigin;
+  editInfo?: Pick<TargetView, "edited" | "forkedFrom">;
 }
 /** A sessionSend stops waiting this long before its execution's deadline, so the call returns its result instead of being killed. */
 export const PENDING_MARGIN_MS = 10_000;
@@ -1909,9 +1910,10 @@ export class ForkWorkspace {
       source: "bundle",
       sha: packed.sha256,
       size: packed.sizeBytes,
+      editInfo: this.editedInfo(),
     };
   }
-  /** What the view says about an edited copy (empty for a bundle named in the call). */
+  /** Provenance for the chat's edited copy, when that copy is the test or review target. */
   private editedInfo(): Pick<TargetView, "edited" | "forkedFrom"> {
     const target = this.state?.target;
     if (!object(target)) return {};
@@ -1972,13 +1974,7 @@ export class ForkWorkspace {
     return { ...record, ...withSetupArgv, ...record2, ...withSetupCache };
   }
   /** No tested agent gets network access (it would share Q's loopback, and Q's portal there takes unauthenticated commands): an agent that asks for it is refused, with nothing run and no yes to ask for. */
-  private refuseInternet(t: {
-    read: TargetManifest;
-    sha: string;
-    size: number;
-    source: "bundle" | "agent";
-    origin?: AgentOrigin;
-  }): JsonObject | undefined {
+  private refuseInternet(t: ResolvedTarget): JsonObject | undefined {
     if (t.read.network !== "internet") return undefined;
     const name = t.read.manifest.displayName ?? t.read.manifest.name;
     return {
@@ -1990,7 +1986,7 @@ export class ForkWorkspace {
         sha256: t.sha,
         size: t.size,
         ...(t.origin && { origin: t.origin }),
-        ...this.editedInfo(),
+        ...t.editInfo,
       }),
     };
   }
@@ -2274,7 +2270,7 @@ export class ForkWorkspace {
           sha256: t.sha,
           size: t.size,
           ...(t.origin && { origin: t.origin }),
-          ...this.editedInfo(),
+          ...t.editInfo,
         }),
       };
       if (this.options.sessions && this.options.model)
@@ -2369,7 +2365,7 @@ export class ForkWorkspace {
         sha256: t.sha,
         size: t.size,
         ...(t.origin && { origin: t.origin }),
-        ...this.editedInfo(),
+        ...t.editInfo,
         live: true,
       });
       if (view.edited) sessions.noteCurrentStamp(t.sha, chat);
