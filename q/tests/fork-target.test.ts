@@ -185,7 +185,7 @@ test("model aliases: every declared llm alias is offered, mapped to the Q alias 
   expect(phil.offered).toEqual(["default", "fast"]);
   expect(phil.upstreamAliases).toEqual({ default: "default", fast: "memory" });
   expect(phil.aliasModels).toEqual({
-    default: "claude-sonnet-5-5",
+    default: "gemini-4-neon",
     fast: "claude-haiku-5-5",
   });
   expect(
@@ -336,13 +336,14 @@ test("the target view says what the agent runs without, internet included (teste
   expect(
     denied.models.map((m) => [m.alias, m.runsAs, m.asRecommended]),
   ).toEqual([
-    ["default", "Sonnet 5.5", false],
+    ["default", "Gemini 4 Neon", false],
     ["fast", "Haiku 5.5", true],
   ]);
   expect(denied.summary).toContain(
-    "Default runs as Sonnet 5.5 (not Opus 5.5); fast runs as Haiku 5.5.",
+    "Default runs as Gemini 4 Neon (not Opus 5.5); fast runs as Haiku 5.5.",
   );
   expect(modelName("anthropic/claude-sonnet-5.5")).toBe("Sonnet 5.5");
+  expect(modelName("google/gemini-4-neon")).toBe("Gemini 4 Neon");
   expect(modelName("claude-haiku-5-5-20261001")).toBe("Haiku 5.5");
   expect(modelName("some-other")).toBe("some-other");
   const quiet = targetView(

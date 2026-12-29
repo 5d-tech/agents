@@ -23,11 +23,22 @@ const BROKER = "broker-secret";
 function gatedUpstream(
   cost:
     | number
+    | undefined
     | ((body: {
         max_tokens?: number;
         max_completion_tokens?: number;
       }) => number),
   status = 200,
+  /** The model the reply names; null names none. */
+  model: string | null = "claude-sonnet-5-5",
+  usage: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    prompt_tokens_details?: { cached_tokens: number };
+  } = {
+    prompt_tokens: 10,
+    completion_tokens: 5,
+  },
 ) {
   const seen: unknown[] = [];
   let open = 0;
@@ -56,7 +67,7 @@ function gatedUpstream(
       const base = {
         id: "c",
         object: "chat.completion.chunk",
-        model: "claude-sonnet-5-5",
+        ...(model !== null && { model }),
       };
       return new Response(
         new ReadableStream({
@@ -74,9 +85,10 @@ function gatedUpstream(
                 ...base,
                 choices: [],
                 usage: {
-                  prompt_tokens: 10,
-                  completion_tokens: 5,
-                  cost: cost instanceof Function ? cost(got) : cost,
+                  ...usage,
+                  ...(cost !== undefined && {
+                    cost: cost instanceof Function ? cost(got) : cost,
+                  }),
                 },
               }),
             );
@@ -100,6 +112,8 @@ function gatedUpstream(
     stop: () => server.stop(true),
   };
 }
+/** The budget tests below were sized on Sonnet 5.5 prices ($2.50/M cache write, $10/M out), so they keep Sonnet as `default`. */
+const SONNET_DEFAULT = { ...ALIAS_MODELS, default: "claude-sonnet-5-5" };
 function proxyFor(upstreamUrl: string, over: Partial<ModelProxyOptions> = {}) {
   const halts: string[] = [];
   const proxy = startModelProxy({
@@ -108,7 +122,7 @@ function proxyFor(upstreamUrl: string, over: Partial<ModelProxyOptions> = {}) {
     upstreamBearer: BROKER,
     budgetUsd: 1,
     prices: MODEL_PRICES,
-    aliasModels: ALIAS_MODELS,
+    aliasModels: SONNET_DEFAULT,
     halt: (r) => halts.push(r),
     ...over,
   });
@@ -154,7 +168,7 @@ test("the reservation is input at the dearer of input and cache-write price plus
 });
 
 test("the output limit comes from max_tokens, then max_completion_tokens, then Q's real limit for the alias, then the documented default", () => {
-  const ctx = { prices: MODEL_PRICES, aliasModels: ALIAS_MODELS };
+  const ctx = { prices: MODEL_PRICES, aliasModels: SONNET_DEFAULT };
   const out = (body: JsonObject, limits?: ModelProxyOptions["modelLimits"]) =>
     readWire(
       checkModelRequest({ model: "default", ...body }, 0, {
@@ -186,6 +200,56 @@ test("the output limit comes from max_tokens, then max_completion_tokens, then Q
     ).toHaveProperty("refusal");
 });
 
+test("Q's default alias is Gemini 4 Neon: a request reserves at its prices, and a reply without a broker cost is estimated at them whether it names the model or not", async () => {
+  const neon = MODEL_PRICES["gemini-4-neon"]!;
+  expect(neon).toEqual({
+    input: 3,
+    output: 15,
+    cacheRead: 0.15,
+    cacheWrite: 3,
+  });
+  expect(ALIAS_MODELS.default).toBe("gemini-4-neon");
+  const reserved = checkModelRequest(
+    { model: "default", max_tokens: 1000 },
+    0,
+    {
+      prices: MODEL_PRICES,
+      aliasModels: ALIAS_MODELS,
+    },
+  );
+  expect(
+    readWire(reserved, z.looseObject({ reserveUsd: z.number() })).reserveUsd,
+  ).toBeCloseTo(1000 * 15e-6, 12);
+  // 1000 prompt tokens, 800 of them cached, and 500 out: 200 x $3 + 800 x $0.15 + 500 x $15, per million.
+  const usage = {
+    prompt_tokens: 1000,
+    completion_tokens: 500,
+    prompt_tokens_details: { cached_tokens: 800 },
+  };
+  const expected = (200 * 3 + 800 * 0.15 + 500 * 15) / 1e6;
+  for (const model of ["google/gemini-4-neon", "gemini-4-neon", null]) {
+    const up = gatedUpstream(undefined, 200, model, usage);
+    up.releaseAll();
+    const { proxy, post } = proxyFor(up.url, { aliasModels: ALIAS_MODELS });
+    try {
+      const r = await post({
+        model: "default",
+        max_tokens: 1000,
+        messages: [],
+      });
+      expect(r.status).toBe(200);
+      await r.text();
+      await until(() => proxy.snapshot().records[0]?.result === "ok");
+      const [record] = proxy.snapshot().records;
+      expect(record!.costSource).toBe("estimated");
+      expect(record!.costUsd).toBeCloseTo(expected, 12);
+    } finally {
+      proxy.close();
+      up.stop();
+    }
+  }
+});
+
 test("only the pinned aliases and priced models are allowed, and a model must be named", async () => {
   const up = gatedUpstream(0.001);
   up.releaseAll();
@@ -202,11 +266,12 @@ test("only the pinned aliases and priced models are allowed, and a model must be
       "memory",
       "claude-sonnet-5-5",
       "anthropic/claude-sonnet-5.5",
+      "google/gemini-4-neon",
     ])
       expect((await post({ model, max_tokens: 10, messages: [] })).status).toBe(
         200,
       );
-    expect(up.seen.length).toBe(4);
+    expect(up.seen.length).toBe(5);
     expect((await post("not an object")).status).toBe(400);
     const bad = await fetch(`http://127.0.0.1:${proxy.port}/chat/completions`, {
       method: "POST",
@@ -214,7 +279,7 @@ test("only the pinned aliases and priced models are allowed, and a model must be
       body: "{nope",
     });
     expect(bad.status).toBe(400);
-    expect(up.seen.length).toBe(4);
+    expect(up.seen.length).toBe(5);
   } finally {
     proxy.close();
     up.stop();

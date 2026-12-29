@@ -77,7 +77,9 @@ The count starts from the prompt tokens the provider reported for the chat's lat
 
 Each request, including the ones partway through a turn, is capped at 1.25 times the trigger: 250,000 tokens on a 1M-token model, where 0.2.64 capped it at 500,000 chars. The cap is counted at chars / 4, and the window fit check, which counts one byte per token, is always lower, so the fit check is the bound that applies: about 947,000 chars (about 237,000 tokens) on a 1M-token model, and the window less its reserve on 128K and 200K models. A request over it goes through the same steps as before: older results are cut, then earlier turns become pointers, then the turn's earlier rounds are folded into one note.
 
-A live test session now starts with at most $10, the same total the window's "Add $1" already stopped at. A higher figure is refused with the same message and nothing starts. The fork test panel's note after a test stops at its budget no longer says "(up to $2)": a test's budget has no ceiling once you confirm it.
+A live test session now starts with at most $10, the same total the window's "Add $1" already stopped at. A higher figure is refused with the same message and nothing starts. The fork test panel's note after a test stops at its budget no longer says "(up to $2)": a test's budget has no ceiling once you confirm it. A start above $10 is now refused before Q asks you to confirm it, instead of after.
+
+Fork tests price the `default` alias as Gemini 4 Neon, the model Q recommends, instead of Sonnet 5.5. When the broker reports no cost, a reply that names Neon or names no model is estimated at Google's paid-tier rates: $3 per million input tokens, $15 output and $0.15 cached input. Before, those replies were estimated at Sonnet's $2 and $10, about a third below what Neon costs.
 
 ## What's new in 0.2.64
 

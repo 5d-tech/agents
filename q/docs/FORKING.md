@@ -269,7 +269,7 @@ A test starts the fork's built harness as a separate process and sends it prompt
 - Agency's hosted web and iOS clients are unchecked: nested frames, `moveBefore` and the stop logic in a hosted guest have not been verified there. The broker's acceptance of relayed requests and its cost reporting were checked with a local `aex run` against app.agency.
 - A fork that writes files into its own folder during a test leaves them there; they are outside the bundle allowlist and not packed.
 - The child has Portal files: a fresh `FILES_ROOT` folder (`.q-test-files-*`) inside the fork's folder for each run, removed when the run ends. A fork in a test window can therefore save files and start its own fork; its saved files are not visible to the parent Q chat.
-- Cost depends on the route. If the broker reports none, the figure is an estimate from a built-in price table and is marked "(estimated)".
+- Cost depends on the route. If the broker reports none, the figure is an estimate from a built-in price table and is marked "(estimated)". A reply that names Gemini 4 Neon, or names no model on the `default` alias, is priced at Neon's paid-tier rates from [Google's pricing page](https://ai.google.dev/gemini-api/docs/pricing): $3 per million input tokens, $15 output, $0.15 cached input, and $3 for cache writes (Neon has no write premium). Sonnet 5.5 and Haiku 5.5 keep their own rows.
 
 ### Live test sessions
 

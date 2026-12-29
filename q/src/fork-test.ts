@@ -108,7 +108,10 @@ export interface ModelPrice {
 }
 
 /**
- * Pinned prices, USD per million tokens. Source: the bundled claude-api skill (Dec 1 2026, its "Current Models (cached
+ * Pinned prices, USD per million tokens.
+ * - Gemini 4 Neon: Google's Gemini API pricing page, paid tier (https://ai.google.dev/gemini-api/docs/pricing, read Dec 29 2026):
+ *   $3 in / $15 out (thinking included), cached input $0.15. Its caching is implicit, with no write premium, so writes cost plain input ($3).
+ * Sonnet and Haiku come from the bundled claude-api skill (Dec 1 2026, its "Current Models (cached
  * 2026-11-03)" table and shared/models.md, shared/prompt-caching.md "Economics"):
  * - Sonnet 5.5: $2 in / $10 out, cache reads $0.10 (0.05x), 5-minute cache writes 1.25x = $2.50.
  * - Haiku 5.5: $0.10 in / $0.50 out up to 100K prompt tokens, $0.50 / $2.50 above. The skill gives no cache-read
@@ -117,6 +120,12 @@ export interface ModelPrice {
  * Keys are normalized model ids (see `normalizeModelId`). Whoever bumps Q's model recommendations in agent.json owns this table.
  */
 export const MODEL_PRICES = {
+  "gemini-4-neon": {
+    input: 3,
+    output: 15,
+    cacheRead: 0.15,
+    cacheWrite: 3,
+  },
   "claude-sonnet-5-5": {
     input: 2,
     output: 10,
@@ -135,15 +144,15 @@ export const MODEL_PRICES = {
 
 /** What each agent.json alias is recommended to be (agent.json `runtime.model.*.recommended`). Used only when the response names no priceable model. */
 export const ALIAS_MODELS = {
-  default: "claude-sonnet-5-5",
+  default: "gemini-4-neon",
   memory: "claude-haiku-5-5",
 } satisfies Readonly<Record<string, string>>;
 
-/** `anthropic/claude-sonnet-5.5` and `claude-sonnet-5-5-20261001` both become `claude-sonnet-5-5`. */
+/** `anthropic/claude-sonnet-5.5` and `claude-sonnet-5-5-20261001` both become `claude-sonnet-5-5`; `google/gemini-4-neon` becomes `gemini-4-neon`. */
 export function normalizeModelId(id: string): string {
   return id
     .toLowerCase()
-    .replace(/^anthropic\//u, "")
+    .replace(/^(?:anthropic|google)\//u, "")
     .replace(/\./gu, "-")
     .replace(/-\d{8}$/u, "");
 }

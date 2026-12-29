@@ -310,12 +310,13 @@ export interface TargetLaunch {
   };
 }
 
-/** "claude-sonnet-5-5" and "anthropic/claude-sonnet-5.5" both read "Sonnet 5.5". */
+/** "claude-sonnet-5-5" and "anthropic/claude-sonnet-5.5" both read "Sonnet 5.5"; "google/gemini-4-neon" reads "Gemini 4 Neon". */
 export function modelName(id: string): string {
-  const m = /^(?:anthropic\/)?claude-([a-z]+)-(\d+)[-.](\d+)/u.exec(
-    id.toLowerCase(),
-  );
-  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : id;
+  const lower = id.toLowerCase();
+  const m = /^(?:anthropic\/)?claude-([a-z]+)-(\d+)[-.](\d+)/u.exec(lower);
+  if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}`;
+  const g = /^(?:google\/)?gemini-(\d+)-([a-z]+)$/u.exec(lower);
+  return g ? `Gemini ${g[1]} ${g[2][0].toUpperCase()}${g[2].slice(1)}` : id;
 }
 
 export type TargetModelView = {
