@@ -201,7 +201,7 @@ export async function createSessionFixture() {
       ...options,
     });
 
-  /** A stand-in with a custom response for the first file it publishes. Its events and other routes use the real Portal server. */
+  /** The first download requires the child bearer. Other routes use the real Portal server. */
   const forkWithFileResponse = async (name: string, response: string) => {
     const dir = join(root, name);
     await mkdir(join(dir, "dist"), { recursive: true });
@@ -209,8 +209,11 @@ export async function createSessionFixture() {
       join(dir, "dist/server.js"),
       FORK.replace(
         "fetch: agent.fetch",
-        `fetch: (req) => req.method === "GET" && new URL(req.url).pathname.endsWith("/samples/kit-0.wav")
-          ? ${response} : agent.fetch(req)`,
+        `fetch: (req) => {
+          if (req.method !== "GET" || !new URL(req.url).pathname.endsWith("/samples/kit-0.wav")) return agent.fetch(req);
+          if (req.headers.get("authorization") !== "Bearer " + process.env.AGRT_AUTH_TOKEN) return new Response(null, { status: 401 });
+          return ${response};
+        }`,
       ),
     );
     return dir;
