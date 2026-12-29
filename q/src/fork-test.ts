@@ -492,7 +492,7 @@ export async function runForkTest(
   else options.signal?.addEventListener("abort", onAbort, { once: true });
 
   try {
-    await host.launch();
+    await host.launch(stop.signal);
     hook(() => options.onLaunch?.(host.pid));
     const driver = (async () => {
       // Readiness, session, opening turn: false when a stop arrived before the fork was ready.
@@ -557,9 +557,10 @@ export async function runForkTest(
       await host.proxy.waitIdle(until - Date.now());
     }
   } catch (error) {
-    errorMessage = (
-      error instanceof Error ? error.message : String(error)
-    ).slice(0, 1000);
+    if (!stop.signal.aborted || error !== stop.signal.reason)
+      errorMessage = (
+        error instanceof Error ? error.message : String(error)
+      ).slice(0, 1000);
   } finally {
     finishing = true;
     clearTimeout(deadline);
@@ -725,11 +726,13 @@ export class ForkHost {
     } catch {}
   }
   /** Spawn the child: isolated when a PID namespace is available, minimal environment, no connector or credential. */
-  async launch(): Promise<void> {
+  async launch(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
     const options = this.options;
-    if (options.target) return this.launchTarget(options.target);
+    if (options.target) return this.launchTarget(options.target, signal);
     this.port = await freePort();
     this.plan = await (options.isolation ?? detectForkIsolation)();
+    signal?.throwIfAborted();
     const argv = [options.bun ?? "bun"];
     if (options.lifeline) {
       writeFileSync(join(options.forkDir, LIFELINE_FILE), LIFELINE_SOURCE);
@@ -738,6 +741,7 @@ export class ForkHost {
     const filesRoot = this.makeFilesRoot();
     this.filesRootDir = filesRoot;
     const tmpDir = await this.lease("q-tmp");
+    signal?.throwIfAborted();
     // The child is long-lived: the shared Bun install cache is held for as long as it runs, so eviction cannot take it from under its installs.
     const cacheHold = (this.options.scratch ?? sharedScratch()).holdShared(
       "bun-install-cache",
@@ -807,11 +811,15 @@ export class ForkHost {
    * read-only, home is a tmpfs, and a manifest with `network: "none"` gets no network but two forwarded loopback ports and its portal.
    * Refuses (throws `TargetRefused`, spawns nothing) where the sandbox cannot be set up, or the network the manifest asks for is not allowed.
    */
-  private async launchTarget(target: TargetLaunch): Promise<void> {
+  private async launchTarget(
+    target: TargetLaunch,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const options = this.options;
     const plan = await (
       options.targetIsolation ?? detectThirdPartyForkIsolation
     )();
+    signal?.throwIfAborted();
     if (plan.isolation !== "namespace")
       throw new TargetRefused(
         "isolation",
@@ -899,8 +907,10 @@ export class ForkHost {
           );
         this.setupReused = true;
       } else {
+        const setup = await wrap(target.setupArgv);
+        signal?.throwIfAborted();
         await this.runSetup(
-          await wrap(target.setupArgv),
+          setup,
           dir,
           { PATH: path, HOME: THIRD_PARTY_HOME },
           target.setupTimeoutMs ?? 120_000,
@@ -908,6 +918,7 @@ export class ForkHost {
         await target.setupCache?.store(dir).catch(() => {});
       }
     }
+    signal?.throwIfAborted();
     // After setup (so a cached setup output never holds it): the child's session-files folder, inside the test directory, the only writable host path.
     filesRoot = this.makeFilesRoot();
     this.filesRootDir = filesRoot;
@@ -973,6 +984,7 @@ export class ForkHost {
         `http://127.0.0.1:${this.runtime.port}`,
       );
     }
+    signal?.throwIfAborted();
     // `lifeline` is not used: bwrap's --die-with-parent (unshare: --kill-child) ends the sandbox when Q dies.
     const proc = Bun.spawn(argv, {
       cwd: dir,

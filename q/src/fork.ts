@@ -2922,63 +2922,69 @@ export class ForkWorkspace {
         ? Math.round(raised * 1000)
         : (this.options.test?.deadlineMs ?? DEFAULT_DEADLINE_MS);
     const limits = await this.realLimits(signal); // read now: the run goes on after this turn's runtime access is gone
-    const started = await sessions.startTest({
-      chatId: chat,
-      builtDir: dir,
-      budgetUsd: budget,
-      deadlineMs,
-      promptCount: prompts.length,
-      run: (env) =>
-        this.nestedTest(
-          env.dir,
-          prompts,
-          budget,
-          env.signal,
-          false,
-          undefined,
-          deadlineMs,
-          false,
-          { env, limits },
-          target,
-        ),
-    });
-    if ("refused" in started)
-      return {
-        refused: true,
-        message: `A test is already running in this chat (testId ${started.refused.testId}). Poll testStatus; start another when it has finished.`,
-        ...started.refused,
-      } satisfies JsonObject;
-    const onAbort = () => started.cancel();
-    signal.addEventListener("abort", onAbort, { once: true });
-    const waitMs = Math.max(
-      1000,
-      this.deadlineAt - this.now() - PENDING_MARGIN_MS,
-    );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const wait = new Promise<"wait">((resolve) => {
-      timer = setTimeout(() => resolve("wait"), waitMs);
-    });
-    const first = await Promise.race([started.done, wait]);
-    clearTimeout(timer);
-    signal.removeEventListener("abort", onAbort);
-    const resultId = `fork-test:${started.testId}`;
-    if (first === "wait")
-      return {
-        pending: true,
-        testId: started.testId,
-        resultId,
-        deadlineSeconds: deadlineMs / 1000,
-        note: "The test is still running and this call cannot wait longer. It goes on under its own deadline and budget, is cleaned up on its own, and needs nothing from you. Poll testStatus; when its state is finished, read the result with results.read/search/select using resultId.",
-      };
     signal.throwIfAborted();
-    this.indexTestResult(started.testId);
-    this.record({ lastTest: first });
-    return {
-      test: first,
-      testNote:
-        "Judge each tested prompt yourself: compare its answer with its expect in your reply.",
-      resultId,
-    };
+    const abort = new AbortController();
+    const onAbort = () => abort.abort(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const started = await sessions.startTest({
+        chatId: chat,
+        builtDir: dir,
+        budgetUsd: budget,
+        deadlineMs,
+        promptCount: prompts.length,
+        abort,
+        run: (env) =>
+          this.nestedTest(
+            env.dir,
+            prompts,
+            budget,
+            env.signal,
+            false,
+            undefined,
+            deadlineMs,
+            false,
+            { env, limits },
+            target,
+          ),
+      });
+      if ("refused" in started)
+        return {
+          refused: true,
+          message: `A test is already running in this chat (testId ${started.refused.testId}). Poll testStatus; start another when it has finished.`,
+          ...started.refused,
+        } satisfies JsonObject;
+      const waitMs = Math.max(
+        1000,
+        this.deadlineAt - this.now() - PENDING_MARGIN_MS,
+      );
+      const wait = new Promise<"wait">((resolve) => {
+        timer = setTimeout(() => resolve("wait"), waitMs);
+      });
+      const first = await Promise.race([started.done, wait]);
+      signal.throwIfAborted();
+      const resultId = `fork-test:${started.testId}`;
+      if (first === "wait")
+        return {
+          pending: true,
+          testId: started.testId,
+          resultId,
+          deadlineSeconds: deadlineMs / 1000,
+          note: "The test is still running and this call cannot wait longer. It goes on under its own deadline and budget, is cleaned up on its own, and needs nothing from you. Poll testStatus; when its state is finished, read the result with results.read/search/select using resultId.",
+        };
+      this.indexTestResult(started.testId);
+      this.record({ lastTest: first });
+      return {
+        test: first,
+        testNote:
+          "Judge each tested prompt yourself: compare its answer with its expect in your reply.",
+        resultId,
+      };
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    }
   }
   /** The chat's tests: running, or finished with the id of the saved result holding the result. Never the result itself. */
   private async testStatus(): Promise<JsonObject> {

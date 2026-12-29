@@ -274,6 +274,8 @@ export interface TestStartParams {
   budgetUsd: number;
   deadlineMs: number;
   promptCount: number;
+  /** Owned by the test once its calling turn hands it off. */
+  abort?: AbortController;
   run: (env: TestEnv) => Promise<JsonObject>;
 }
 export type TestRunView = {
@@ -382,6 +384,9 @@ interface Live {
   stopReason?: SessionStopReason;
   cleanup?: SessionCleanup;
   stopPromise?: Promise<SessionView>;
+  /** Stop startup before it launches a child, then wait for any acquired resources. */
+  startupAbort: AbortController;
+  startup: Promise<void>;
   /** Resolves when a stop begins, so a waiting turn returns instead of hanging until its cap. */
   stopping: Promise<void>;
   beginStop: () => void;
@@ -813,6 +818,8 @@ export class ForkSessionManager {
     checkSessionCap(p.budgetUsd);
     const id = randomUUID();
     let resolveStopping!: () => void;
+    const startup = Promise.withResolvers<void>();
+    const startupAbort = new AbortController();
     const relay = new ForkRelay(
       (n, d) => this.deliver(chat, n, d),
       id,
@@ -839,6 +846,8 @@ export class ForkSessionManager {
           this.emitRecord(chat, record, { strict: true, onLost }),
         this.o.now,
       ),
+      startup: startup.promise,
+      startupAbort,
       stopping: new Promise<void>((resolve) => {
         resolveStopping = resolve;
       }),
@@ -862,13 +871,11 @@ export class ForkSessionManager {
       const plan: IsolationPlan = p.target
         ? { isolation: "none", reason: "decided by the third-party sandbox" }
         : await (this.o.isolation ?? detectForkIsolation)();
+      startupAbort.signal.throwIfAborted();
       s.isolation = p.target ? "namespace" : plan.isolation;
       this.status(s);
-      await this.scratch.ensureHeadroom(); // room before the copy and the child
-      s.dir = (
-        await this.scratch.leaseOrRecover(DIR_PREFIX.slice(0, -1), "chat")
-      ).dir;
-      await copyTree(p.builtDir, s.dir);
+      await this.prepareCopy(s, DIR_PREFIX, p.builtDir, startupAbort.signal);
+      startupAbort.signal.throwIfAborted();
       const host = ForkHost.create({
         scratch: this.scratch,
         forkDir: s.dir,
@@ -931,8 +938,10 @@ export class ForkSessionManager {
             : void this.finish(s, s.cancelCause ?? "unknown_usage"),
       });
       s.host = host;
-      await host.launch();
+      await host.launch(startupAbort.signal);
       s.pid = host.pid;
+      startup.resolve(); // cleanup can close the host while connect is still waiting
+      startupAbort.signal.throwIfAborted();
       if (p.target) s.isolation = host.plan.isolation; // what the sandbox really was
       this.record(s, "started");
       s.log.add(
@@ -953,6 +962,7 @@ export class ForkSessionManager {
       this.status(s);
       return { view: this.view(s) };
     } catch (error) {
+      startup.resolve(); // finish waits for startup, so release it before asking for cleanup
       const stderr = s.host?.stderrTail
         ? ` Child output: ${s.host.stderrTail.slice(-300)}`
         : "";
@@ -1712,15 +1722,15 @@ export class ForkSessionManager {
   async stopAll(
     reason: SessionStopReason = "shutdown",
   ): Promise<SessionView[]> {
-    const out: SessionView[] = [];
-    // Capture the sessions present at shutdown before awaiting individual stops.
-    const sessions = Array.from(this.all.values());
-    for (const s of sessions)
-      if (!s.stopPromise || s.state !== "stopped")
-        out.push(await this.finish(s, reason).catch(() => this.view(s)));
-    await this.stopTests();
-    await this.stopChecks();
-    return out;
+    const sessions = [...this.lives.values()].map((s) =>
+      this.finish(s, reason).catch(() => this.view(s)),
+    );
+    const [stopped] = await Promise.all([
+      Promise.all(sessions),
+      this.stopTests(),
+      this.stopChecks(),
+    ]);
+    return stopped;
   }
 
   private finish(s: Live, reason: SessionStopReason): Promise<SessionView> {
@@ -1735,10 +1745,12 @@ export class ForkSessionManager {
     s.stopReason = reason;
     s.beginStop();
     clearTimeout(s.idle);
+    s.startupAbort.abort(new Error("the session was stopped while it started"));
     // The cleanup takes a few seconds; the window and the tool see `stopping` meanwhile (the view reads it from `stopPromise`, set by `finish`).
     queueMicrotask(() => {
       if (s.state !== "stopped") this.status(s);
     });
+    await s.startup;
     let processesLeft = 0;
     try {
       const closed = await s.host?.close(this.o.listProcesses, this.o.graceMs);
@@ -1780,6 +1792,24 @@ export class ForkSessionManager {
     this.record(s, "stopped");
     this.trim();
     return this.view(s);
+  }
+
+  /** Keep ownership of the directory even when a stop arrived while the lease or copy was pending. */
+  private async prepareCopy(
+    owner: { dir: string },
+    prefix: string,
+    builtDir: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    signal.throwIfAborted();
+    await this.scratch.ensureHeadroom();
+    signal.throwIfAborted();
+    owner.dir = (
+      await this.scratch.leaseOrRecover(prefix.slice(0, -1), "chat")
+    ).dir;
+    signal.throwIfAborted();
+    await copyTree(builtDir, owner.dir);
+    signal.throwIfAborted();
   }
 
   private async removeDir(dir: string): Promise<boolean> {
@@ -1894,6 +1924,9 @@ export class ForkSessionManager {
     const running = this.testsRunning.get(chat);
     if (running) return { refused: this.testView(running) };
     const id = randomUUID();
+    const prepared = Promise.resolve().then(() =>
+      this.prepareCopy(t, TEST_DIR_PREFIX, p.builtDir, t.abort.signal),
+    );
     const t: TestRun = {
       id,
       chatId: chat,
@@ -1903,72 +1936,84 @@ export class ForkSessionManager {
       budgetUsd: p.budgetUsd,
       deadlineMs: p.deadlineMs,
       promptCount: p.promptCount,
-      abort: new AbortController(),
-      done: Promise.resolve({}),
+      abort: p.abort ?? new AbortController(),
+      done: prepared.then(
+        () => this.runTest(t, p.run),
+        (error) => {
+          if (t.abort.signal.aborted)
+            return this.endTest(t, { outcome: "aborted", testId: id });
+          return this.endTest(
+            t,
+            {
+              outcome: "error",
+              testId: id,
+              error:
+                error instanceof NoSpaceError
+                  ? error.message
+                  : `The test could not start: ${errorMessage(error).slice(0, 300)}`,
+            },
+            false,
+          );
+        },
+      ),
     };
     this.testsRunning.set(chat, t); // reserved before any await, so a second start in the same tick is refused too
     this.tests.set(id, t);
-    const end = async (result: JsonObject, cleanup?: SessionCleanup) => {
-      t.result = result;
-      t.state = "finished";
-      t.finishedAt = new Date((this.o.now ?? Date.now)()).toISOString();
-      if (this.testsRunning.get(chat) === t) this.testsRunning.delete(chat);
-      this.testRecord(t, "finished", result, cleanup);
-      this.trimTests();
-      return result;
-    };
-    try {
-      await this.scratch.ensureHeadroom(); // room before the copy and the child
-      t.dir = (
-        await this.scratch.leaseOrRecover(TEST_DIR_PREFIX.slice(0, -1), "chat")
-      ).dir;
-      await copyTree(p.builtDir, t.dir);
-    } catch (error) {
-      const dirRemoved = await this.removeDir(t.dir);
-      t.done = end(
-        {
-          outcome: "error",
-          testId: id,
-          error:
-            error instanceof NoSpaceError
-              ? error.message
-              : `The test could not start: ${errorMessage(error).slice(0, 300)}`,
-        },
-        { processesLeft: 0, dirRemoved },
-      );
-      return { testId: id, done: t.done, cancel: () => {} };
-    }
-    this.testRecord(t, "started");
-    t.done = (async () => {
-      let result: JsonObject;
-      try {
-        result = await p.run({
-          testId: id,
-          dir: t.dir,
-          signal: t.abort.signal,
-          send: (name, data) => this.deliver(chat, name, data),
-          onLaunch: (pid) => {
-            t.pid = pid;
-            this.testRecord(t, "started"); // the pid, for a restarted Q to find the child
-          },
-        });
-      } catch (error) {
-        result = {
-          outcome: "error",
-          testId: id,
-          error: `The test failed: ${errorMessage(error).slice(0, 300)}`,
-        };
-      }
-      // runForkTest killed its child and closed its proxy before returning; the copy of the fork is removed here, and a child still alive is reported.
-      const left = t.pid !== undefined && !isGone(t.pid) ? 1 : 0;
-      const dirRemoved = await this.removeDir(t.dir);
-      return end(
-        { ...result, cleanup: { processesLeft: left, dirRemoved } },
-        { processesLeft: left, dirRemoved },
-      );
-    })();
     t.done.catch(() => {});
+    // The copy is ready before the caller can return pending and remove its source.
+    await prepared.catch(() => t.done);
     return { testId: id, done: t.done, cancel: () => t.abort.abort() };
+  }
+
+  /** Start the scripted run only after setup succeeded and cancellation is still clear. */
+  private async runTest(
+    t: TestRun,
+    run: TestStartParams["run"],
+  ): Promise<JsonObject> {
+    let result: JsonObject;
+    try {
+      t.abort.signal.throwIfAborted();
+      this.testRecord(t, "started");
+      t.abort.signal.throwIfAborted();
+      result = await run({
+        testId: t.id,
+        dir: t.dir,
+        signal: t.abort.signal,
+        send: (name, data) => this.deliver(t.chatId, name, data),
+        onLaunch: (pid) => {
+          t.pid = pid;
+          this.testRecord(t, "started"); // the pid, for a restarted Q to find the child
+        },
+      });
+    } catch (error) {
+      result = t.abort.signal.aborted
+        ? { outcome: "aborted", testId: t.id }
+        : {
+            outcome: "error",
+            testId: t.id,
+            error: `The test failed: ${errorMessage(error).slice(0, 300)}`,
+          };
+    }
+    return this.endTest(t, result);
+  }
+
+  /** Publish the final result after checking for a surviving child and removing the copy. */
+  private async endTest(
+    t: TestRun,
+    result: JsonObject,
+    includeCleanup = true,
+  ): Promise<JsonObject> {
+    const processesLeft = t.pid !== undefined && !isGone(t.pid) ? 1 : 0;
+    const cleanup = { processesLeft, dirRemoved: await this.removeDir(t.dir) };
+    const final = includeCleanup ? { ...result, cleanup } : result;
+    t.result = final;
+    t.state = "finished";
+    t.finishedAt = new Date((this.o.now ?? Date.now)()).toISOString();
+    if (this.testsRunning.get(t.chatId) === t)
+      this.testsRunning.delete(t.chatId);
+    this.testRecord(t, "finished", final, cleanup);
+    this.trimTests();
+    return final;
   }
 
   /** Cancel this chat's running test, if any, and wait (bounded) for its own cleanup. Returns its id. Never throws. */
