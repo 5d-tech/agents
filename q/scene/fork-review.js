@@ -351,7 +351,7 @@ export function forkTestView(test) {
       return {
         state: "stopped",
         label: "Stopped · budget",
-        note: `Reached the ${cap} budget before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget (up to $2).`,
+        note: `Reached the ${cap} budget before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget.`,
       };
     case "stopped_at_deadline":
       return {

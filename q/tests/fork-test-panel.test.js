@@ -570,7 +570,7 @@ test("each stopped outcome says what to do next", () => {
   const note = (outcome, over = {}) =>
     forkTestView({ ...done, outcome, ...over }).note;
   expect(note("stopped_at_budget")).toContain(
-    "Ask Q to run the test again with a higher budget (up to $2).",
+    "Ask Q to run the test again with a higher budget.",
   );
   expect(note("stopped_at_budget")).toContain("Reached the $0.20 budget");
   expect(note("stopped_at_deadline")).toContain(
