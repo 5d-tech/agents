@@ -17,7 +17,7 @@ Tests use real Bun processes, Portal sessions and loopback HTTP servers with syn
 
 | Changed behavior | Check first |
 | --- | --- |
-| Model context or compaction | `tests/model-results.test.ts`, `tests/history.test.ts`, `tests/turn-memory.test.ts`, `tests/saved-restart.test.ts` |
+| Model context or compaction | `tests/model-results.test.ts`, `tests/history.test.ts`, `tests/turn-memory.test.ts`, `tests/saved-restart.test.ts`, `tests/compaction-trigger.test.ts`, `tests/compaction-window.test.ts` |
 | Evidence or checkpoints | Tests named for saved results, result queries, workspace and recovery under `tests/` |
 | Worker/runtime behavior | Execution and integration tests under `tests/` |
 | Metrics or UI | [Scene preview](#preview-and-inspect) from a Git checkout, then a desktop and phone inspection (the Run panel and its `test:metrics-ui` probe were removed Dec 4, 2026) |

@@ -35,7 +35,8 @@ export const limits = {
     return Number.isFinite(n) && n >= 0 ? n : 750;
   })(),
   contextChars: 120_000,
-  /** When completed-turn compaction runs: "budget" (default) only once the request has reached half its budget (or would not fit); "count" is the older
+  /** When completed-turn compaction runs: "budget" (default) only once the request has reached its share of the budget (or would not fit): 20% of a
+   * known main-model window in tokens (`windowTriggerTokens`), else half the char budget up to 60,000 chars; "count" is the older
    * rule (3 pending turns or 16,000 chars), kept for tests of the summarizer's mechanics. */
   compactionTrigger:
     globalThis.process !== undefined &&

@@ -184,7 +184,7 @@ import { ensureTerminal } from "./scene.ts";
 import { sharedScratch } from "./scratch.ts";
 import { defaultTheme, themePatch } from "./theme.ts";
 import { TurnFold } from "./turn-fold.ts";
-import { ModelUsage } from "./usage.ts";
+import { lastReportedInputTokens, ModelUsage } from "./usage.ts";
 
 export const modelTools: JsonObject[] = [
   {
@@ -495,8 +495,9 @@ export interface HarnessDependencies {
   /** Experimental only. Capacity is refreshed before each work request. */
   midTurnCompaction?: boolean;
   contextCeiling?: 120000 | 500000;
-  /** The main model's real limits (`rt://info`), read once at turn start to size the request budget and so the completed-turn compaction trigger.
-   * Unlike the experimental `contextCeiling`, nothing is re-read mid-turn and the checks stay in characters. Unknown limits keep the 120,000-char default. */
+  /** The main model's real limits (`rt://info`), read once at turn start to size the request budget and the completed-turn compaction trigger
+   * (`windowTriggerTokens`, measured with the provider's reported tokens). Unlike the experimental `contextCeiling`, nothing is re-read mid-turn
+   * and the fit checks stay in characters. Unknown limits keep the 120,000-char default. */
   modelCapacity?: (signal: AbortSignal) => Promise<ContextCapacity | undefined>;
   contextCapacity?: (
     signal: AbortSignal,
@@ -1298,10 +1299,8 @@ async function runTrackedTurn(
     );
   else if (deps.modelCapacity)
     requestBudget = contextBudget(
-      500000,
+      "window",
       await deps.modelCapacity(ctx.signal),
-      limits.modelOutputTokens,
-      "half",
     );
   const inputChars = JSON.stringify(
     sizedOf(deps.model, {
@@ -1315,6 +1314,8 @@ async function runTrackedTurn(
     triggerChars: requestBudget.triggerChars,
     maxChars: requestBudget.maxChars,
     reserveChars: requestBudget.workReserve,
+    triggerTokens: requestBudget.triggerTokens,
+    reportedTokens: lastReportedInputTokens(ctx.history),
   };
   const takeRepairs = (): RepairCounts => {
     const out = { ...repairTotals };

@@ -497,16 +497,30 @@ export const MAX_FAILED_TURNS_PER_PARENT = 2;
  * Never commit a partial/invalid model summary.
  */
 /** What the harness measured about the request it is about to send: the serialized chars of the whole body (system prompt, tools, history,
- * notes), the share of the budget at which compaction starts, the budget itself, and one batch of the turn's own growth. */
+ * notes), the share of the budget at which compaction starts, the budget itself, and one batch of the turn's own growth. With a known main-model
+ * window the share is `triggerTokens` instead of `triggerChars`, and `reportedTokens` is the provider's prompt token count for this chat's
+ * latest main-model request, when it reported one (`lastReportedInputTokens`). */
 export interface RequestMeasure {
   chars: number;
   triggerChars: number;
   maxChars: number;
   reserveChars: number;
+  triggerTokens?: number | undefined;
+  reportedTokens?: number | undefined;
 }
-/** Compact when the request has reached its share of the budget, or would not fit with one batch of its own work added. */
+/** Tokens the token share compares: the reported count, else chars / 4. Never more than the request's chars: a count reported before a
+ * summary or a context reset can outlive the history it measured. */
+export function requestTokens(r: RequestMeasure) {
+  return Math.min(r.reportedTokens ?? Math.ceil(r.chars / 4), r.chars);
+}
+/** Compact when the request has reached its share of the budget, or would not fit with one batch of its own work added. The fit check stays
+ * in chars, which the budget counts at one byte per token, so a request never overflows the window whatever the token share says. */
 export function requestNeedsCompaction(r: RequestMeasure) {
-  return r.chars >= r.triggerChars || r.chars + r.reserveChars > r.maxChars;
+  const share =
+    r.triggerTokens === undefined
+      ? r.chars >= r.triggerChars
+      : requestTokens(r) >= r.triggerTokens;
+  return share || r.chars + r.reserveChars > r.maxChars;
 }
 /** The awaited (synchronous) path sends at most this many MEMORY REQUESTS (retries and pieces included), and starts no new group after SYNC_MAX_MS,
  * before the turn's main request. A chat with no usable brief (after an upgrade whose old brief records no longer verify, or a first long chat) has its

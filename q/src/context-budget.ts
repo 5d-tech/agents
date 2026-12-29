@@ -1,18 +1,29 @@
-// Experimental request budgeting; byte counts are conservative estimates, never reported usage.
+// Request budgeting. The fit check counts UTF-8 bytes as a conservative token estimate; the model-window compaction trigger counts
+// tokens, from the provider's reported usage when there is any (see `requestNeedsCompaction` in turn-memory.ts).
 import { limits } from "./config.ts";
 export interface ContextCapacity {
   contextWindow?: number;
   maxTokens?: number;
 }
-/** `outputCap` is the per-reply ceiling the caller asks for: the main model's `limits.modelOutputTokens`, or the memory model's own smaller one.
- * `trigger`: "early" (default) starts compaction at half the budget but never past 60,000 chars, the experimental ceiling's and in-turn segments' rule;
- * "half" starts it at half the budget, which is how a turn's completed-turn compaction scales with the model's real window (`modelCapacity`). */
+/** Where completed-turn compaction starts on a known main-model window, in tokens: 20% of the window, but never below 64,000 tokens or half the
+ * window, whichever is smaller (1M: 200K; 200K and 128K: 64K; 100K: 50K). A low share keeps each tool round's resent history cheap, and the
+ * floor keeps a small window from compacting nearly every turn once the system prompt and tools take their fixed share. */
+export function windowTriggerTokens(contextWindow: number) {
+  return Math.max(
+    Math.floor(contextWindow * 0.2),
+    Math.min(64000, Math.floor(contextWindow * 0.5)),
+  );
+}
+/** `ceiling`: 120000 or 500000 for the memory model and the experimental `contextCeiling`, which start compaction at half the budget but
+ * never past 60,000 chars (also the in-turn segments' rule); "window" for the main model's real window (`modelCapacity`), which has no fixed
+ * ceiling and starts completed-turn compaction at `triggerTokens`. `outputCap` is the per-reply ceiling the caller asks for: the main model's
+ * `limits.modelOutputTokens`, or the memory model's own smaller one. */
 export function contextBudget(
-  ceiling: 120000 | 500000,
+  ceiling: 120000 | 500000 | "window",
   capacity?: ContextCapacity,
   outputCap: number = limits.modelOutputTokens,
-  trigger: "early" | "half" = "early",
 ) {
+  const window = ceiling === "window";
   const known =
     Number.isSafeInteger(capacity?.contextWindow) &&
     capacity!.contextWindow! > 0;
@@ -29,14 +40,24 @@ export function contextBudget(
     : limits.contextChars;
   // A small reported window (65,536 tokens with a 32,768-token output reserve leaves ~12,288) would otherwise budget less than the
   // fixed 120,000-char default this path replaced, and a normal turn failed with the floor-overflow error. Only the model-window path
-  // ("half") gets this floor; the experimental ceiling still shrinks to small metadata.
-  const maxBytes =
-    trigger === "half" && known ? Math.max(room, limits.contextChars) : room;
-  const maxChars = Math.min(ceiling, known ? maxBytes : limits.contextChars);
-  // "early" on a 1M-token model fires at ~15-30K tokens, so a hosted chat summarized every few turns and lost its file anchors (chat 8b100bb4).
-  // An unknown capacity still gives 120,000 chars and so 60,000 either way.
-  const half = Math.floor(maxChars * 0.5);
-  const triggerChars = trigger === "half" ? half : Math.min(60000, half);
+  // ("window") gets this floor; the experimental ceiling still shrinks to small metadata.
+  const maxBytes = window && known ? Math.max(room, limits.contextChars) : room;
+  const maxChars = !known
+    ? limits.contextChars
+    : window
+      ? maxBytes
+      : Math.min(ceiling, maxBytes);
+  // The 60,000-char rule on a 1M-token model fires at ~15-30K tokens, so a hosted chat summarized every few turns and lost its file anchors
+  // (chat 8b100bb4). A known window starts at its token share instead; triggerChars is then that share at ~4 chars per token, held to what fits
+  // with one work batch, for the char-measured paths (overlap, segments). An unknown capacity still gives 120,000 chars and so 60,000.
+  const triggerTokens =
+    window && known
+      ? windowTriggerTokens(capacity?.contextWindow ?? 0)
+      : undefined;
+  const triggerChars =
+    triggerTokens === undefined
+      ? Math.min(60000, Math.floor(maxChars * 0.5))
+      : Math.min(triggerTokens * 4, maxChars - workReserve);
   // Concurrent compaction is safe while the whole first request still fits with one work batch of growth to spare.
   // triggerChars is where compaction becomes worthwhile, not where it starts blocking; never below it.
   const overlapChars = Math.max(triggerChars, maxChars - workReserve);
@@ -45,6 +66,7 @@ export function contextBudget(
     maxBytes,
     output,
     triggerChars,
+    triggerTokens,
     overlapChars,
     workReserve,
     known,

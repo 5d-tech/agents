@@ -1,9 +1,11 @@
 // When completed-turn compaction starts, against the main model's real context window (chat 8b100bb4: a 1,048,576-token model was
 // summarized at the start of 6 of 11 turns with ~30K tokens of input, and lost its file anchors each time).
-// Real: the harness and Portal server over real HTTP, the default "budget" trigger. Fake: the model, an HTTP server that answers work
-// requests with a long text and memory requests with a valid brief (memory-fixture).
-// Accepts: no summary below half of a known 1M window; a summary at the 60,000-char default when the window is unknown; the summary
-// request asks for the concrete work-state handoff. Rejects: none beyond the unknown-window case, which pins the old trigger as the fallback.
+// Real: the harness and Portal server over real HTTP, the default "budget" trigger, the q.usage events the turn records. Fake: the model, an
+// HTTP server that answers work requests with a long text (and, when asked, a reported prompt_tokens count) and memory requests with a valid
+// brief (memory-fixture).
+// Accepts: no summary on a 1M window while the chat's reported tokens are under its 200,000-token share (20%), or, with no reported count,
+// while chars / 4 is; a summary at the 60,000-char default when the window is unknown; the summary request asks for the concrete work-state
+// handoff; a short turn on a 64K window still answers. Rejects: a summary once the reported count reaches the share.
 import { expect, test } from "bun:test";
 import {
   AgentClient,
@@ -29,10 +31,16 @@ const notes = {
 const systemText = (content: JsonValue | undefined) =>
   isString(content) ? content : String(readJsonRecords(content)[0]?.text ?? "");
 
-/** Four turns, each answered with 24,000 chars: about 100,000 chars of history before the fourth, past 60,000 and far under 500,000. */
+/** Four turns, each answered with nine tenths of `answerChars` ("evidence " repeated); with the default 24,000 the fourth request is about
+ * 66,000 chars, past 60,000.
+ * `promptTokens`, when set, is the prompt_tokens every work reply reports. */
 async function chatOf(
   modelCapacity?: () => Promise<ContextCapacity>,
   steps = ["Fork croaker", "Find the persona", "Show the line", "Patch it"],
+  {
+    answerChars = 24_000,
+    promptTokens,
+  }: { answerChars?: number; promptTokens?: number } = {},
 ) {
   const work: number[] = [];
   const memory: string[] = [];
@@ -57,17 +65,20 @@ async function chatOf(
         });
       }
       work.push(JSON.stringify(body).length);
-      return Response.json({
+      const reply: JsonObject = {
         choices: [
           {
             finish_reason: "stop",
             message: {
               role: "assistant",
-              content: `Read dist/agent.js around line 12345. ${"evidence ".repeat(2_400)}`,
+              content: `Read dist/agent.js around line 12345. ${"evidence ".repeat(answerChars / 10)}`,
             },
           },
         ],
-      });
+      };
+      if (promptTokens !== undefined)
+        reply.usage = { prompt_tokens: promptTokens, completion_tokens: 100 };
+      return Response.json(reply);
     },
   });
   const url = `http://127.0.0.1:${model.port}`;
@@ -108,7 +119,7 @@ async function chatOf(
   return { work, memory };
 }
 
-test("a 1M-token model is not summarized while its request is far under half its window", async () => {
+test("a 1M-token model is not summarized while its request is far under its token share", async () => {
   const { work, memory } = await chatOf(async () => ({
     contextWindow: 1_048_576,
     maxTokens: 65_536,
@@ -142,20 +153,44 @@ test("a short turn on a 65,536-token window with a 32,768-token output reserve s
 
 test("the model-window budget never drops below the 120,000-char default, while the experimental ceiling still shrinks", () => {
   const small = { contextWindow: 65_536, maxTokens: 32_768 };
-  expect(contextBudget(500_000, small, undefined, "half").maxChars).toBe(
+  expect(contextBudget("window", small).maxChars).toBe(120_000);
+  expect(contextBudget("window", { contextWindow: 8_000 }).maxBytes).toBe(
     120_000,
   );
-  expect(
-    contextBudget(500_000, { contextWindow: 8_000 }, undefined, "half")
-      .maxBytes,
-  ).toBe(120_000);
   expect(contextBudget(500_000, { contextWindow: 8_000 }).maxChars).toBe(0);
-  expect(
-    contextBudget(
-      500_000,
-      { contextWindow: 1_048_576, maxTokens: 65_536 },
-      undefined,
-      "half",
-    ).maxChars,
-  ).toBe(500_000);
+  // No fixed 500,000-char ceiling on a known large window: the budget is the window less the reserve.
+  const large = contextBudget("window", {
+    contextWindow: 1_048_576,
+    maxTokens: 65_536,
+  });
+  expect(large.maxChars).toBe(1_048_576 - 32_768 - 16_384 - 4_096);
 });
+
+const MILLION = async () => ({ contextWindow: 1_000_000, maxTokens: 65_536 });
+const LONG = { answerChars: 130_000 }; // ~117,000-char answers: a fourth request of about 256,000 chars, about 64K tokens at chars / 4
+
+test("a 1M-token model with 199,999 reported tokens is not summarized", async () => {
+  const { work, memory } = await chatOf(MILLION, undefined, {
+    ...LONG,
+    promptTokens: 199_999,
+  });
+  expect(memory).toEqual([]);
+  expect(work).toHaveLength(4);
+  expect(work[3]).toBeGreaterThan(200_000);
+}, 30_000);
+
+test("a 1M-token model is summarized once the reported tokens reach its 200,000-token share", async () => {
+  const { work, memory } = await chatOf(MILLION, undefined, {
+    ...LONG,
+    promptTokens: 200_000,
+  });
+  expect(memory.length).toBeGreaterThan(0);
+  expect(work).toHaveLength(4);
+}, 30_000);
+
+test("with no reported tokens a 1M-token model counts chars / 4: 256,000 chars stay under the share", async () => {
+  // Regression: under 0.2.64 the 500,000-char ceiling put this trigger at 250,000 chars, about 60K tokens on a 1M window.
+  const { work, memory } = await chatOf(MILLION, undefined, LONG);
+  expect(memory).toEqual([]);
+  expect(work[3]).toBeGreaterThan(200_000);
+}, 30_000);

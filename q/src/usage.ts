@@ -4,8 +4,33 @@
 // notice a replay that started mid-turn and hide the total instead of understating it. A turn with some unknown requests reports the known
 // sums with `incomplete:true`; `inputTokens`/`outputTokens` stay absent then, so nothing reads the partial sum as a total.
 
-import type { JsonObject, Usage } from "@portal-protocol/core/v1";
-import { isObjectValue, isString } from "./runtime-value.ts";
+import {
+  type AgentEvent,
+  isJsonObject,
+  type JsonObject,
+  type Usage,
+} from "@portal-protocol/core/v1";
+import { isNumber, isObjectValue, isString } from "./runtime-value.ts";
+/** The provider's prompt tokens for this chat's latest settled main-model request, read from its q.usage events; undefined when that request
+ * reported none, or there is none (no scene, or a version 1 chat). Memory-model requests are skipped: their prompt is the summarizer's, not the chat's. */
+export function lastReportedInputTokens(history: readonly AgentEvent[]) {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const p = history[i]?.payload;
+    if (p?.type !== "custom" || p.name !== "q.usage") continue;
+    const record = isJsonObject(p.data) ? p.data.record : undefined;
+    if (
+      !isJsonObject(record) ||
+      record.phase === "memory" ||
+      record.status === "pending"
+    )
+      continue;
+    const tokens = record.inputTokens ?? record.retryInputTokens;
+    return isNumber(tokens) && Number.isSafeInteger(tokens) && tokens >= 0
+      ? tokens
+      : undefined;
+  }
+  return undefined;
+}
 export class ModelUsage {
   private entries: (Usage | null)[] = [];
   constructor(private publish: (snapshot: JsonObject) => void) {}

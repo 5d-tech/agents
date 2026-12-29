@@ -69,6 +69,12 @@ aex check q.axe
 
 The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).
 
+## What's new in 0.2.65
+
+Completed turns are now summarized by token count on models that report their context window. Q starts summarizing once the request reaches 20% of the main model's window, with a floor of 64,000 tokens or half the window, whichever is smaller. That is 200,000 tokens on a 1M-token model and 64,000 on 128K and 200K models. In 0.2.64 the budget was capped at 500,000 chars and summaries started at 250,000 chars, about 60K tokens on a 1M-token model.
+
+The count comes from the prompt tokens the provider reported for the chat's latest main-model request. When none was reported, Q estimates chars / 4. The check that a request fits in the window still counts one UTF-8 byte per token and keeps the 120,000-char floor for small windows, so a request can't overflow the window even when the reported count is low. Models with an unknown window keep the 60,000-char trigger.
+
 ## What's new in 0.2.64
 
 Fixes from a long fork session that read a 17,280-line bundle for 11 turns and never applied an edit:
