@@ -75,6 +75,8 @@ Completed turns are now summarized by token count on models that report their co
 
 The count comes from the prompt tokens the provider reported for the chat's latest main-model request. When none was reported, Q estimates chars / 4. The check that a request fits in the window still counts one UTF-8 byte per token and keeps the 120,000-char floor for small windows, so a request can't overflow the window even when the reported count is low. Models with an unknown window keep the 60,000-char trigger.
 
+Each request, including the ones partway through a turn, is capped at 1.25 times the trigger: 250,000 tokens on a 1M-token model, where 0.2.64 capped it at 500,000 chars. The cap is counted at chars / 4, and the window fit check, which counts one byte per token, is always lower, so the fit check is the bound that applies: about 947,000 chars (about 237,000 tokens) on a 1M-token model, and the window less its reserve on 128K and 200K models. A request over it goes through the same steps as before: older results are cut, then earlier turns become pointers, then the turn's earlier rounds are folded into one note.
+
 ## What's new in 0.2.64
 
 Fixes from a long fork session that read a 17,280-line bundle for 11 turns and never applied an edit:

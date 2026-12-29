@@ -42,6 +42,11 @@ export function contextBudget(
   // fixed 120,000-char default this path replaced, and a normal turn failed with the floor-overflow error. Only the model-window path
   // ("window") gets this floor; the experimental ceiling still shrinks to small metadata.
   const maxBytes = window && known ? Math.max(room, limits.contextChars) : room;
+  // Per-request cap on the model window: 1.25x the compaction trigger in tokens (250K on a 1M window), the role the 500,000-char ceiling had in
+  // 0.2.64. The projector measures chars, so the cap converts at the same chars / 4 the trigger falls back to: 1.25 x 20% x 4 is the whole
+  // window in chars, never below `room`, which counts one byte per token. The fit limit is therefore always the tighter bound (1M window:
+  // ~947K chars, ~237K tokens at chars / 4), and every request, mid-turn ones included, already stays under the cap without a separate check.
+  // A request over it takes the projector's over-budget path (cut older results, then the pointer brief and turn fold).
   const maxChars = !known
     ? limits.contextChars
     : window

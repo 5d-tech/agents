@@ -6,6 +6,7 @@
 // Accepts: no summary on a 1M window while the chat's reported tokens are under its 200,000-token share (20%), or, with no reported count,
 // while chars / 4 is; a summary at the 60,000-char default when the window is unknown; the summary request asks for the concrete work-state
 // handoff; a short turn on a 64K window still answers. Rejects: a summary once the reported count reaches the share.
+// Guard: every model-window request stays under 1.25x the trigger at chars / 4 (the per-request cap), because the window fit binds first.
 import { expect, test } from "bun:test";
 import {
   AgentClient,
@@ -13,7 +14,11 @@ import {
   type JsonObject,
   type JsonValue,
 } from "@portal-protocol/core/v1";
-import { type ContextCapacity, contextBudget } from "../src/context-budget.ts";
+import {
+  type ContextCapacity,
+  contextBudget,
+  windowTriggerTokens,
+} from "../src/context-budget.ts";
 import { runTurn } from "../src/harness.ts";
 import { isString } from "../src/runtime-value.ts";
 import { memoryReply } from "./memory-fixture.ts";
@@ -164,6 +169,23 @@ test("the model-window budget never drops below the 120,000-char default, while 
     maxTokens: 65_536,
   });
   expect(large.maxChars).toBe(1_048_576 - 32_768 - 16_384 - 4_096);
+});
+
+test("every model-window request stays under 1.25x the compaction trigger at chars / 4, and the window fit is the bound that applies", () => {
+  // Guard for the per-request cap that replaced 0.2.64's 500,000-char ceiling: the cap converts at chars / 4, so the window fit (one byte per
+  // token) is always tighter. Fails if the fit limit is ever counted at more than one char per token.
+  const cases = [
+    { contextWindow: 128_000, cap: 80_000, maxChars: 120_000 },
+    { contextWindow: 200_000, cap: 80_000, maxChars: 146_752 },
+    { contextWindow: 1_000_000, cap: 250_000, maxChars: 946_752 },
+    { contextWindow: 1_048_576, cap: 262_143, maxChars: 995_328 },
+  ];
+  for (const { contextWindow, cap, maxChars } of cases) {
+    const budget = contextBudget("window", { contextWindow });
+    expect(Math.floor(windowTriggerTokens(contextWindow) * 1.25)).toBe(cap);
+    expect(budget.maxChars).toBe(maxChars);
+    expect(budget.maxChars / 4).toBeLessThanOrEqual(cap);
+  }
 });
 
 const MILLION = async () => ({ contextWindow: 1_000_000, maxTokens: 65_536 });
