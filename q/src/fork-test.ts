@@ -7,6 +7,7 @@ import {
   closeSync,
   constants,
   fstatSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -739,7 +740,6 @@ export class ForkHost {
       argv.push("--preload", `./${LIFELINE_FILE}`);
     }
     const filesRoot = this.makeFilesRoot();
-    this.filesRootDir = filesRoot;
     const tmpDir = await this.lease("q-tmp");
     signal?.throwIfAborted();
     // The child is long-lived: the shared Bun install cache is held for as long as it runs, so eviction cannot take it from under its installs.
@@ -784,12 +784,13 @@ export class ForkHost {
   private makeFilesRoot(): string {
     const dir = mkdtempSync(join(this.options.forkDir, FORK_TEST_FILES_PREFIX));
     this.tempDirs.push(dir);
+    this.filesRoot = openSessionFilesRoot(dir);
     return dir;
   }
   private bridges: Bridge[] = [];
   private tempDirs: string[] = [];
-  /** The child's `FILES_ROOT`: a scene bundle's files sent as `files:` references are read from here. */
-  private filesRootDir = "";
+  /** Pin the original `FILES_ROOT` while the child can modify its directory tree. */
+  private filesRoot?: SessionFilesRoot;
   /** Folders leased from the scratch (control, socket and the child's TMPDIR): released when the host closes, after its child is stopped. */
   private leases: Lease[] = [];
   /** Holds on shared folders (the Bun install cache) kept for the child's life. */
@@ -921,7 +922,6 @@ export class ForkHost {
     signal?.throwIfAborted();
     // After setup (so a cached setup output never holds it): the child's session-files folder, inside the test directory, the only writable host path.
     filesRoot = this.makeFilesRoot();
-    this.filesRootDir = filesRoot;
     if (unshare && !(await handOver(UNSHARE_UID, filesRoot)))
       throw new TargetRefused(
         "isolation",
@@ -1035,15 +1035,53 @@ export class ForkHost {
     path: string,
     sha256: string | undefined,
   ): Uint8Array | undefined {
-    if (!this.filesRootDir) return undefined;
-    return readSessionFileFrom(this.filesRootDir, path, sha256);
+    if (!this.filesRoot) return undefined;
+    return readSessionFileFrom(this.filesRoot, path, sha256);
   }
 
-  /** One version of a file the fork published to its session (`fileAdded`), read through its own Portal file route. */
-  async readFile(path: string, sha256: string): Promise<ArrayBuffer> {
+  /** Read one file through Portal, with a byte budget already checked by the copy queue. */
+  async readFile(
+    path: string,
+    sha256: string,
+    size: number,
+  ): Promise<Uint8Array> {
     if (!this.session) throw new Error("the fork has no open session");
-    const response = await this.session.readFile(path, { sha256 });
-    return response.arrayBuffer();
+    // The SDK builds the versioned URL. Fetch here to abort both the request and the body on timeout.
+    const response = await fetch(this.session.fileUrl(path, sha256), {
+      headers: { authorization: `Bearer ${this.token}` },
+      signal: AbortSignal.timeout(30_000),
+      redirect: "error",
+    });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      throw new Error(`the fork's file route answered HTTP ${response.status}`);
+    }
+
+    const bytes = new Uint8Array(size);
+    const reader = response.body?.getReader();
+    let received = 0;
+    try {
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.byteLength > size - received)
+            throw new Error(`the download exceeded its declared ${size} bytes`);
+          bytes.set(value, received);
+          received += value.byteLength;
+        }
+      }
+    } finally {
+      if (reader) {
+        void reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    }
+    if (received !== size)
+      throw new Error(`the download was ${received} bytes, expected ${size}`);
+    if (createHash("sha256").update(bytes).digest("hex") !== sha256)
+      throw new Error("the download did not match its SHA-256");
+    return bytes;
   }
   /** Wait for the portal, open a session, record events, and let the opening turn finish. False when `stopped()` turned true before the fork was ready. Throws when the fork exits or never answers. */
   async connect(stopped: () => boolean): Promise<boolean> {
@@ -1198,6 +1236,10 @@ export class ForkHost {
       // Holds and leases first, and no removal may throw past this point: close never throws, and a stuck folder must not leave the holds and leases behind.
       for (const release of this.holds) release();
       await Promise.all(this.leases.map((l) => l.release().catch(() => false)));
+      if (this.filesRoot) {
+        closeFileDescriptor(this.filesRoot.fd);
+        this.filesRoot = undefined;
+      }
       for (const dir of this.tempDirs) {
         try {
           rmSync(dir, { recursive: true, force: true });
@@ -1214,13 +1256,32 @@ export class ForkHost {
 /** Largest session file folded into a nested scene bundle. */
 export const MAX_SCENE_FILE_BYTES = 16 * 1024 * 1024;
 
+type SessionFilesRoot = Readonly<{ path: string; fd: number }>;
+
+/** Open the child's newly created files directory before launch. The caller owns the descriptor. */
+export function openSessionFilesRoot(path: string): SessionFilesRoot {
+  return {
+    path,
+    fd: openSync(
+      path,
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+    ),
+  };
+}
+
+function closeFileDescriptor(fd: number): void {
+  try {
+    closeSync(fd);
+  } catch {}
+}
+
 /**
- * Read one session file under `filesRoot` without following symlinks or blocking on a FIFO.
+ * Read one session file under the original `filesRoot` without following symlinks or blocking on a FIFO.
  * Each folder is opened relative to the folder already opened, so a folder swapped for a symlink mid-read cannot lead outside the root.
- * Returns undefined when the path is unsafe, missing, not a regular file, over the byte cap, or not the pinned hash.
+ * Returns undefined when the root was replaced or the file is unsafe, missing, not regular, over the byte cap, or does not match the pinned hash.
  */
 export function readSessionFileFrom(
-  filesRoot: string,
+  filesRoot: SessionFilesRoot,
   path: string,
   sha256: string | undefined,
   maxBytes = MAX_SCENE_FILE_BYTES,
@@ -1235,30 +1296,28 @@ export function readSessionFileFrom(
     return undefined;
   const dirs: number[] = [];
   let fd: number | undefined;
-  const close = (d: number) => {
-    try {
-      closeSync(d);
-    } catch {}
-  };
   try {
+    const current = lstatSync(filesRoot.path, { bigint: true });
+    const original = fstatSync(filesRoot.fd, { bigint: true });
+    if (
+      !current.isDirectory() ||
+      current.dev !== original.dev ||
+      current.ino !== original.ino
+    )
+      return undefined;
     const segments = path.split("/");
-    dirs.push(
-      openSync(
-        realpathSync(filesRoot),
-        constants.O_RDONLY | constants.O_DIRECTORY,
-      ),
-    );
-    for (const seg of segments.slice(0, -1))
-      dirs.push(
-        openSync(
-          `/proc/self/fd/${dirs.at(-1)}/${seg}`,
-          constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-        ),
+    let dir = filesRoot.fd;
+    for (const seg of segments.slice(0, -1)) {
+      dir = openSync(
+        `/proc/self/fd/${dir}/${seg}`,
+        constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
       );
+      dirs.push(dir);
+    }
     const name = segments.at(-1);
     if (!name) return undefined;
     fd = openSync(
-      `/proc/self/fd/${dirs.at(-1)}/${name}`,
+      `/proc/self/fd/${dir}/${name}`,
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
     const stat = fstatSync(fd);
@@ -1283,8 +1342,8 @@ export function readSessionFileFrom(
   } catch {
     return undefined;
   } finally {
-    if (fd !== undefined) close(fd);
-    for (const d of dirs) close(d);
+    if (fd !== undefined) closeFileDescriptor(fd);
+    for (const d of dirs) closeFileDescriptor(d);
   }
 }
 

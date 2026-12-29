@@ -4,14 +4,7 @@
 
 import { randomUUID } from "node:crypto";
 import { existsSync, readlinkSync, realpathSync } from "node:fs";
-import {
-  appendFile,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { appendFile, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
@@ -52,7 +45,13 @@ import {
   isNumber,
   isString,
 } from "./runtime-value.ts";
-import { NoSpaceError, ROOT_RE, Scratch, sharedScratch } from "./scratch.ts";
+import {
+  type Lease,
+  NoSpaceError,
+  ROOT_RE,
+  Scratch,
+  sharedScratch,
+} from "./scratch.ts";
 import { object } from "./wire.ts";
 
 /** `stopping` is shown from the moment a stop begins until the cleanup has been verified. */
@@ -391,19 +390,8 @@ interface Live {
   stopping: Promise<void>;
   beginStop: () => void;
   turnEnds: Map<string, (end: { stopReason: string; error?: string }) => void>;
-  /** Files on their way in from the window, by upload id: the pieces so far, staged inside the session's own folder. */
-  uploads: Map<
-    string,
-    {
-      name: string;
-      mimeType: string;
-      size: number;
-      count: number;
-      next: number;
-      received: number;
-      path: string;
-    }
-  >;
+  /** Files on their way in from the window, by upload id, staged in leases outside the fork's directory. */
+  uploads: Map<string, Upload>;
   /** Files the window added to the fork's own session files (its FILES_ROOT, inside the session folder), by path: only these may be attached to a message. */
   files: Map<
     string,
@@ -418,8 +406,17 @@ export const SESSION_FILE_PIECE_CHARS = 48_000;
 /** Files a session may hold from the window, and files one message may carry. */
 export const SESSION_FILES_MAX = 20;
 export const MESSAGE_FILES_MAX = 10;
-/** Where pieces are staged, inside the session's own folder (deleted with it). */
-const UPLOAD_STAGING = ".q-window-uploads";
+type Upload = {
+  name: string;
+  mimeType: string;
+  size: number;
+  count: number;
+  next: number;
+  received: number;
+  lease: Lease;
+  writing: boolean;
+  cancelled: boolean;
+};
 
 /** A record may carry `onLost`, called when it is finally given up on (a session log part: the log then says so). */
 type Outgoing =
@@ -1106,6 +1103,8 @@ export class ForkSessionManager {
     if (!files || !folder || chat === undefined || !s.host || s.stopPromise)
       return;
     try {
+      if (!Number.isSafeInteger(file.size) || file.size < 0)
+        throw new Error("its declared size is invalid");
       const max = this.o.maxCopiedFileBytes ?? MAX_COPIED_FILE_BYTES;
       if (file.size > max)
         throw new Error(
@@ -1126,13 +1125,7 @@ export class ForkSessionManager {
       }
       copied.files++;
       copied.bytes += file.size;
-      const bytes = new Uint8Array(
-        await boundedWait(
-          `reading ${file.path} from the fork`,
-          s.host.readFile(file.path, file.sha256),
-          30_000,
-        ),
-      );
+      const bytes = await s.host.readFile(file.path, file.sha256, file.size);
       await boundedWait(
         `saving ${file.path} in Q's chat`,
         Promise.resolve(
@@ -1291,8 +1284,8 @@ export class ForkSessionManager {
   }
 
   /**
-   * One piece of a file the window adds. Pieces arrive in order and are staged in the session's own folder; the last one hands the whole file to the fork's
-   * own Portal file store (`uploadFile`: its FILES_ROOT, inside the session folder), as Agency's upload would. Nothing is written anywhere else.
+   * One piece of a file the window adds. Pieces arrive in order and are staged in private host scratch. The last one hands the whole file to the fork's
+   * Portal file store (`uploadFile`: its FILES_ROOT, inside the session folder), as Agency's upload would.
    * Accepted while the fork answers (adding a file starts no turn). Returns the stored file once the last piece is in, else the progress.
    */
   async addFilePiece(
@@ -1307,6 +1300,7 @@ export class ForkSessionManager {
       b64: string;
     },
     chatId?: string,
+    signal?: AbortSignal,
   ): Promise<{
     received: number;
     file?: {
@@ -1363,12 +1357,6 @@ export class ForkSessionManager {
           "The file's piece count does not match its size",
           id,
         );
-      const staging = join(s.dir, UPLOAD_STAGING);
-      // Not recursive: if a stop already removed the session folder, this fails instead of recreating it.
-      await mkdir(staging).catch((e) => {
-        if (e?.code !== "EEXIST") throw this.stoppedOr(s, id, e);
-      });
-      this.alive(s, id);
       u = {
         name: piece.name,
         mimeType: piece.mimeType,
@@ -1376,10 +1364,11 @@ export class ForkSessionManager {
         count,
         next: 0,
         received: 0,
-        path: join(staging, randomUUID()),
+        lease: this.scratch.lease("q-upload", "job"),
+        writing: false,
+        cancelled: false,
       };
       s.uploads.set(uploadId, u);
-      await writeFile(u.path, new Uint8Array(0));
     }
     if (!u)
       throw new SessionError(
@@ -1387,52 +1376,53 @@ export class ForkSessionManager {
         "Unknown upload; start again from the first piece",
         id,
       );
-    if (index !== u.next || count !== u.count) {
-      this.dropUpload(s, uploadId);
-      throw new SessionError(
-        "invalid",
-        "A piece arrived out of order; the upload was cancelled",
-        id,
-      );
-    }
-    const bytes = Buffer.from(piece.b64, "base64");
-    if (
-      piece.b64.length > SESSION_FILE_PIECE_CHARS ||
-      u.received + bytes.length > u.size
-    ) {
-      this.dropUpload(s, uploadId);
-      throw new SessionError(
-        "invalid",
-        "A piece is larger than the file said; the upload was cancelled",
-        id,
-      );
-    }
-    await appendFile(u.path, bytes).catch((e) => {
-      throw this.stoppedOr(s, id, e);
-    });
-    this.alive(s, id);
-    if (s.uploads.get(uploadId) !== u)
-      throw new SessionError("invalid", "That upload was cancelled", id);
-    u.received += bytes.length;
-    u.next++;
-    if (u.next < u.count) return { received: u.received };
-    s.uploads.delete(uploadId);
+    const path = join(u.lease.dir, "bytes");
+    const session = s.host.session;
     try {
+      this.checkUpload(s, u, signal);
+      if (index !== u.next || count !== u.count || u.writing)
+        throw new SessionError(
+          "invalid",
+          "A piece arrived out of order; the upload was cancelled",
+          id,
+        );
+      const bytes = Buffer.from(piece.b64, "base64");
+      if (
+        piece.b64.length > SESSION_FILE_PIECE_CHARS ||
+        u.received + bytes.length > u.size
+      )
+        throw new SessionError(
+          "invalid",
+          "A piece is larger than the file said; the upload was cancelled",
+          id,
+        );
+      u.writing = true;
+      await appendFile(path, bytes, { mode: 0o600 });
+      this.checkUpload(s, u, signal);
+      u.received += bytes.length;
+      u.next++;
+      if (u.next < u.count) {
+        u.writing = false;
+        return { received: u.received };
+      }
       if (u.received !== u.size)
         throw new SessionError(
           "invalid",
           "The file arrived incomplete; nothing was added",
           id,
         );
-      const whole = await readFile(u.path).catch((e) => {
-        throw this.stoppedOr(s, id, e);
+      const whole = await readFile(path);
+      if (!(await u.lease.release()))
+        throw new Error("the upload staging folder could not be removed");
+      this.checkUpload(s, u, signal);
+      const { file } = await session.uploadFile(whole, {
+        name: u.name,
+        mimeType: u.mimeType,
       });
-      this.alive(s, id);
-      const { file } = await s.host.session
-        .uploadFile(whole, { name: u.name, mimeType: u.mimeType })
-        .catch((e) => {
-          throw this.stoppedOr(s, id, e);
-        });
+      if ((u.cancelled || signal?.aborted) && !s.stopPromise)
+        await session.removeFile(file.path).catch(() => {});
+      this.checkUpload(s, u, signal);
+      s.uploads.delete(uploadId);
       s.files.set(file.path, {
         name: u.name,
         mimeType: u.mimeType,
@@ -1453,8 +1443,12 @@ export class ForkSessionManager {
           name: u.name,
         },
       };
-    } finally {
-      await rm(u.path, { force: true });
+    } catch (error) {
+      await this.dropUpload(s, uploadId, u);
+      if (s.stopPromise)
+        throw new SessionError("stopped", "That test session is stopped", id);
+      if (error instanceof SessionError) throw error;
+      throw new SessionError("invalid", errorMessage(error), id);
     }
   }
 
@@ -1484,32 +1478,33 @@ export class ForkSessionManager {
       : [];
   }
 
-  /** The user removed a chip whose file was still uploading: forget the upload and its staged bytes, so it no longer counts toward the session's limit. */
-  cancelUpload(id: string, uploadId: string, chatId?: string): void {
-    const s = this.owned(id, chatId);
-    if (s?.uploads.has(uploadId)) this.dropUpload(s, uploadId);
-  }
-
-  /** A stop that began while a file piece was being written ends the upload as "stopped", never by recreating the removed folder. */
-  private alive(s: Live, id: string): void {
-    if (s.state === "stopped" || s.stopPromise || !s.host?.session)
-      throw new SessionError("stopped", "That test session is stopped", id);
-  }
-
-  private stoppedOr<Cause>(
-    s: Live,
+  /** The user removed a chip whose file was still uploading: discard the staged bytes and free its slot. */
+  async cancelUpload(
     id: string,
-    cause: Cause,
-  ): Cause | SessionError {
-    return s.state === "stopped" || s.stopPromise || !s.host?.session
-      ? new SessionError("stopped", "That test session is stopped", id)
-      : cause;
+    uploadId: string,
+    chatId?: string,
+  ): Promise<void> {
+    const s = this.owned(id, chatId);
+    const u = s?.uploads.get(uploadId);
+    if (s && u) await this.dropUpload(s, uploadId, u);
   }
 
-  private dropUpload(s: Live, uploadId: string) {
-    const u = s.uploads.get(uploadId);
-    s.uploads.delete(uploadId);
-    if (u) void rm(u.path, { force: true });
+  private checkUpload(s: Live, u: Upload, signal?: AbortSignal): void {
+    if (s.state === "stopped" || s.stopPromise)
+      throw new SessionError("stopped", "That test session is stopped", s.id);
+    if (u.cancelled || signal?.aborted)
+      throw new SessionError("invalid", "That upload was cancelled", s.id);
+  }
+
+  private async dropUpload(
+    s: Live,
+    uploadId: string,
+    u: Upload,
+  ): Promise<void> {
+    u.cancelled = true;
+    if (await u.lease.release()) {
+      if (s.uploads.get(uploadId) === u) s.uploads.delete(uploadId);
+    } else s.log.add("error", "An upload staging folder could not be removed.");
   }
 
   /**
@@ -1751,6 +1746,9 @@ export class ForkSessionManager {
       if (s.state !== "stopped") this.status(s);
     });
     await s.startup;
+    const droppingUploads = Promise.all(
+      [...s.uploads].map(([id, u]) => this.dropUpload(s, id, u)),
+    );
     let processesLeft = 0;
     try {
       const closed = await s.host?.close(this.o.listProcesses, this.o.graceMs);
@@ -1777,6 +1775,7 @@ export class ForkSessionManager {
       await boundedWait("the fork's last file copy", s.copying, 5_000).catch(
         () => {},
       );
+    await droppingUploads;
     const dirRemoved = await this.removeDir(s.dir);
     s.cleanup = { processesLeft, dirRemoved };
     s.state = "stopped";
