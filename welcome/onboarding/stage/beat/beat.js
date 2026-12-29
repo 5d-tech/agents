@@ -1332,9 +1332,11 @@
   // The music's clock while it plays; the page's when there's no sound.
   const ticking = () => !!S?.playing && ctx?.state === "running";
   const clock = () => (ticking() ? ctx.currentTime : performance.now() / 1000);
+  /** Till t, or till the clock t was read from is no longer the one in use. */
   const until = async (t) => {
-    const me = root;
-    while (root === me && clock() < t)
+    const me = root,
+      live = ticking();
+    while (root === me && ticking() === live && clock() < t)
       await sleep(Math.max(4, Math.min(50, (t - clock()) * 1000)));
   };
   async function amplify() {
@@ -1354,15 +1356,18 @@
     for (let i = 0; i < 10 && ctx && !ticking(); i++) await sleep(30);
     if (root !== me) return;
     // It lands on a downbeat, with time for the robot's flight before it.
-    const t0 = clock(),
+    const t0 = performance.now(),
       least = last ? 2.1 : 1.8;
-    let at = t0 + least;
-    if (ticking()) {
-      at = nextTime + ((STEPS - S.step) % STEPS) * stepDur();
-      while (at < t0 + least) at += bar();
-    }
+    const downbeat = (from) => {
+      if (!ticking()) return from;
+      let t = nextTime + ((STEPS - S.step) % STEPS) * stepDur();
+      while (t < from) t += bar();
+      return t;
+    };
+    let live = ticking(),
+      at = downbeat(clock() + least);
     const swell = (to) =>
-      ctx &&
+      ticking() &&
       riser(
         ctx.currentTime + 0.05,
         Math.max(0.2, to - clock() - 0.05),
@@ -1388,7 +1393,17 @@
     for (;;) {
       await until(at - BeatBot.DIVE / 1000 - 0.05);
       if (root !== me || !S) return;
-      if (waiting?.recipe || clock() - t0 > 6) break;
+      // The sound started only now (or stopped): its clock and the page's
+      // have nothing in common, so the landing is set again on the new one.
+      if (ticking() !== live) {
+        live = ticking();
+        const left = least - (performance.now() - t0) / 1000;
+        at = downbeat(clock() + Math.max(BeatBot.DIVE / 1000 + 0.1, left));
+        BeatBot.later(ms(at));
+        swell(at);
+        continue;
+      }
+      if (waiting?.recipe || performance.now() - t0 > 6000) break;
       at += bar();
       BeatBot.later(ms(at));
       swell(at);
@@ -1415,10 +1430,14 @@
       later(setMode, wait - 5);
       later(() => landed(last), wait);
     };
-    if (ticking()) S.land = { at, go };
-    else {
+    if (!live) {
       await until(at);
       if (root !== me || !S) return;
+      // (it started during the dive: the next downbeat)
+      if (ticking()) at = clock();
+    }
+    if (ticking()) S.land = { at, go };
+    else {
       go(ctx?.currentTime ?? 0);
       if (last) finish(1500);
     }

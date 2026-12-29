@@ -221,6 +221,11 @@ const amp = (level: number, key: string) => ({
   recipe: { level, moves: globalThis.BeatArrange.movesFor(level) },
   key,
 });
+/** Amplify has asked for its recipe: an answer from before that is dropped. */
+const asked = (page: Page) =>
+  page.waitForFunction(() =>
+    window.__sent.some((s) => s.name === "part.beat.amplify"),
+  );
 const KEY = "kick:y...y...y...y...|conga:..y...........y.";
 /** What the beatmaker sent (the page's own `part.opened` aside). */
 const beatSent = async (page: Page) =>
@@ -306,6 +311,7 @@ test("after Amplify, a tap on a row it brought makes the row theirs, and they ca
     await page.waitForFunction(() => window.Beat.state?.stage === "ready");
     await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 4000 });
     await page.click('.bm [data-bm="amp"]', { force: true });
+    await asked(page);
     await ops(page, [amp(1, "kick:y...y...y...y...")]);
     await page.waitForFunction(landedAt, 1, {
       timeout: 8000,
@@ -385,6 +391,33 @@ test("the robot circles until the agent answers, then lands on a downbeat", asyn
     );
     expect(first).toMatchObject({ step: 0, bar: 0 });
     expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("Amplify lands though the sound starts late, on a page that has been open a while", async () => {
+  if (!browser) return;
+  const page = await scene();
+  try {
+    // The sound's clock stands still while the page's runs on, and the sound
+    // starts only a while after the press, as with wireless headphones.
+    await page.evaluate(async () => {
+      const ctx = window.Sfx.context();
+      if (!ctx) throw new Error("no sound");
+      await ctx.suspend();
+      const resume = ctx.resume.bind(ctx);
+      ctx.resume = () =>
+        new Promise((done) => setTimeout(() => done(resume()), 700));
+    });
+    const rows = [{ id: "kick", cells: "y...y...y...y..." }];
+    await ops(page, [{ ...OPEN, rows, free: true }]);
+    await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 4000 });
+    await page.waitForTimeout(10_000);
+    await page.click('.bm [data-bm="amp"]', { force: true });
+    await asked(page);
+    await ops(page, [amp(1, "kick:y...y...y...y...")]);
+    await page.waitForFunction(landedAt, 1, { timeout: 7000 });
   } finally {
     await page.close();
   }
