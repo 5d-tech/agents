@@ -77,6 +77,8 @@ export type SceneHockey = {
   u: number;
   v: number;
   you: TableAt;
+  /** Their mallet's light, 0..1. */
+  glow: number;
   far: TableAt;
   result: string | null;
   /** Played again after the welcome: the score so far. */

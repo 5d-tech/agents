@@ -94,6 +94,7 @@ test("the blob scans the table in, waits in the middle, and a click on it launch
     expect(await page.locator(".hockey-hint").count()).toBe(1);
     await Bun.sleep(600);
     expect((await state(page))?.phase).toBe("ready");
+    expect((await state(page))?.glow).toBe(0);
     // Their mouse is their mallet, on their half.
     const p = await screen(page, 0.3, 0.8);
     await page.mouse.move(p.x, p.y, { steps: 4 });
@@ -101,6 +102,8 @@ test("the blob scans the table in, waits in the middle, and a click on it launch
     const s0 = await state(page);
     expect(s0?.you.u).toBeCloseTo(0.3, 1);
     expect(s0?.you.v).toBeCloseTo(0.8, 1);
+    // From its first move their mallet is lit.
+    expect(s0?.glow).toBeGreaterThan(0.6);
     // Off their half, it stops at the line.
     const q = await screen(page, 0.5, 0.2);
     await page.mouse.move(q.x, q.y, { steps: 4 });

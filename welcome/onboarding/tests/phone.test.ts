@@ -250,6 +250,9 @@ for (const [width, height] of [
       expect(await page.locator(".hockey-target").count()).toBe(1);
       const taken = (await state())?.you.u ?? 0;
       await page.waitForTimeout(400);
+      // (lit while it's held, and not before)
+      expect(still?.glow).toBeLessThan(0.02);
+      expect((await state())?.glow).toBeGreaterThan(0.95);
       expect((await state())?.you.u).toBeCloseTo(taken, 2);
       const way = mallet.x < width / 2 ? 1 : -1;
       for (let i = 1; i <= 20; i++) {
@@ -274,6 +277,11 @@ for (const [width, height] of [
       await finger("touchEnd");
       await page.waitForFunction(
         () => !document.querySelector(".hockey-hint, .hockey-target"),
+      );
+      await page.waitForFunction(
+        () => (window.Hockey.state?.glow ?? 1) < 0.05,
+        null,
+        { timeout: 2000 },
       );
     } finally {
       await page.close();

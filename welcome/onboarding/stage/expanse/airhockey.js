@@ -238,8 +238,9 @@
             o({ width: 2, alpha: (1 - age) * 0.8 * fade, glow: 0.8 }),
           );
       }
+      if (st.phase !== "meet") halo(g, st.you, st.glow * fade);
       if (trail.length > 2) tools.streak(trail, o({ alpha: st.trailK * fade }));
-      if (st.phase !== "meet") mallet(tools, st.you, o());
+      if (st.phase !== "meet") mallet(tools, st.you, o(), st.glow);
     }
 
     // The near rails last: they're in front of everything on the table.
@@ -257,8 +258,33 @@
     }
   }
 
-  // A mallet: a disc with a knob on it, its rim glowing.
-  function mallet(tools, m, o) {
+  // The light round their mallet while it's theirs, wide enough to show on
+  // every side of a finger that covers it.
+  function halo(g, m, k) {
+    if (k < 0.01) return;
+    const c = Field.screen(U(m.x), m.y);
+    const r = Math.abs(Field.screen(U(m.x + M), m.y).x - c.x);
+    const deep =
+      (Field.screen(U(m.x), m.y + M).y - Field.screen(U(m.x), m.y - M).y) / 2;
+    const hue = window.Mood?.hue ?? 24;
+    const wide = r * 2.3;
+    const light = g.createRadialGradient(0, 0, r * 0.8, 0, 0, wide);
+    light.addColorStop(0, `hsla(${hue} 95% 66% / ${0.75 * k})`);
+    light.addColorStop(0.35, `hsla(${hue} 92% 58% / ${0.48 * k})`);
+    light.addColorStop(1, `hsla(${hue} 90% 50% / 0)`);
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.translate(c.x, c.y);
+    g.scale(1, deep / r);
+    g.fillStyle = light;
+    g.beginPath();
+    g.arc(0, 0, wide, 0, 2 * Math.PI);
+    g.fill();
+    g.restore();
+  }
+
+  // A mallet: a disc with a knob on it, its rim glowing (more, by `lit`).
+  function mallet(tools, m, o, lit = 0) {
     tools.disc(U(m.x), m.y + 0.012, M * 1.02, {
       ...o,
       height: 0,
@@ -272,8 +298,8 @@
       top: 52,
       side: 30,
       edge: 1,
-      width: 1.5,
-      glow: 0.8,
+      width: 1.5 + lit,
+      glow: 0.8 + lit * 0.8,
     });
     tools.disc(U(m.x), m.y, M * 0.45, {
       ...o,
@@ -501,6 +527,8 @@
       aim: { x: A / 2, y: 0.84 },
       home: { x: A / 2, y: 0.84 }, // the middle of the hint's slide
       hintFrom: 0,
+      moved: false,
+      glow: 0, // their mallet's light, 0..1
       touching: { you: false, far: false },
       trailK: 0,
       closing: 0,
@@ -521,7 +549,11 @@
         for (const [kind, fn] of HOLDS) room().removeEventListener(kind, fn);
       };
     } else {
-      unmove = Field.on("move", steer);
+      // (with a mouse it's theirs from the first move)
+      unmove = Field.on("move", (at) => {
+        steer(at);
+        if (st && ["ready", "play"].includes(st.phase)) st.moved = true;
+      });
       room().addEventListener("pointerdown", press);
     }
     Mood.set({ tone: "focused", energy: 0.35, ease: 0.8 });
@@ -742,6 +774,10 @@
 
     if (st.phase === "ready" || st.phase === "play" || st.phase === "over")
       place();
+    // Their mallet is lit while they have it: quick to come, slower to go.
+    // Softer with a mouse, as no finger covers it.
+    const lit = st.phone ? (st.held ? 1 : 0) : st.moved ? 0.65 : 0;
+    st.glow += (lit - st.glow) * (1 - Math.exp(-dt / (lit ? 0.05 : 0.1)));
     if (finger) moveHint(t, dt);
     if (target) {
       target.style.left = `${Pr.sx}px`;
@@ -979,6 +1015,7 @@
         u: U(st.puck.x),
         v: st.puck.y,
         you: { u: U(st.you.x), v: st.you.y },
+        glow: st.glow,
         far: { u: U(st.far.x), v: st.far.y },
         result: st.result,
         score: st.free ? { you: st.free.you, blob: st.free.blob } : null,
