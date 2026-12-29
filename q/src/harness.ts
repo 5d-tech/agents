@@ -504,7 +504,7 @@ export interface HarnessDependencies {
   contextCeiling?: 120000 | 500000;
   /** The main model's real limits (`rt://info`), read once at turn start to size the request budget and the completed-turn compaction trigger
    * (`windowTriggerTokens`, measured with the provider's reported tokens). Unlike the experimental `contextCeiling`, nothing is re-read mid-turn
-   * and the fit checks stay in characters. Unknown limits keep the 120,000-char default. */
+   * and the projector measures fit in characters, or bytes with exact fork reads. Unknown limits keep the 120,000-char default. */
   modelCapacity?: (signal: AbortSignal) => Promise<ContextCapacity | undefined>;
   contextCapacity?: (
     signal: AbortSignal,
@@ -1292,8 +1292,7 @@ async function runTrackedTurn(
     return messages;
   };
   let messages = buildMessages(startView);
-  // Measure the entire request, including tool schemas and current prompt, before
-  // reserving half the context for subsequent active work. Never use in-flight notes.
+  // Measure the request with tool schemas and the current prompt before checking the compaction trigger. Never use in-flight notes.
   if (deps.contextCeiling)
     requestBudget = contextBudget(
       deps.contextCeiling,

@@ -519,9 +519,8 @@ export function requestTokens(r: RequestMeasure) {
       : (r.reportedTokens * r.chars) / r.reportedChars;
   return Math.min(scaled, r.chars);
 }
-/** Compact when the request has reached its share of the budget, or leaves less than `headroomChars` under the fit limit. The fit check stays
- * in chars, which the budget counts at one byte per token, so a request never overflows the window whatever the token share says, and on a
- * small window (128K, 200K) the headroom starts compaction before the token share and before the fit check would cut whole turns. */
+/** Compact when the request reaches its share of the budget or leaves less than `headroomChars` under the fit limit.
+ * On 128K and 200K windows the headroom usually starts compaction before the token share. The projector checks fit separately. */
 export function requestNeedsCompaction(r: RequestMeasure) {
   const share =
     r.triggerTokens === undefined

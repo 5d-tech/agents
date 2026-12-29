@@ -6,8 +6,8 @@
 // Accepts: no summary on a 1M window while the chat's reported tokens are under its 200,000-token share (20%), or, with no reported count,
 // while chars / 4 is; each main-model usage record carries its request's measured size; a summary at the 60,000-char default when the window is unknown; the summary request asks for the concrete work-state
 // handoff; a short turn on a 64K window still answers; on 128K and 200K windows a summary once a pasted turn takes the request past 60,000
-// chars, with no over-budget pointer and every planted fact still in the request. Rejects: a summary once the reported count reaches
-// the share; a summary on a 1M window for the same pasted turns.
+// chars, with no over-budget pointer and every planted fact still in the request. The scaled count reaching the share triggers a summary.
+// Rejects a summary on a 1M window for the same pasted turns.
 // Guard: every model-window request stays under 1.25x the trigger at chars / 4 (the per-request cap), because the window fit binds first.
 import { expect, test } from "bun:test";
 import {
@@ -312,8 +312,8 @@ const PLANTED = ["FACT-CODENAME-17", "FACT-TEAM-HERON", "FACT-P1"];
 
 // Regression (0.2.65 end-to-end run): on 128K and 200K windows the 64K token share sits past the fit limit (120,000 and 146,752 chars), and
 // with only one work batch (16,384 chars) of room a request of about 89,000 chars after a paste was not summarized. The next pasted turn then
-// overflowed the fit limit, and the over-budget path covered recent turns with a pointer, so a planted fact left the request. The 60,000-char
-// fit headroom summarizes on the paste turn instead, at 60,000 chars as 0.2.64 did. Fails with `compactHeadroom` set back to one work batch.
+// overflowed the fit limit, and the over-budget path covered recent turns with a pointer, so a planted fact left the request. The headroom
+// check now triggers a summary above 60,000 chars on both windows. Fails with `compactHeadroom` set back to one work batch.
 for (const contextWindow of [128_000, 200_000]) {
   test(`a ${contextWindow / 1000}K model summarizes once a paste takes the request past 60,000 chars, and every planted fact stays in the request`, async () => {
     const budget = contextBudget("window", {

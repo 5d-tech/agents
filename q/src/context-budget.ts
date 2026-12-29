@@ -1,5 +1,5 @@
-// Request budgeting. The fit check counts UTF-8 bytes as a conservative token estimate; the model-window compaction trigger counts
-// tokens, from the provider's reported usage when there is any (see `requestNeedsCompaction` in turn-memory.ts).
+// The projector counts characters for ordinary requests and UTF-8 bytes for requests with exact fork reads.
+// The model-window compaction trigger estimates tokens from reported usage when available (see `requestNeedsCompaction` in turn-memory.ts).
 import { limits } from "./config.ts";
 export interface ContextCapacity {
   contextWindow?: number;
