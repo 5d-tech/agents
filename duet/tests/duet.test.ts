@@ -22,10 +22,10 @@ test("the person's phrase starts a turn, and the model answers with the same eve
   ]);
   // The model's own phrase starts no further turn.
   expect(t.turns()).toEqual(["The person played: C4 C4 G4"]);
-  // The person waits for the answer, so no call may reason at length.
+  // The person waits for the answer, so no call may reason first.
   expect(t.completions().length).toBeGreaterThan(0);
   for (const call of t.completions())
-    expect(call).toMatchObject({ reasoningEffort: "low", maxTokens: 2_000 });
+    expect(call).toMatchObject({ reasoningEffort: "none", maxTokens: 2_000 });
 });
 
 test("a note that is not on the keyboard is refused before the handler runs", async () => {
