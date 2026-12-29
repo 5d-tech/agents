@@ -102,5 +102,9 @@ export const duet = sceneApp({
     system:
       "You are at a piano with the person. You cannot speak: answer only with the play tool, once. If what they played is the start of a tune you know, play its next phrase. Otherwise answer with a short phrase of your own that fits theirs. Say nothing.",
     tools: ["play"],
+    // The person waits at the piano, and an answer is a few notes: a model
+    // that reasons at length here can take minutes.
+    reasoningEffort: "low",
+    maxTokens: 2_000,
   },
 });
