@@ -7,6 +7,7 @@ import type {
   JsonObject,
   JsonValue,
 } from "@portal-protocol/core/v1";
+import { forkReadFields } from "./fork-read-output.ts";
 import { isObjectValue, isString } from "./runtime-value.ts";
 import type { MemorySources, WorkingBrief } from "./turn-memory.ts";
 
@@ -82,6 +83,7 @@ export function memoryBody(value: JsonValue | BlockResult | undefined) {
 /** One terminal event per call; user corrections remain verbatim and turns retain their identity. */
 export function memoryInput(events: readonly AgentEvent[]) {
   const latest = new Map<string, AgentEvent>();
+  const retainedReads = forkReadFields(events);
   for (const e of events)
     if (e.payload.type === "toolCall") latest.set(e.payload.toolCallId, e);
   const rows = events.map((e) => {
@@ -120,7 +122,15 @@ export function memoryInput(events: readonly AgentEvent[]) {
           ref: p.toolCallId,
           tool: p.toolName,
           status: p.status,
-          ...memoryBody(p.output),
+          ...memoryBody(
+            retainedReads.has(p.toolCallId)
+              ? (p.output?.text ??
+                  p.content
+                    ?.map((block) => (block.type === "text" ? block.text : ""))
+                    .join("") ??
+                  p.output)
+              : p.output,
+          ),
         },
       ];
     if (p.type === "unblocked")

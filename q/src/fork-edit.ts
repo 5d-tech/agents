@@ -5,6 +5,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
+import { limits } from "./config.ts";
 import { isNumber, isString } from "./runtime-value.ts";
 import { object } from "./wire.ts";
 
@@ -12,10 +13,9 @@ export const EDIT_LIMITS = {
   files: 150,
   matches: 30,
   outline: 80,
-  readLines: 300,
-  /** JSON-encoded characters of one read's text. Kept under `limits.resultInlineChars` (8,000) with room for the envelope, so a returned range reaches
-   * the model whole: at 16,000 a 300-line slice of a bundle was offloaded and the model saw a 1,200-char head and 800-char tail of it (chat 8b100bb4). */
-  readChars: 6_000,
+  readLines: 2_000,
+  /** UTF-8 bytes of numbered text before JSON escaping. */
+  readBytes: 50_000,
   lineChars: 200,
   /** Lines of context a search may ask for on each side of a match. */
   contextLines: 5,
@@ -242,49 +242,116 @@ export async function search(
     };
   return record;
 }
-/** A line range of one text file (at most 300 lines and 6,000 JSON-encoded characters per call). */
+const splitsCodePoint = (line: string, at: number) =>
+  line.charCodeAt(at - 1) >= 0xd800 &&
+  line.charCodeAt(at - 1) <= 0xdbff &&
+  line.charCodeAt(at) >= 0xdc00 &&
+  line.charCodeAt(at) <= 0xdfff;
+
+/** A numbered range of up to 2,000 lines and 50 KB of UTF-8 text. Its serialized reply also fits under the bridge limit. */
 export async function read(
   dir: string,
   path: JsonValue | undefined,
   from?: JsonValue | undefined,
   to?: JsonValue | undefined,
+  offset?: JsonValue | undefined,
+  envelope: JsonObject = {},
 ): Promise<JsonObject> {
   const abs = safePath(dir, path);
   if (!existsSync(abs)) throw Error(`No file ${String(path)} in the fork`);
-  const lines = (await readText(abs, String(path))).split("\n");
+  const bytes = await readFile(abs);
+  if (!isText(bytes)) throw Error(`${String(path)} is a binary file`);
+  const lines = new TextDecoder("utf-8", { ignoreBOM: true })
+    .decode(bytes)
+    .split("\n");
   const a = isNumber(from) && from >= 1 ? Math.floor(from) : 1;
-  let b =
-    isNumber(to) && to >= a ? Math.floor(to) : a + EDIT_LIMITS.readLines - 1;
-  b = Math.min(b, a + EDIT_LIMITS.readLines - 1, lines.length);
-  const out: string[] = [];
-  let chars = 0,
-    last = a - 1;
-  for (let i = a; i <= b; i++) {
-    const l = `${i}: ${lines[i - 1]}`;
-    // Count the line as the result carries it: JSON-escaped, plus its escaped "\n" (2 chars) in place of the quotes.
-    const size = JSON.stringify(l).length;
-    if (chars + size > EDIT_LIMITS.readChars && out.length > 0) break;
-    out.push(l);
-    chars += size;
-    last = i;
-  }
-  const record = {
+  const requestedTo = isNumber(to) && to >= a ? Math.floor(to) : undefined;
+  const b = Math.min(
+    requestedTo ?? Infinity,
+    a + EDIT_LIMITS.readLines - 1,
+    lines.length,
+  );
+  const start = offset === undefined ? 0 : offset;
+  const first = lines[a - 1] ?? "";
+  if (
+    !isNumber(start) ||
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    start > first.length ||
+    splitsCodePoint(first, start)
+  )
+    throw Error(
+      "offset must be a UTF-16 offset at a character boundary on the from line",
+    );
+  const note =
+    lines.length > EDIT_LIMITS.largeFileLines
+      ? `${String(path)} has ${lines.length} lines: use search to find distinctive anchors before paging; read around the hit (from/to), then patch with find/replace.`
+      : undefined;
+  const base = {
     path: String(path),
     from: a,
-    to: last,
+    ...(start > 0 && { offset: start }),
     totalLines: lines.length,
-    text: out.join("\n"),
+    ...envelope,
   };
-  if (last >= lines.length) return record;
-  // Paging (no `to`, or a range cut by the caps), not a focused read around an anchor, gets the note.
-  const paging = !isNumber(to) || last < Math.floor(to);
-  if (paging && lines.length > EDIT_LIMITS.largeFileLines)
-    return {
-      ...record,
-      nextFrom: last + 1,
-      note: `${String(path)} has ${lines.length} lines: do not page through it. search for a distinctive literal (context:3 shows nearby lines), read only around that line (from/to), then patch with find/replace.`,
-    };
-  return { ...record, nextFrom: last + 1 };
+  // Reserve the largest metadata for this page before counting the text: a paging note and both cursor coordinates may be needed.
+  const overhead = Buffer.byteLength(
+    JSON.stringify({
+      ...base,
+      to: lines.length,
+      text: "",
+      nextFrom: lines.length,
+      nextOffset: bytes.length,
+      note,
+    }),
+  );
+  const out: string[] = [];
+  let textBytes = 0,
+    jsonBytes = overhead,
+    last = a - 1,
+    nextOffset = 0;
+  for (let i = a; i <= b; i++) {
+    const line = lines[i - 1];
+    const at = i === a ? start : 0;
+    const prefix = `${out.length ? "\n" : ""}${i}: `;
+    const fits = (chunk: string) =>
+      textBytes + Buffer.byteLength(chunk) <= EDIT_LIMITS.readBytes &&
+      jsonBytes + Buffer.byteLength(JSON.stringify(chunk)) - 2 <=
+        limits.resultBytes;
+    let end = line.length;
+    let chunk = prefix + line.slice(at);
+    if (!fits(chunk)) {
+      let low = at,
+        high = end;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (fits(prefix + line.slice(at, middle))) low = middle;
+        else high = middle - 1;
+      }
+      end = splitsCodePoint(line, low) ? low - 1 : low;
+      if (end === at && (end < line.length || !fits(prefix))) break;
+      chunk = prefix + line.slice(at, end);
+    }
+    out.push(chunk);
+    last = i;
+    if (end < line.length) {
+      nextOffset = end;
+      break;
+    }
+    textBytes += Buffer.byteLength(chunk);
+    jsonBytes += Buffer.byteLength(JSON.stringify(chunk)) - 2;
+  }
+  const record = { ...base, to: last, text: out.join("") };
+  if (!nextOffset && last >= lines.length) return record;
+  return {
+    ...record,
+    nextFrom: nextOffset ? last : last + 1,
+    ...(nextOffset > 0 && { nextOffset }),
+    ...(note &&
+      (requestedTo === undefined || last < requestedTo || nextOffset > 0) && {
+        note,
+      }),
+  };
 }
 /** One place a find text matches: character offsets in the file, end exclusive. */
 interface Span {

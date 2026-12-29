@@ -81,6 +81,8 @@ A live test session now starts with at most $10, the same total the window's "Ad
 
 Fork tests price the `default` alias as Gemini 4 Neon, the model Q recommends, instead of Sonnet 5.5. When the broker reports no cost, a reply that names Neon or names no model is estimated at Google's paid-tier rates: $3 per million input tokens, $15 output and $0.15 cached input. Before, those replies were estimated at Sonnet's $2 and $10, about a third below what Neon costs.
 
+Fork edit reads return up to 50 KB or 2,000 lines, with a line and offset cursor for partial lines. Q keeps exact reads returned or printed by code in later model requests until a summary covers them or the request reaches its hard context limit.
+
 ## What's new in 0.2.64
 
 Fixes from a long fork session that read a 17,280-line bundle for 11 turns and never applied an edit:

@@ -286,6 +286,8 @@ const RULE_ACTIONS = new Set([
   "review",
   "start",
 ]);
+const EDIT_NEXT =
+  "Patch now, 1–2 hunks: edit {patch:{path, from, to, replace}} for lines you just read, or {patch:{path, find, replace}} (indentation and whitespace may differ). It saves itself; review when you are ready.";
 /** The explicit next step of a result, by action. Q follows it instead of polling to find out. */
 export function nextStep(action: string, r: JsonObject): string | undefined {
   if (r.next !== undefined) return undefined;
@@ -3478,10 +3480,10 @@ export class ForkWorkspace {
         directory: dir,
       };
     if (modes[0] === "read")
-      return {
-        ...(await forkEdit.read(dir, args.read, args.from, args.to)),
+      return forkEdit.read(dir, args.read, args.from, args.to, args.offset, {
         directory: dir,
-      };
+        next: EDIT_NEXT,
+      });
     const applied = await forkEdit.patch(dir, args.patch);
     // A new file outside the bundle's file list is not packed, so it would silently not survive: say so.
     const allow = Array.isArray(this.state?.allowlist)

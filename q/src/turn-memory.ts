@@ -10,6 +10,7 @@ import type {
 import { boundBrief, type NewChunk } from "./brief-archive.ts";
 import { anyRepair, type RepairCounts } from "./brief-repair.ts";
 import { type ResetInfo, resetBrief } from "./context-reset.ts";
+import { forkReadFields } from "./fork-read-output.ts";
 import { FORK_LOG_TITLE } from "./fork-session-log.ts";
 import { forkSessionTurnIds } from "./fork-session-turns.ts";
 import { LOCAL_TITLE, localRecords, recordLocal } from "./local-records.ts";
@@ -543,6 +544,8 @@ export interface CompactOptions {
   signal?: AbortSignal;
   skipUnchanged?: boolean;
   request?: RequestMeasure;
+  /** The full request, including exact fork reads, cannot fit without more room. */
+  required?: boolean;
   /** Test hook: override SYNC_MAX_REQUESTS / SYNC_MAX_MS for the awaited path. */
   syncBound?: { requests?: number; ms?: number };
   /** Memory requests the caller has sent so far in this turn, retries and pieces included (a running total). Without it each committed group counts as one. */
@@ -579,6 +582,8 @@ export function prepareCompaction(
   // Never let newly emitted work or steering alter a batch already being summarized.
   const snapshot = structuredClone(ctx.history);
   const turns = indexTurns(snapshot, saved);
+  const readFields = forkReadFields(snapshot);
+  const pointerCovered = new Set<string>();
   // Every older turn is findable by topic with results.list: a turn no summary has labelled yet gets a label and terms written by code. A model label
   // (`describe` below, once a summary or a pointer brief covers the turn) replaces it.
   for (const [id, entries] of turns) {
@@ -701,8 +706,10 @@ export function prepareCompaction(
         );
       describe(next.archives);
       brief = next;
+      if (record.reset) pointerCovered.clear();
       for (const t of batch) {
         covered.add(t.id);
+        if (record.fallback) pointerCovered.add(t.id);
         if (
           record.reset ||
           (object(record.fallback) && record.fallback.includesRecent === true)
@@ -752,7 +759,17 @@ export function prepareCompaction(
   ]);
   const pending = eligible.filter(([id]) => !covered.has(id));
   const view = () => ({
-    events: visible(snapshot.filter((e) => shows(turnId(e) ?? "", covered))),
+    events: visible(
+      snapshot.filter((event) => {
+        const id = turnId(event) ?? "";
+        return (
+          shows(id, covered) ||
+          (pointerCovered.has(id) &&
+            event.payload.type === "toolCall" &&
+            readFields.has(event.payload.toolCallId))
+        );
+      }),
+    ),
     brief,
     covered: covered.size,
   });
@@ -784,7 +801,10 @@ export function prepareCompaction(
     }
   };
   let started = false;
+  let attemptedSummary = false;
   return {
+    canSummarize: () =>
+      !attemptedSummary && pending.some(([id]) => !covered.has(id)),
     view: view(),
     /** The view as it is now (after a reset); `view` stays the snapshot taken when the plan was made, which the overlap rescue compares against. */
     current: view,
@@ -823,6 +843,7 @@ export function prepareCompaction(
       recordLocal(ctx, "compact completed turn", record);
       describe(next.archives);
       brief = next;
+      pointerCovered.clear();
       for (const [id] of batch) {
         covered.add(id);
         resetCovered.add(id);
@@ -943,19 +964,23 @@ export function prepareCompaction(
       for (const [id] of batch) {
         covered.add(id);
         if (includesRecent) resetCovered.add(id);
+        pointerCovered.add(id);
       }
       parent = digestRecord(record);
       return { covered: batch.length };
     },
     async compact(summarize: Summarize, options: CompactOptions = {}) {
-      if (started) throw Error("Compaction batch already started");
+      if (started && !(options.required && !attemptedSummary))
+        throw Error("Compaction batch already started");
       started = true;
       // When to summarize. With a request measurement (the harness always passes one): only when the request about to be sent has reached a share of its
       // real budget, or would not fit with one batch of this turn's own growth; below the share the memory model is not called at all and the turn pays
       // nothing. Without one (direct callers), the older count rule: 3 pending turns or 16,000 chars.
-      const refresh = options.request
-        ? pending.length > 0 && requestNeedsCompaction(options.request)
-        : pending.length >= 3 || JSON.stringify(pending).length >= 16000;
+      const refresh =
+        options.required ||
+        (options.request
+          ? pending.length > 0 && requestNeedsCompaction(options.request)
+          : pending.length >= 3 || JSON.stringify(pending).length >= 16000);
       // Optional work covers one whole ended turn. Oversized turns still use the
       // existing fragment path; never truncate originals to meet the deadline.
       // Total work per turn is bounded: take the longest prefix of the backlog that fits the piece budget (at least one turn).
@@ -1172,6 +1197,7 @@ export function prepareCompaction(
         }
       }
       if (refresh && !skip) {
+        attemptedSummary = true;
         const syncRequests = options.syncBound?.requests ?? SYNC_MAX_REQUESTS,
           syncMs = options.syncBound?.ms ?? SYNC_MAX_MS,
           startedAt = Date.now();

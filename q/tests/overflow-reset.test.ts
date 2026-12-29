@@ -717,3 +717,63 @@ test("reading a decoded payload as an envelope names its real type and the fix i
     (await run('await results.data({id:"obj"});throw Error("boom");')).error,
   ).not.toContain("already returns");
 });
+
+test("a pointer-only fallback retains exact read output until a confirmed reset", () => {
+  const history = endedTurns(5, 20);
+  const raw = "Exact page body";
+  const original = history.find(
+    ({ payload }) =>
+      payload.type === "toolCall" &&
+      payload.toolCallId === "root-0" &&
+      payload.status === "completed",
+  );
+  if (original?.payload.type !== "toolCall")
+    throw Error("No read outcome in the fixture");
+  original.payload.output = { forkReadFields: ["value"] };
+  original.payload.content = [
+    { type: "text", text: JSON.stringify({ status: "completed", value: raw }) },
+  ];
+  const ctx = fixtureTurn({
+    history,
+    toolCall: (name) => ({
+      toolCallId: `record-${history.length}`,
+      inProgress() {},
+      complete(output) {
+        if (name === "compact completed turn")
+          history.push(
+            ...localEvent(
+              "fixture-turn",
+              readJsonRecord(output?.qLocal),
+              history.length + 1,
+            ),
+          );
+      },
+      fail() {
+        throw Error("Unexpected record failure");
+      },
+      block() {
+        throw Error("Unexpected record block");
+      },
+    }),
+  });
+  const resume = () => prepareCompaction(ctx, new SavedResults(history));
+  const includesRead = (events: AgentEvent[]) =>
+    JSON.stringify(
+      new ContextProjector().project(modelHistory(events)),
+    ).includes(raw);
+  const plan = resume();
+  expect(plan.commitFallback(false)).toEqual({ covered: 2 });
+  expect(includesRead(plan.current().events)).toBe(true);
+  expect(includesRead(resume().view.events)).toBe(true);
+  expect(
+    plan.commitReset({
+      plan: "plan.md",
+      checkpoint: { name: "brief", revision: 1 },
+      proposalTurn: "t4",
+    }),
+  ).toEqual({ covered: 3 });
+  expect(includesRead(plan.current().events)).toBe(false);
+  expect(plan.canSummarize()).toBe(false);
+  expect(includesRead(resume().view.events)).toBe(false);
+  expect(new SavedResults(history).text("root-0")).toContain(raw);
+});

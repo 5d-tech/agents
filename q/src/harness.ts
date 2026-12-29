@@ -60,6 +60,13 @@ import { execute } from "./execute.ts";
 import { rebuildWithRoom } from "./follow-up-room.ts";
 import { ForkWorkspace } from "./fork.ts";
 import { forkInvitationReply, invitationHistory } from "./fork-invitation";
+import {
+  extractForkRead,
+  type ForkReadField,
+  ForkReadOutput,
+  forkReadFields,
+  isForkReadReply,
+} from "./fork-read-output.ts";
 import type { ForkSessionManager } from "./fork-session.ts";
 import { withoutForkSessionTurns } from "./fork-session-turns.ts";
 import {
@@ -79,6 +86,7 @@ import {
   completedResult,
   cutResult,
   FLOOR_OVERFLOW_MESSAGE,
+  ForkReadOverflow,
   lookbackResult,
   type ProjectionMessage,
   type RootCall,
@@ -319,6 +327,7 @@ export function history(
     saved,
   );
   const projected = transcriptFromEvents(events, ctx.fileBase);
+  const readFields = forkReadFields(events);
   const startAt = new Map<number, number>(); // transcript message index -> index of its first output message
   const ended = new Set<string>();
   for (const { payload: p } of ctx.history)
@@ -355,6 +364,7 @@ export function history(
       if (
         block.type === "toolResult" &&
         rootArgs.has(block.id) &&
+        !readFields.has(block.id) &&
         turnOfCall.has(block.id)
       )
         rootCalls.push({
@@ -374,6 +384,7 @@ export function history(
     startAt.set(position, messages.length);
     for (const block of message.blocks) {
       let content: string;
+      let forkRead: ProjectionMessage["forkRead"];
       const result = block.type === "toolResult";
       if (block.type === "text") content = block.text;
       else if (block.type === "file")
@@ -389,7 +400,9 @@ export function history(
         content = `[Earlier tool call ${block.name}: ${block.arguments}]`;
       } else {
         const ref = saved.ref(block.id);
-        content = modelResult(block.text, ref);
+        const read = extractForkRead(block.text, readFields.get(block.id));
+        if (read.exact) forkRead = { data: read.exact, id: block.id };
+        content = modelResult(read.raw, ref);
         if (roots.has(block.id)) content = completedResult(content);
         if (endedCalls.has(block.id)) {
           if (!roots.has(block.id))
@@ -410,6 +423,7 @@ export function history(
           role: message.role === "tool" ? "user" : message.role,
           content,
           ...(result && { result: true }),
+          ...(forkRead && { forkRead }),
           ...((block.type === "toolCall" || block.type === "toolResult") && {
             segmentRoots: [block.id],
           }),
@@ -1369,6 +1383,11 @@ async function runTrackedTurn(
       ),
     );
   let baseLength = messages.length;
+  const rebuildHistory = (view: typeof plan.view) => {
+    const rebuilt = buildMessages(view);
+    messages = [...rebuilt, ...messages.slice(baseLength)];
+    baseLength = rebuilt.length;
+  };
   // Concurrent compaction may start just under overlapChars; this turn's own rounds can then outgrow the budget.
   // Once, await that still-pending work (the end-of-turn grace does not apply mid-turn), rebuild the history from
   // its view, keep this turn's rounds, and let the caller retry. A failed, cancelled or unhelpful summary changes nothing.
@@ -1378,9 +1397,21 @@ async function runTrackedTurn(
     overlapView = undefined;
     const view = await pending;
     if (!view || view.covered <= plan.view.covered) return false;
-    const rebuilt = buildMessages(view);
-    messages = [...rebuilt, ...messages.slice(baseLength)];
-    baseLength = rebuilt.length;
+    rebuildHistory(view);
+    return true;
+  };
+  // A turn that began below its summary trigger can reach the hard limit through reads later in the same turn.
+  const summarizeForReadPressure = async () => {
+    if (await rescue()) return true;
+    if (!plan.canSummarize()) return false;
+    rebuildHistory(
+      await plan.compact(summarize, {
+        required: true,
+        syncBound: deps.syncBound,
+        takeRepairs,
+        requestsUsed: () => memoryRequestTotal,
+      }),
+    );
     return true;
   };
   // The in-turn emergency steps of the projector (earlier arguments to a pointer, latest results to a preview) serve the default path. The
@@ -1471,11 +1502,21 @@ async function runTrackedTurn(
     }
     // Recalculate the complete wire request after every bounded batch. A
     // checkpoint alone is not proof that the next request fits.
+    let allowForkReadCuts = false;
     for (;;) {
+      let pendingReadOverflow = false;
       let projected: ProjectionMessage[] | undefined;
       try {
-        projected = projector.project(messages);
+        projected = projector.project(messages, allowForkReadCuts);
       } catch (error) {
+        pendingReadOverflow = error instanceof ForkReadOverflow;
+        if (pendingReadOverflow) {
+          if (await summarizeForReadPressure()) continue;
+          if (!segments) {
+            allowForkReadCuts = true;
+            continue;
+          }
+        }
         if (!segments) {
           if (await rescue()) continue;
           // No-model fallback: the history cannot fit even with every receipt cut to its identity. Cover the oldest uncovered turns with a pointer
@@ -1490,9 +1531,7 @@ async function runTrackedTurn(
             while (!recovered && fallbackSteps < 2) {
               fallbackSteps++;
               if (plan.commitFallback(fallbackSteps === 2).covered) {
-                const rebuilt = buildMessages(plan.current());
-                messages = [...rebuilt, ...messages.slice(baseLength)];
-                baseLength = rebuilt.length;
+                rebuildHistory(plan.current());
                 recovered = true;
               }
             }
@@ -1546,6 +1585,10 @@ async function runTrackedTurn(
       const reduced = next !== messages && JSON.stringify(next).length < before;
       messages = next;
       if (!reduced) {
+        if (pendingReadOverflow) {
+          allowForkReadCuts = true;
+          continue;
+        }
         if (required)
           throw Error(
             `Required compaction made no progress (${segments.stopReason ?? "no reduction"}); original evidence retained`,
@@ -1565,10 +1608,10 @@ async function runTrackedTurn(
     // would end the unread-batch protection (the draft is an assistant message) and cut the evidence the draft used,
     // and would rewrite the prefix the provider has cached. If the extension no longer fits the context budget, fall
     // back to a fresh projection of the full history, which is bounded by the projector itself.
-    const followUp = (
+    const followUp = async (
       extra: ProjectionMessage[],
       noRoom: string,
-    ): ChatMessage[] => {
+    ): Promise<ChatMessage[]> => {
       // The main request is held to characters unless the round measure also counts bytes: with execution segments (midTurnCompaction) or an experimental
       // contextCeiling it does (`required` below). A follow-up is held to the same criterion in every mode, so a non-ASCII history the main request passed is
       // not refused its revision for its UTF-8 size, and one it would have been compacted for is not appended whole.
@@ -1595,21 +1638,44 @@ async function runTrackedTurn(
       // The projector budgets bare messages; the wire also carries the tools, the compaction notice and the cache-marker wrappers (about 25
       // chars per user message). The fixed 1,024-char slack covers the usual case; when the wire is still over, the overshoot is measured
       // and the history is re-projected once into that much less room (see follow-up-room.ts).
-      const rebuilt = rebuildWithRoom({
-        extra,
-        budget: requestBudget.maxChars - JSON.stringify(extra).length - 1024,
-        project: (chars) =>
-          new ContextProjector(chars, lastResort, wireExtra).project(messages),
-        overshoot: (m) => {
-          const c = measure(m);
-          return strict
-            ? Math.max(
-                c.chars - requestBudget.maxChars,
-                c.bytes - requestBudget.maxBytes,
-              )
-            : c.chars - requestBudget.maxChars;
-        },
-      });
+      let readOverflow = false;
+      const rebuild = (allowCuts: boolean) =>
+        rebuildWithRoom({
+          extra,
+          budget: requestBudget.maxChars - JSON.stringify(extra).length - 1024,
+          project: (chars) => {
+            try {
+              return new ContextProjector(chars, lastResort, wireExtra).project(
+                messages,
+                allowCuts,
+              );
+            } catch (error) {
+              readOverflow = error instanceof ForkReadOverflow;
+              throw error;
+            }
+          },
+          overshoot: (m) => {
+            const c = measure(m);
+            return strict
+              ? Math.max(
+                  c.chars - requestBudget.maxChars,
+                  c.bytes - requestBudget.maxBytes,
+                )
+              : c.chars - requestBudget.maxChars;
+          },
+        });
+      let rebuilt = rebuild(false);
+      if (!rebuilt && readOverflow) {
+        if (await summarizeForReadPressure()) rebuilt = rebuild(false);
+        if (!rebuilt && readOverflow && segments) {
+          const next = await segments.compact(messages, summarizeSegment, true);
+          if (next !== messages) {
+            messages = next;
+            rebuilt = rebuild(false);
+          }
+        }
+        if (!rebuilt && readOverflow) rebuilt = rebuild(true);
+      }
       if (!rebuilt) throw Error(noRoom);
       return rebuilt;
     };
@@ -1713,7 +1779,7 @@ async function runTrackedTurn(
       let recovered = beside.trim() ? beside : "";
       if (!recovered) {
         try {
-          const askText = followUp(
+          const askText = await followUp(
             [
               {
                 role: "user",
@@ -1785,7 +1851,7 @@ async function runTrackedTurn(
       } else {
         try {
           // Continue prose once, without tools: never replay code or writes to finish an answer.
-          const continueWith = followUp(
+          const continueWith = await followUp(
             [
               { role: "assistant", content: answerText },
               {
@@ -1868,7 +1934,7 @@ async function runTrackedTurn(
     ) {
       const targetBudget = budget;
       try {
-        const reviseWith = followUp(
+        const reviseWith = await followUp(
           [
             { role: "assistant", content: answerText },
             {
@@ -1982,6 +2048,7 @@ async function runTrackedTurn(
           ...usage.at(requestNumber),
         });
       let answer: string;
+      let readFields: ForkReadField[] = [];
       const metrics = { savedReads: 0, retrievalBytes: 0 };
       try {
         if (call.name === "search_tools" && isString(call.args?.query))
@@ -1998,6 +2065,7 @@ async function runTrackedTurn(
           );
         else if (call.name === "execute_code" && isString(call.args?.code)) {
           const savedResults: SavedResult[] = [];
+          const forkReads = new ForkReadOutput();
           const localWrites: JsonObject[] = [];
           const queued = new Map<
             JsonObject,
@@ -2027,6 +2095,10 @@ async function runTrackedTurn(
               workerPath: deps.workerPath,
               queued: (name, args) => {
                 queued.set(args, ctx.toolCall(name, args));
+              },
+              localResult: (name, args, value) => {
+                if (isForkReadReply(name, args, value))
+                  forkReads.observe(value);
               },
               retrieved: (_operation, bytes) => {
                 metrics.savedReads++;
@@ -2214,14 +2286,24 @@ async function runTrackedTurn(
                 "The localWrites above completed before this execution failed. Do not redo them; continue from them.";
           }
           answer = JSON.stringify(summary);
+          readFields = forkReads.fields(result);
           if (result.status !== "completed") {
             roundSafe = false;
             const savedResult = saved.add(card.toolCallId, call.name, answer);
-            card.fail({ text: answer, metrics, savedResult });
+            card.fail({
+              text: answer,
+              metrics,
+              savedResult,
+              ...(readFields.length && { forkReadFields: readFields }),
+            });
+            const read = extractForkRead(answer, readFields);
             messages.push({
               role: "tool",
               tool_call_id: call.callId,
-              content: modelResult(answer, savedResult),
+              content: modelResult(read.raw, savedResult),
+              ...(read.exact && {
+                forkRead: { data: read.exact, id: card.toolCallId },
+              }),
             });
             continue;
           }
@@ -2232,6 +2314,7 @@ async function runTrackedTurn(
         card.complete(
           {
             ...(segments && { segmentSafe: roundSafe }),
+            ...(readFields.length && { forkReadFields: readFields }),
             metrics,
             savedResult: saved.add(card.toolCallId, call.name, answer),
           },
@@ -2245,18 +2328,23 @@ async function runTrackedTurn(
           });
           throw error;
         }
+        readFields = [];
         answer = JSON.stringify({
           error: error instanceof Error ? error.message : "Tool failed",
         });
         card.fail({ error: answer });
       }
+      const read = extractForkRead(answer, readFields);
       messages.push({
         role: "tool",
         tool_call_id: call.callId,
         content: modelResult(
-          answer,
+          read.raw,
           saved.add(card.toolCallId, call.name, answer),
         ),
+        ...(read.exact && {
+          forkRead: { data: read.exact, id: card.toolCallId },
+        }),
       });
     }
     segments?.add(roundRoots, messages.slice(roundStart), roundSafe);
