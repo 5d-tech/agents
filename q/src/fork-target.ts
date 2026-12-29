@@ -216,14 +216,14 @@ export function readTargetManifest(dir: string): TargetManifest {
 /** A bundle to test: a `.axe` file's bytes, or a directory that is already unpacked. */
 export type TargetSource = { axe: Uint8Array } | { dir: string };
 
+/** Said when an agent asks for network access: tested agents never get it. */
+export const NO_INTERNET_FOR_TESTS =
+  "this agent needs internet, which Q can't give tested agents yet";
 /**
  * The one set of size limits for another agent's bundle, used everywhere it is read: download, attach, test, session, fork `start`, restore, review and save.
  * A bundle that can be downloaded or tested can therefore also be forked, and one that is too large is refused at the first step, never later.
  * (Stricter than the publish caps, because it is unpacked into a guest.)
  */
-/** Said when an agent asks for network access: tested agents never get it. */
-export const NO_INTERNET_FOR_TESTS =
-  "this agent needs internet, which Q can't give tested agents yet";
 export const FORK_LIMITS = {
   compressedBytes: 100 * 1024 * 1024,
   unpackedBytes: 200 * 1024 * 1024,

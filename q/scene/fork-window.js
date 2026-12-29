@@ -112,7 +112,6 @@ const ICONS = {
   send: "M3.5 8h9M8.5 4l4 4-4 4",
   chat: "M2.5 4.5a1.5 1.5 0 011.5-1.5h8a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.5V11a1.5 1.5 0 01-1.5-1.5z",
 };
-/** The stop reason in words. The server's reason strings are matched loosely so a new one still reads sensibly. */
 /** A limit in words: 10 → "10 minutes", 1 → "1 minute", 90 s → "90 seconds", 120 s → "2 minutes". */
 export function durationWords(seconds) {
   const n = Number(seconds);
@@ -123,6 +122,7 @@ export function durationWords(seconds) {
   return n < 60 ? unit(n, "second") : unit(n / 60, "minute");
 }
 /** `session` (the view) supplies the effective limits; without it the defaults are named. */
+/** The stop reason in words. The server's reason strings are matched loosely so a new one still reads sensibly. */
 export function stopReasonText(reason, session) {
   const r = String(reason ?? "").toLowerCase();
   if (!r) return "Stopped";

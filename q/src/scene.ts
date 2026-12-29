@@ -9,7 +9,6 @@ import script from "../scene/terminal.bundle.js" with { type: "text" };
 import { snapshotHistory } from "../scene/terminal.js";
 import html from "../scene/terminal.template" with { type: "text" };
 import { isString } from "./runtime-value.ts";
-// Reuse the current terminal build; replace older immutable scenes after a bundle update.
 import { themePatch } from "./theme.ts";
 // A function replacer: a string replacement would rewrite "$$", "$&" and similar sequences inside the bundle.
 export const terminalHtml = html.replace("/* TERMINAL_SCRIPT */", () => script);
@@ -78,7 +77,8 @@ export function reinstallOnLoad(
   if (!history.some((e) => e.payload.type === "setScene")) return undefined;
   return ensureTerminal(terminalOutput(server, sessionId, history), opts);
 }
-/** `liveWindow`: a live test window is open. Its window is not in the rebuilt transcript and its relay is bound to the current page, so an age
+/** Reuse the current terminal build; replace older immutable scenes after a bundle update.
+ * `liveWindow`: a live test window is open. Its window is not in the rebuilt transcript and its relay is bound to the current page, so an age
  * reinstall waits for the first turn after it closes (a changed page still installs). */
 export function ensureTerminal(
   ctx: SceneOutput,

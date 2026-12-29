@@ -138,7 +138,7 @@ Palette keys: `background`, `surface`, `text`, `muted`, `accent`. Use six-digit 
 | Newly saved results | 128; 8 MiB total; 256 KiB each. Existing durable evidence is lazily indexed outside this new-save quota. |
 | Named derived result / checkpoint | 16 KiB per record |
 | Checkpoints | 32 names; checkpoints and named saves share 128 durable local records; internal working briefs are excluded |
-| Model result preview / total context | 12,000 / 120,000 serialized characters |
+| Model result preview / total context | 12,000 serialized characters / the model's window less the output and work reserve, at least 120,000 (120,000 when the window is unknown) |
 | Completed-turn small-result threshold | 2,000 serialized characters |
 | Tool-enabled model rounds / output per request | 16 / 32,768 tokens |
 

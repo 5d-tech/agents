@@ -1,4 +1,3 @@
-import { object } from "./wire.ts";
 // Model working memory is derived data. The full session audit remains authoritative and retrievable.
 
 import { createHash } from "node:crypto";
@@ -18,6 +17,7 @@ import { batchSources, memoryInput, workingNotes } from "./memory-input.ts";
 import { isNumber, isObjectValue, isString } from "./runtime-value.ts";
 import type { SavedResults } from "./saved-results.ts";
 import { turnDigest } from "./turn-label.ts";
+import { object } from "./wire.ts";
 
 /** A delta longer than DELTA_MAX_CHARS: a fact about one batch, not about the brief; suppressed per batch only. */
 export const DELTA_TOO_LONG_MESSAGE =
@@ -492,10 +492,6 @@ export const GROUP_REPLY_MIN_CHARS = 600;
 /** Distinct turns whose failures on the same parent brief stop further attempts on it until meaningful new work (3 turns or 16k chars,
  * the existing rule) arrives or the parent changes. */
 export const MAX_FAILED_TURNS_PER_PARENT = 2;
-/** Catch up at the next request, including after a crash; preserve three most recent user prompts verbatim.
- * Each atomic audit record covers a batch of ended turns (a synchronous backlog is committed as several chained batches, oldest first).
- * Never commit a partial/invalid model summary.
- */
 /** What the harness measured about the request it is about to send: the serialized chars of the whole body (system prompt, tools, history,
  * notes), the share of the budget at which compaction starts, the budget itself, and one batch of the turn's own growth. With a known main-model
  * window the share is `triggerTokens` instead of `triggerChars`, and `reportedTokens` is the provider's prompt token count for this chat's
@@ -569,6 +565,10 @@ const turnState = new WeakMap<
 /** Start of the label code gives a turn it covered by a pointer only. */
 const POINTER_LABEL = "Covered without a summary";
 const MAX_META_LABEL = 200;
+/** Catch up at the next request, including after a crash; preserve three most recent user prompts verbatim.
+ * Each atomic audit record covers a batch of ended turns (a synchronous backlog is committed as several chained batches, oldest first).
+ * Never commit a partial/invalid model summary.
+ */
 export function prepareCompaction(
   ctx: TurnContext,
   saved: SavedResults,
@@ -1012,9 +1012,6 @@ export function prepareCompaction(
           pendingChars - Number(previousAttempt.pendingChars) >= 16000);
       const skip =
         options.skipUnchanged && (previousAttempt ? !meaningful : attempted);
-      // Pre-call bounds: never pay for a call that cannot succeed. Optional work stays suppressed on an unchanged
-      // brief after a size failure; a later accepted turn's required (synchronous) work may try once.
-      const _parentKey = String(parent);
       // Pre-call bounds: never pay for a call that cannot succeed. Optional work stays suppressed on an unchanged
       // brief after a size failure; a later accepted turn's required (synchronous) work may try once.
       // Evaluated before every request of this call (the brief, and so its size and constraints, changes as groups commit).
@@ -1539,11 +1536,11 @@ export function learnedReplyChars(
   return limit;
 }
 
-/** Existing synchronous path, also used when older history must shrink before answering. */
 interface CompactionCount {
   covered: number;
 }
 
+/** Existing synchronous path, also used when older history must shrink before answering. */
 export async function compactTurns(
   ctx: TurnContext,
   saved: SavedResults,

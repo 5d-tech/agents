@@ -13,8 +13,8 @@ export const limits = {
   queueBytes: 256 * 1024,
   /** Per-reply output ceiling sent as `max_tokens`. One reply must be able to hold a `codeBytes`-sized execute_code call (tests/output-cap.test.ts
    * holds the two together): 64 KiB of code is about 16-22k tokens, and a reply that hits this cap mid-call is cut off before `codeBytes` can refuse
-   * it. Sonnet 5.5, the recommended default model (agent.json), allows 128K output tokens (Anthropic model table); the memory model has its own
-   * ceiling (`MEMORY_OUTPUT_TOKENS`). */
+   * it. A model whose reported `maxTokens` is lower gets that lower cap (`contextBudget`); the memory model has its own ceiling
+   * (`MEMORY_OUTPUT_TOKENS`). */
   modelOutputTokens: 32_768,
   approvalMs: 120_000,
   approvalPollMs: 1_000,

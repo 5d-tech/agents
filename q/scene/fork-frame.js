@@ -196,7 +196,6 @@ export function parseFrameMessage(data) {
   return null;
 }
 
-/** Parent side. `frame` is the iframe element (only its `contentWindow` is used). A message counts only when its source is a registered frame's own window. */
 /** A page can post as fast as it likes. Messages past a small burst are dropped without being read, and replays of the recorded events (the costly reply to `ready`) are rationed separately. */
 export const FLOOD = {
   burst: 200,
@@ -216,6 +215,7 @@ const refill = (bucket, burst, perSecond, now) => {
   }
   return false;
 };
+/** Parent side. `frame` is the iframe element (only its `contentWindow` is used). A message counts only when its source is a registered frame's own window. */
 export function createFrameHub({ onMessage, now = Date.now }) {
   const frames = new Map();
   const post = (entry, message) => {

@@ -1,4 +1,3 @@
-import { object } from "./wire.ts";
 // One-call helpers over a fork's unpacked folder: outline or list, search, read a line range, and apply an atomic patch.
 // Every output is bounded, so a typical edit is one lookup and one patch instead of many small reads.
 
@@ -7,6 +6,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import { isNumber, isString } from "./runtime-value.ts";
+import { object } from "./wire.ts";
 
 export const EDIT_LIMITS = {
   files: 150,

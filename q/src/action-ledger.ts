@@ -1,9 +1,9 @@
-import { object } from "./wire.ts";
 // A bounded, vendor-neutral ledger. Validation proves references exist, not that model judgments are true.
 
 import type { JsonObject } from "@portal-protocol/core/v1";
 import { isBoolean, isObjectValue, isString } from "./runtime-value.ts";
 import type { SavedResults } from "./saved-results.ts";
+import { object } from "./wire.ts";
 
 export function actionLedger(
   args: JsonObject,

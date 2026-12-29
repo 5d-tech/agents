@@ -126,7 +126,7 @@ These are model instructions. Q does not implement a per-command filesystem or n
 
 ### Memory provenance and atomic batches
 
-Version 3 checkpoints (version 2 records stay readable) use the previous valid brief plus newly eligible material. One structured response supplies the brief, claim references/statuses and archive labels. The harness supplies turn order and artifact references; labels are derived search aids. Every claim must reference an existing saved ID, and every supplied turn must have exactly one label. Notes distinguish current, superseded and uncertain claims, but structural validation cannot prove those classifications correct.
+Version 4 checkpoints (version 2 and 3 records stay readable) use the previous valid brief plus newly eligible material. One structured response supplies the brief, claim references/statuses and archive labels. The harness supplies turn order and artifact references; labels are derived search aids. Every claim must reference an existing saved ID, and every supplied turn must have exactly one label. Notes distinguish current, superseded and uncertain claims, but structural validation cannot prove those classifications correct.
 
 Memory requests use only the current batch’s original turn/result IDs and evidence references carried by the previous brief. The full retrieval catalog remains available on demand. Tool bodies are capped to 600-character previews with explicit truncation and coverage fields; user corrections stay verbatim. The latest event for each call supplies its status and recorded error, so a failed execution with a denied reason is not presented as two competing outcomes. Full arguments, results and authoritative safety receipts remain in the original audit and still drive retry protection.
 

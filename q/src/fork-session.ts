@@ -1,5 +1,3 @@
-import { errorMessage } from "./runtime-value.ts";
-import { object } from "./wire.ts";
 // Live fork test sessions: one fork child that stays alive between Q's turns, owned by the server process (not by an execution, whose worker dies with
 // its turn). A session copies the built fork tree into its own temp directory, runs it through the same host as `runForkTest` (isolation, minimal
 // environment, metering proxy), with tools from the chat through the runtime relay. `stop` checks for leftover processes and files.
@@ -48,8 +46,14 @@ import {
   type RunForkTestOptions,
   trackTree,
 } from "./fork-test.ts";
-import { isBoolean, isNumber, isString } from "./runtime-value.ts";
+import {
+  errorMessage,
+  isBoolean,
+  isNumber,
+  isString,
+} from "./runtime-value.ts";
 import { NoSpaceError, ROOT_RE, Scratch, sharedScratch } from "./scratch.ts";
+import { object } from "./wire.ts";
 
 /** `stopping` is shown from the moment a stop begins until the cleanup has been verified. */
 export type SessionState =

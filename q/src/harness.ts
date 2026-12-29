@@ -1,3 +1,27 @@
+// Model loop with exactly two advertised tools; all capability calls originate inside execute_code.
+
+import {
+  type AgentEvent,
+  type JsonObject,
+  parseJsonText,
+  type TurnContext,
+  TurnFailedError,
+  textBlock,
+  transcriptFromEvents,
+  turnIdOf,
+} from "@portal-protocol/core/v1";
+import system from "../prompts/system.md" with { type: "text" };
+import type { ChatMessage } from "../vendor/axe-kit/model.ts";
+import {
+  firstChoice,
+  type ModelAccess,
+  pendingToolCalls,
+  type postChatCompletion,
+  postChatCompletionStream,
+  type StreamOptions,
+  type StreamProgress,
+} from "../vendor/axe-kit/model.ts";
+import type { RuntimeTools } from "../vendor/axe-kit/runtime-tools.ts";
 import { actionLedger, ledgerView } from "./action-ledger.ts";
 import { withFilePublication } from "./agency-files.ts";
 import { answerWords, fitsBudget, wordBudget } from "./answer-length.ts";
@@ -20,20 +44,47 @@ import {
   repairBriefReply,
   repairReply,
 } from "./brief-repair.ts";
+import { TURN_START, withCacheMarkers } from "./cache-marker.ts";
 import { CellProgress } from "./cell-progress.ts";
+import { limits } from "./config.ts";
 import {
   type ContextCapacity,
   checkRequest,
   contextBudget,
 } from "./context-budget.ts";
+import {
+  confirmedReset as confirmedResetOf,
+  proposeReset,
+} from "./context-reset.ts";
+import { execute } from "./execute.ts";
+import { rebuildWithRoom } from "./follow-up-room.ts";
 import { ForkWorkspace } from "./fork.ts";
 import { forkInvitationReply, invitationHistory } from "./fork-invitation";
 import type { ForkSessionManager } from "./fork-session.ts";
 import { withoutForkSessionTurns } from "./fork-session-turns.ts";
+import {
+  auditOutcome,
+  MODEL_CALL_TITLE,
+  modelHistoryEvents,
+} from "./history.ts";
 import { SessionImages } from "./images.ts";
 import { LiveAnswer } from "./live-answer.ts";
 import { LOCAL_TITLE, recordLocal } from "./local-records.ts";
 import { activeTurnPrompt, memoryInput, workingNotes } from "./memory-input.ts";
+import { retryOnRefusedCredentials } from "./model-auth-retry.ts";
+import {
+  ANSWER_KEEP_RECENT_PROMPTS,
+  ContextProjector,
+  compactReferences,
+  completedResult,
+  cutResult,
+  FLOOR_OVERFLOW_MESSAGE,
+  lookbackResult,
+  type ProjectionMessage,
+  type RootCall,
+  redundantResults,
+  shortAnswer,
+} from "./model-results.ts";
 import {
   callKey,
   operationReceipts,
@@ -41,8 +92,16 @@ import {
   uncertainCalls,
   uncertainOperations,
 } from "./recovery.ts";
+import { repeatChecks } from "./repeat-checks.ts";
+import { modelResult } from "./result-offload.ts";
+import { callRuntime, searchTools } from "./runtime.ts";
 import { isNumber, isString } from "./runtime-value.ts";
+import { type SavedResult, SavedResults } from "./saved-results.ts";
+import { ensureTerminal } from "./scene.ts";
+import { sharedScratch } from "./scratch.ts";
 import { SegmentMemory } from "./segment-memory.ts";
+import { defaultTheme, themePatch } from "./theme.ts";
+import { TurnFold } from "./turn-fold.ts";
 import {
   BRIEF_MAX_CHARS,
   BRIEF_TARGET_CHARS,
@@ -65,6 +124,7 @@ import {
   validationFailure,
   validationProblems,
 } from "./turn-memory.ts";
+import { lastReportedInput, ModelUsage } from "./usage.ts";
 import { NotDispatchedError, object } from "./wire.ts";
 import { wireOverhead } from "./wire-overhead.ts";
 import { Workspace } from "./workspace.ts";
@@ -126,66 +186,6 @@ async function inCodeSearch(
   };
 }
 
-// Model loop with exactly two advertised tools; all capability calls originate inside execute_code.
-import {
-  type AgentEvent,
-  type JsonObject,
-  parseJsonText,
-  type TurnContext,
-  TurnFailedError,
-  textBlock,
-  transcriptFromEvents,
-  turnIdOf,
-} from "@portal-protocol/core/v1";
-import system from "../prompts/system.md" with { type: "text" };
-import type { ChatMessage } from "../vendor/axe-kit/model.ts";
-import {
-  firstChoice,
-  type ModelAccess,
-  pendingToolCalls,
-  type postChatCompletion,
-  postChatCompletionStream,
-  type StreamOptions,
-  type StreamProgress,
-} from "../vendor/axe-kit/model.ts";
-import type { RuntimeTools } from "../vendor/axe-kit/runtime-tools.ts";
-import { TURN_START, withCacheMarkers } from "./cache-marker.ts";
-import { limits } from "./config.ts";
-import {
-  confirmedReset as confirmedResetOf,
-  proposeReset,
-} from "./context-reset.ts";
-import { execute } from "./execute.ts";
-import { rebuildWithRoom } from "./follow-up-room.ts";
-import {
-  auditOutcome,
-  MODEL_CALL_TITLE,
-  modelHistoryEvents,
-} from "./history.ts";
-import { retryOnRefusedCredentials } from "./model-auth-retry.ts";
-import {
-  ANSWER_KEEP_RECENT_PROMPTS,
-  ContextProjector,
-  compactReferences,
-  completedResult,
-  cutResult,
-  FLOOR_OVERFLOW_MESSAGE,
-  lookbackResult,
-  type ProjectionMessage,
-  type RootCall,
-  redundantResults,
-  shortAnswer,
-} from "./model-results.ts";
-import { repeatChecks } from "./repeat-checks.ts";
-import { modelResult } from "./result-offload.ts";
-import { callRuntime, searchTools } from "./runtime.ts";
-import { type SavedResult, SavedResults } from "./saved-results.ts";
-import { ensureTerminal } from "./scene.ts";
-import { sharedScratch } from "./scratch.ts";
-import { defaultTheme, themePatch } from "./theme.ts";
-import { TurnFold } from "./turn-fold.ts";
-import { lastReportedInput, ModelUsage } from "./usage.ts";
-
 export const modelTools: JsonObject[] = [
   {
     type: "function",
@@ -244,7 +244,7 @@ export const cutOffNote = (chars: number): string =>
 
 /** Model-only cuts of Q's own records and of old answers (the log, the UI and the summary's digest keep the originals; `events` are copies).
  * 1. Q's local records (compaction, save, fork rows) never reach the model: the workspace summary already carries checkpoints and saved results.
- * 6. The final answer of an ended turn outside the three most recent prompts keeps its first characters and a pointer to the full text. */
+ * 2. The final answer of an ended turn outside the three most recent prompts keeps its first characters and a pointer to the full text. */
 function modelOnlyCuts(
   events: AgentEvent[],
   log: readonly AgentEvent[],
@@ -514,11 +514,11 @@ export interface HarnessDependencies {
     signal: AbortSignal,
   ) => Promise<ContextCapacity | undefined>;
   workerPath?: string;
-  /** Q's real model limits from `rt://info`, for the nested fork test's empty runtime. */
   /** The process-level live fork test sessions (one per server process). */
   forkSessions?: ForkSessionManager;
   /** Extra options for the fork workspace (platform URL, limits, sandbox detection). Tests only. */
   forkOptions?: Partial<import("./fork.ts").ForkOptions>;
+  /** Q's real model limits from `rt://info`, for the nested fork test's empty runtime. */
   forkTestLimits?: (
     signal: AbortSignal,
   ) => Promise<
@@ -531,7 +531,6 @@ export interface HarnessDependencies {
   };
 }
 
-/** Run sequential model tool rounds, with Portal events for inspection and existing approval cards. */
 // The note is appended after the draft, so it speaks of the draft above it.
 const WORD_BUDGET_MISSED =
   "The answer did not meet the requested word budget after one revision; the original draft above is unchanged.";
@@ -592,6 +591,7 @@ export function writeReceipt(
       mimeType: out.mimeType,
     };
 }
+/** Run sequential model tool rounds, with Portal events for inspection and existing approval cards. */
 export async function runTurn(ctx: TurnContext, deps: HarnessDependencies) {
   const grace = deps.compactionGraceMs ?? 1000;
   if (

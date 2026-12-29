@@ -43,7 +43,7 @@ function strings(value: JsonValue | undefined, field: string): string[] {
   const bad = value.findIndex((v) => !isJsonString(v) || v.length > 1000);
   if (bad >= 0)
     throw Error(
-      `${field}[${bad}] must be a string of at most 1000 characters (got ${isJsonString(value[bad]) ? "a longer string" : describeValue(value[bad], "a object")}); shorten it or put detail in a saved result.`,
+      `${field}[${bad}] must be a string of at most 1000 characters (got ${isJsonString(value[bad]) ? "a longer string" : describeValue(value[bad])}); shorten it or put detail in a saved result.`,
     );
   return parsed;
 }

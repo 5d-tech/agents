@@ -161,7 +161,8 @@ export class BundleCache {
       root?: string;
       maxEntries?: number;
       maxSetupBytes?: number;
-      scratch?: Scratch /** Runs the blocking chmod of `close()` (tests). */;
+      scratch?: Scratch;
+      /** Runs the blocking chmod of `close()` (tests). */
       syncTool?: SyncRunner;
     } = {},
   ) {

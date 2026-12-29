@@ -448,7 +448,6 @@ export function forkTestTotals(test) {
   return parts.join(" · ");
 }
 
-/** The nested test panel: outcome, prompts, totals, then the fork's own page in a sandboxed frame. `tests` = {hub, frames, support, state(testId), entry(testId)}. */
 const disclosureSummary = (label) => {
   const s = document.createElement("summary");
   for (const [c, t] of [
@@ -462,6 +461,7 @@ const disclosureSummary = (label) => {
   }
   return s;
 };
+/** The nested test panel: outcome, prompts, totals, then the fork's own page in a sandboxed frame. `tests` = {hub, frames, support, state(testId), entry(testId)}. */
 export function renderForkTest(entry, tests, where = "turn") {
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);

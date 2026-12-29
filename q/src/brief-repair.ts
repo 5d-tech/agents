@@ -287,7 +287,6 @@ export function repairReply(
       const by = s.by;
       if (!isString(by.field) || !isNumber(by.index)) return true;
       if (dropped.get(by.field)?.has(by.index)) {
-        counts.claimsDropped += 0;
         counts.evidenceDropped++;
         return false;
       }

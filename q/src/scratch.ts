@@ -1,4 +1,3 @@
-import { errorCode } from "./runtime-value.ts";
 // The one owner of every temp folder Q makes outside the chat's files. A process has one root, `<tmpdir>/q-<pid>-<start>/`, with an owner file written by Q at its top;
 // everything else is a lease below it: a folder with a kind (its name), a life (job, chat, cache), a holder count and a last-use time. Children get a lease, never the root,
 // so a tested bundle cannot forge the owner of its own tree. A later Q removes the roots of dead processes (a killed process or a `bun test` worker never runs its exit hook).
@@ -36,7 +35,7 @@ import {
   chmodWritableSync,
   type SyncRunner,
 } from "./run-bounded.ts";
-import { isFunction } from "./runtime-value.ts";
+import { errorCode, isFunction } from "./runtime-value.ts";
 
 /** How long a lease lives: `job` (one code run, check or test run, removed when it ends), `chat` (a kept fork folder), `cache` (rebuildable: bundle trees, the shared Bun install cache). */
 export type LeaseLife = "job" | "chat" | "cache";
@@ -71,14 +70,16 @@ export interface LeaseRecord {
   createdAt: number;
   lastUse: number;
   pinned: number;
-  protected: boolean /** `over` stops the walk early (the sum so far is returned). */;
+  protected: boolean;
+  /** `over` stops the walk early (the sum so far is returned). */
   bytes(over?: () => boolean): Promise<number>;
 }
 export interface StatfsLike {
   bsize: number | bigint;
   blocks: number | bigint;
   bavail: number | bigint;
-  bfree: number | bigint /** Inodes in all and free. */;
+  bfree: number | bigint;
+  /** Inodes in all and free. */
   files?: number | bigint;
   ffree?: number | bigint;
 }
@@ -93,10 +94,8 @@ export interface Space {
 export type DiskUsage = {
   freeBytes: number | null;
   totalBytes: number | null;
-  byKind: Record<
-    string,
-    { bytes: number; count: number }
-  > /** True when the walk ran out of its time budget: the byte counts are lower bounds. */;
+  byKind: Record<string, { bytes: number; count: number }>;
+  /** True when the walk ran out of its time budget: the byte counts are lower bounds. */
   partial?: boolean;
 };
 export type DiskReport = DiskUsage & {
@@ -563,7 +562,8 @@ export class Scratch {
     kind: string,
     life: LeaseLife,
     o: {
-      pinned?: boolean /** Stop clearing space at this time (ms, by the scratch's clock); the error then says the clearing was cut short. */;
+      pinned?: boolean;
+      /** Stop clearing space at this time (ms, by the scratch's clock); the error then says the clearing was cut short. */
       deadline?: number;
     } = {},
   ): Promise<Lease> {
@@ -647,7 +647,8 @@ export class Scratch {
   /** The `q.disk()` helper: usage by kind and free space; with `free:true` also evicts every unpinned, unprotected cache lease and dead roots, and remakes the reserve. */
   async disk(
     o: {
-      free?: boolean /** Time the clearing may take (default 30 s); `partial:true` in the report when it ran out. */;
+      free?: boolean;
+      /** Time the clearing may take (default 30 s); `partial:true` in the report when it ran out. */
       budgetMs?: number;
     } = {},
   ): Promise<DiskReport> {

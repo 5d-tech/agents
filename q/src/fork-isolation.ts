@@ -22,8 +22,10 @@ export type IsolationPlan =
   | {
       isolation: "namespace";
       tool: IsolationTool;
-      unprivileged: boolean /** Where `which` found the tool; used as is, so spawning does not depend on PATH again. */;
-      path?: string /** Set for a third-party agent: its filesystem is narrowed, not just its PID namespace. */;
+      unprivileged: boolean;
+      /** Where `which` found the tool; used as is, so spawning does not depend on PATH again. */
+      path?: string;
+      /** Set for a third-party agent: its filesystem is narrowed, not just its PID namespace. */
       profile?: "third-party";
     }
   | { isolation: "none"; reason: string };

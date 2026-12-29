@@ -559,11 +559,7 @@ export class ForkWorkspace {
     const proposal = records.findLast((r) => r.kind === "forkProposal");
     this.proposal = object(proposal?.proposal) ? proposal.proposal : undefined;
     this.files = currentFiles(ctx.history, ctx.fileBase);
-    const prompt = ctx.prompt
-      .filter((b) => b.type === "text")
-      .map((b) => b.text)
-      .join("\n")
-      .trim();
+    const prompt = this.promptText();
     if (options.sessions) {
       this.sink = turnSink(ctx, options.sceneId);
       options.sessions.setSink(this.sink, ctx.sessionId);
@@ -1821,14 +1817,14 @@ export class ForkWorkspace {
       })(),
     };
   }
-  /**
-   * The agent to test, from `bundle` (an uploaded .axe, by its path in this chat) or `agent` (an app.agency link or @handle/name). The bundle is unpacked into a
-   * staging directory only. Open agents are fetched without credentials. Release the cache hold and remove staging after use.
-   */
   private async dropTarget(t: ResolvedTarget) {
     t.unhold?.();
     if (t.staging) await rm(t.staging, { recursive: true, force: true });
   }
+  /**
+   * The agent to test, from `bundle` (an uploaded .axe, by its path in this chat) or `agent` (an app.agency link or @handle/name). The bundle is unpacked into a
+   * staging directory only. Open agents are fetched without credentials. Release the cache hold and remove staging after use.
+   */
   private async resolveTarget(args: JsonObject): Promise<ResolvedTarget> {
     if (args.bundle !== undefined && args.agent !== undefined)
       throw Error("Give either bundle or agent, not both");
@@ -2066,7 +2062,7 @@ export class ForkWorkspace {
   }
   /**
    * Fork another agent: `bundle` (an attached .axe) or `fromSession` (the agent a live test session runs, found again among this chat's files by its hash) becomes
-   * this chat's editable fork. A published `agent` is refused with the missing platform path, like sessionStart. The copy is a new agent (a new slug, never the source's),
+   * this chat's editable fork. A published `agent` is fetched the way `test` fetches one. The copy is a new agent (a new slug, never the source's),
    * its manifest records where it came from (`meta.forkedFrom`: name, version, bundle hash), and the original bytes stay as the review's base. Q's own fork path is not used.
    */
   private async startTargetFork(
@@ -2720,37 +2716,7 @@ export class ForkWorkspace {
             workerPath: this.options.workerPath,
             scratch,
           };
-          let withLimits:
-            | {
-                limits: {
-                  codeBytes: number;
-                  outputBytes: number;
-                  frameBytes: number;
-                  resultBytes: number;
-                  auditBytes: number;
-                  executionMs: number;
-                  maxCalls: number;
-                  concurrentCalls: number;
-                  maxRetrievals: number;
-                  retrievalBytes: number;
-                  queueBytes: number;
-                  modelOutputTokens: number;
-                  approvalMs: number;
-                  approvalPollMs: number;
-                  modelMs: number;
-                  modelStreamIdleMs: number;
-                  modelStreamTotalMs: number;
-                  modelRounds: number;
-                  autoHandoffMs: number;
-                  contextChars: number;
-                  compactionTrigger: string;
-                  modelResultChars: number;
-                  resultInlineChars: number;
-                  savedResultCount: number;
-                  savedResultBytes: number;
-                };
-              }
-            | undefined;
+          let withLimits: { limits: NonNullable<typeof runLimits> } | undefined;
           if (runLimits) withLimits = { limits: runLimits };
           return {
             ...record,
@@ -3008,8 +2974,6 @@ export class ForkWorkspace {
     }
     return test;
   }
-  /** Run the fork as a nested agent through the metering relay and return a compact, credential-free result. Never throws except on abort.
-   * The fork's page and events are relayed to Q's scene live while the test runs (`q.forkTest`, `q.forkScene`, `q.forkEvent`); they are never in the returned result. */
   /**
    * A `test` run by the session manager, so it can outlive this code call (one execution lives at most limits.executionMs). It keeps its own deadline
    * (`deadlineSeconds`, up to 30 minutes), is charged to its budget, cleaned up and recorded as before; this call waits only for what is left of its own time
@@ -3110,6 +3074,8 @@ export class ForkWorkspace {
       running: tests.find((t) => t.state === "running")?.testId ?? null,
     };
   }
+  /** Run the fork as a nested agent through the metering relay and return a compact, credential-free result. Never throws except on abort.
+   * The fork's page and events are relayed to Q's scene live while the test runs (`q.forkTest`, `q.forkScene`, `q.forkEvent`); they are never in the returned result. */
   private async nestedTest(
     dir: string,
     prompts: ForkTestPrompt[],
@@ -3269,7 +3235,7 @@ export class ForkWorkspace {
     return finish(scrub(report, model.bearer));
   }
   /**
-   * End this chat's fork so a new `start` works, and delete it: its working folder and its folder of chat files (`forks/<id>/`: saved copies and what it created while tested; for a fork saved before folders, every `fork-<id>.axe` from its base on). Nothing is kept
+   * End this chat's fork so a new `start` works, and delete it: its working folder and its folder of chat files (`forks/<id>/`: saved copies and what it created while tested; for a fork saved before folders, every `fork-<id>.axe` from its base on). Nothing is kept.
    * Uploads stay: an agent cannot remove them. A published agent on Agency is not touched.
    * Unpublished edits need the user's yes in the very next turn after Q asked (a proposal, like a budget; their own words alone never count); a pending budget or internet proposal never counts and is cleared. A live session and a running test are stopped first.
    */
@@ -3654,10 +3620,7 @@ export class ForkWorkspace {
         throw Error(
           "Publish already attempted; reconcile the receipt instead of retrying",
         );
-      const prompt = this.ctx.prompt
-        .filter((b) => b.type === "text")
-        .map((b) => b.text)
-        .join("\n");
+      const prompt = this.promptText();
       if (
         this.state.reviewTurn === this.ctx.turnId ||
         !this.promptFromUser() ||

@@ -1395,7 +1395,6 @@ function collectTurn(
   result.toolCalls = [...calls.values()];
 }
 
-/** Wait for `work` at most `ms`, then fail naming what was awaited (the work itself keeps running; callers close the session after). */
 /**
  * Agency's guest gives an agent `agrt`, and an agent's file store runs `agrt files publish <path>` so the host has the bytes before its
  * `fileAdded` (axe-kit files-store.ts; Q's own `src/agency-files.ts`; Studio Session's server). A test session's files are served from its own
@@ -1419,6 +1418,7 @@ export function writeHostTools(dir: string): string {
   chmodSync(join(bin, "agrt"), 0o755);
   return bin;
 }
+/** Wait for `work` at most `ms`, then fail naming what was awaited (the work itself keeps running; callers close the session after). */
 export async function boundedWait<T>(
   what: string,
   work: Promise<T>,
@@ -2248,7 +2248,6 @@ export function startEmptyRuntime(
     refusedToolCalls: [],
     rejectedAuth: 0,
   };
-  const _limits = (name: string) => modelLimits?.[name] ?? DEFAULT_LIMITS;
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,

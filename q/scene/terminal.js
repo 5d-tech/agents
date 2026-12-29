@@ -1,3 +1,8 @@
+// Portal event projection; the fork button sends only an informational scene request.
+
+import hljs from "highlight.js/lib/core";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
 import {
   FORK_INTRO,
   FORK_INVITATION_COMMAND,
@@ -15,6 +20,7 @@ import {
   themeAppearance,
   themePatch,
 } from "../src/theme.ts";
+import { createReveal } from "./answer-reveal.js";
 import { encodeState, restoreState } from "./bootstrap.js";
 import { formatDuration } from "./duration.js";
 import { createForkTestHub } from "./fork-frame.js";
@@ -32,6 +38,8 @@ import {
 } from "./fork-test-state.js";
 import { createForkWindow } from "./fork-window.js";
 import { stopIntro, streamIntro } from "./intro-stream.js";
+import { renderMarkdown } from "./markdown.js";
+import { recordMetrics } from "./metrics-ledger.js";
 import {
   incompleteTurnUsage,
   olderUsage,
@@ -58,14 +66,6 @@ export function tokenLabel(u) {
     return "";
   return `${u.inputTokens.toLocaleString("en-US")} in · ${u.outputTokens.toLocaleString("en-US")} out${u.shared > 1 ? ` · shared across ${u.shared} cells` : ""}`;
 }
-
-import hljs from "highlight.js/lib/core";
-import javascript from "highlight.js/lib/languages/javascript";
-import json from "highlight.js/lib/languages/json";
-import { createReveal } from "./answer-reveal.js";
-// Portal event projection; the fork button sends only an informational scene request.
-import { renderMarkdown } from "./markdown.js";
-import { recordMetrics } from "./metrics-ledger.js";
 
 hljs.registerLanguage("javascript", javascript);
 hljs.registerLanguage("json", json);
@@ -752,18 +752,17 @@ function retainSaved(turn, ref, preview = "") {
     turn.clipped = true;
     return;
   }
-  if (turn.saved.length < 128)
-    turn.saved.push({
-      id: clip(ref.id, 160),
-      source: clip(ref.source, 120),
-      bytes: ref.bytes,
-      available: ref.available,
-      reason: clip(ref.reason, 200),
-      preview: clip(
-        preview || turn.rows.find((r) => r.id === ref.id)?.preview || "",
-        700,
-      ),
-    });
+  turn.saved.push({
+    id: clip(ref.id, 160),
+    source: clip(ref.source, 120),
+    bytes: ref.bytes,
+    available: ref.available,
+    reason: clip(ref.reason, 200),
+    preview: clip(
+      preview || turn.rows.find((r) => r.id === ref.id)?.preview || "",
+      700,
+    ),
+  });
 }
 const formatSize = (bytes) =>
   bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
@@ -1670,7 +1669,7 @@ export function renderTerminal(root, state, view) {
           more.addEventListener("click", () => {
             ui.expanded[kind] = !ui.expanded[kind];
             const top = root.scrollTop;
-            renderTerminal(root, state);
+            renderTerminal(root, state, view);
             root.scrollTop = top;
           });
           block.append(more);
@@ -1748,7 +1747,7 @@ export function renderTerminal(root, state, view) {
                 more.setAttribute("aria-expanded", String(expanded));
                 more.addEventListener("click", () => {
                   toolUI.expanded.result = !expanded;
-                  renderTerminal(root, state);
+                  renderTerminal(root, state, view);
                 });
                 previews.append(more);
               }
