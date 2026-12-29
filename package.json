@@ -17,7 +17,7 @@
     "lint:anti-slop:update": "bun scripts/anti-slop-gate.ts --update"
   },
   "dependencies": {
-    "@portal-protocol/core": "0.1.0",
+    "@portal-protocol/core": "0.1.2",
     "typebox": "1.3.27"
   },
   "devDependencies": {
