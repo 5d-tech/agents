@@ -285,7 +285,7 @@ async function startServer(
 }
 
 const save = (_revision: number, status: string, completed: string[] = []) =>
-  `let rev = 0; try { rev = (await tasks.load({name:"goal"})).checkpoint.revision; } catch {} await tasks.save({name:"goal",revision:rev,objective:"Auto goal",completed:${JSON.stringify(completed)},pending:["next step"],status:"${status}"}); return "saved";`;
+  `const loaded = await tasks.load({name:"goal"}); const rev = loaded.found === false ? 0 : loaded.checkpoint.revision; await tasks.save({name:"goal",revision:rev,objective:"Auto goal",completed:${JSON.stringify(completed)},pending:["next step"],status:"${status}"}); return "saved";`;
 
 function prompts(log: readonly AgentEvent[]) {
   return log.flatMap((e) =>
@@ -709,7 +709,7 @@ test("Turn N+1 guidance includes the active checkpoint and cursor, including aft
     (_b, work) => {
       if (work <= 4)
         return {
-          code: `let rev = 0; try { rev = (await tasks.load({name:"goal"})).checkpoint.revision; } catch {} await tasks.save({name:"goal",revision:rev,objective:"Auto goal",completed:["read src/a.ts"],pending:["edit line 40"],cursor:{path:"src/a.ts",line:40},status:"active"}); return "x".repeat(30000);`,
+          code: `const loaded = await tasks.load({name:"goal"}); const rev = loaded.found === false ? 0 : loaded.checkpoint.revision; await tasks.save({name:"goal",revision:rev,objective:"Auto goal",completed:["read src/a.ts"],pending:["edit line 40"],cursor:{path:"src/a.ts",line:40},status:"active"}); return "x".repeat(30000);`,
         };
       if (work === 5) return { code: save(rev++, "complete", ["done"]) };
       return { text: "finished" };

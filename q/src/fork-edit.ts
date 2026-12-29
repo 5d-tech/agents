@@ -6,7 +6,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import { limits } from "./config.ts";
-import { isNumber, isString } from "./runtime-value.ts";
+import { isNumber, isString, runtimeKind } from "./runtime-value.ts";
 import { object } from "./wire.ts";
 
 export const EDIT_LIMITS = {
@@ -25,6 +25,108 @@ export const EDIT_LIMITS = {
   fileBytes: 1_000_000,
   scanBytes: 1_000_000,
 };
+
+const editOptions = {
+  outline: {},
+  search: { path: "string", ignoreCase: "boolean", context: "number" },
+  read: { from: "number", to: "number", offset: "number" },
+  patch: {},
+};
+const editExamples =
+  'Use q.fork({action:"edit", read:"file", from:1, to:10, offset:0}), q.fork({action:"edit", search:"text", path:"folder", context:2, ignoreCase:false}), q.fork({action:"edit", outline:true}) (or outline:"file"), or q.fork({action:"edit", patch:{path:"file", find:"before", replace:"after"}}).';
+
+function listPreview(items: string[], limit: number) {
+  return (
+    items.slice(0, limit).join(", ") +
+    (items.length > limit ? `, … (${items.length - limit} more)` : "")
+  );
+}
+
+/** Summarize the supplied shape without echoing filenames, queries, patch contents or arbitrary nested data. */
+function editArgumentPreview(key: string, value: JsonValue | undefined) {
+  if (Array.isArray(value)) return `array[${value.length}]`;
+  if (value === null) return "null";
+  if (isString(value)) return "string [redacted]";
+  if (["from", "to", "offset", "context"].includes(key) && isNumber(value))
+    return String(value);
+  const kind = runtimeKind(value);
+  return kind === "boolean" ? String(value) : kind;
+}
+
+/** Convert edit aliases to one operation before any directory access. Mixing lookup and patch fields is an error. */
+export function editArguments(args: JsonObject) {
+  const modes = Object.entries(editOptions).filter(
+    ([key]) => args[key] !== undefined,
+  );
+  const shorthand = !modes.length && args.path !== undefined;
+  const [mode, fields] = modes[0] ?? ["read", editOptions.read];
+  const value = args[mode];
+  const options = new Map(Object.entries(fields));
+  const nested =
+    (mode === "read" || mode === "search") && object(value) ? value : undefined;
+  const primaryKey = mode === "read" ? "path" : "text";
+  const primary = nested ? nested[primaryKey] : shorthand ? args.path : value;
+  const issues: string[] = [];
+  const supplied: string[] = ["action: edit"];
+  const primaryField = nested
+    ? `${mode}.${primaryKey}`
+    : shorthand
+      ? "path"
+      : mode;
+  const normalized: JsonObject = { [mode]: primary };
+  if (modes.length !== 1 && !shorthand)
+    issues.push(
+      `edit takes exactly one of outline, search, read or patch (got ${modes.map(([key]) => key).join(", ") || "none"})`,
+    );
+  if (mode === "read" && !isString(primary))
+    issues.push(`${primaryField} must be a file path string`);
+  if (
+    mode === "search" &&
+    (!isString(primary) || !primary || primary.length > 200)
+  )
+    issues.push(`${primaryField} must contain 1–200 characters`);
+  if (mode === "outline" && primary !== true && !isString(primary))
+    issues.push("outline must be true or a file path string");
+  if (mode === "patch" && !object(primary) && !Array.isArray(primary))
+    issues.push("patch must be an edit object or an array of edit objects");
+
+  for (const [source, prefix] of [
+    [args, ""],
+    [nested ?? {}, `${mode}.`],
+  ] as const) {
+    for (const [index, [key, fieldValue]] of Object.entries(source).entries()) {
+      if (!prefix && key === "action") continue;
+      const field =
+        prefix +
+        (/^[a-zA-Z][a-zA-Z0-9_-]{0,23}$/.test(key)
+          ? key
+          : `[redacted field ${index + 1}]`);
+      supplied.push(`${field}: ${editArgumentPreview(key, fieldValue)}`);
+      if (
+        prefix
+          ? key === primaryKey
+          : Object.hasOwn(editOptions, key) || (shorthand && key === "path")
+      )
+        continue;
+      const expected = options.get(key);
+      if (expected === undefined) {
+        issues.push(`${field} is not an option for ${mode}`);
+        continue;
+      }
+      if (runtimeKind(fieldValue) !== expected)
+        issues.push(`${field} must be a ${expected}`);
+      if (prefix && Object.hasOwn(args, key))
+        issues.push(`${field} conflicts with ${key}`);
+      normalized[key] = fieldValue;
+    }
+  }
+  if (issues.length)
+    throw Error(
+      `${listPreview(issues, 12)}. Arguments supplied: ${listPreview(supplied, 16)}. ${editExamples}`,
+    );
+  return { mode, args: normalized };
+}
+
 const SKIP = /^(?:node_modules|\.git)(?:\/|$)/;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const isText = (b: Uint8Array) => !b.subarray(0, 4096).includes(0);

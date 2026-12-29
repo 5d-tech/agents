@@ -26,12 +26,12 @@ Use `Promise.all` for independent reads. Calls beyond the active concurrency lim
 | Helper | Use it for |
 | --- | --- |
 | `results.list({query?, offset?})` | Find references by source/name; ten per page, with `nextOffset`. |
-| `results.find({query, source?, offset?, limit?, caseSensitive?})` | Search across retained results. ASCII case-insensitive by default; max ten excerpts per page. |
+| `results.find({query, source?, offset?, limit?, caseSensitive?})` | Search across retained results. ASCII case-insensitive by default, with up to ten excerpts per page in `.matches`. |
 | `results.search({id, query, offset?})` | Find one literal, case-sensitive match within a result. Without `id`, searches every retained result like `results.find`. |
-| `results.read({id, offset?, length?})` | Read up to 4,000 UTF-16 characters; follow `nextOffset`. |
-| `results.select({id, path, data?, where?, pick?, countBy?, offset?, limit?})` | Select JSON properties or array pages without returning the full snapshot. `path` is an array of keys/indices. `data:true` selects inside the decoded payload (what `results.data` returns). On an array, `where` filters rows (`{field: value}`, `{field: {not: value}}`, `{field: {contains: "text"}}` (a case-sensitive substring test on string fields; patterns are not supported); all must hold), `countBy` counts values per field over the filtered rows, `pick` keeps listed fields; the reply adds `matched` (and `total` with `where`) and `counts`. |
+| `results.read({id, offset?, length?})` | Read up to 4,000 UTF-16 characters in `.text`. Follow `nextOffset`. |
+| `results.select({id, path, data?, where?, pick?, countBy?, offset?, limit?})` | Select JSON properties or array pages in `.value` when found. `path` is an array of keys/indices. `data:true` selects inside the decoded payload (what `results.data` returns). On an array, `where` filters rows (`{field: value}`, `{field: {not: value}}`, `{field: {contains: "text"}}` (a case-sensitive substring test on string fields; patterns are not supported); all must hold), `countBy` counts values per field over the filtered rows, `pick` keeps listed fields; the reply adds `matched` (and `total` with `where`) and `counts`. |
 | `results.data({id})` | Read a complete bounded snapshot and decode one runtime/execution envelope. Returns JSON data or ordinary text; check typeof. |
-| `results.json({id})` | Assemble bounded pages and parse the complete saved JSON envelope. Never parse a partial `read`. |
+| `await results.json({id})` | Parse the complete saved JSON envelope from bounded pages. Named results and execution snapshots carry `.value`. |
 | `results.save({name, value, sources?})` | Save an immutable compact derived value with source saved IDs. |
 
 Cost model: a reply counts against the per-execution retrieval budget (4 MiB, at most 1,024 local helper requests) once it reaches your code. `results.read/json/data` count every 4,000-character page in full, JSON-escaped (a 36 KB result costs about 41 KB, so about a hundred per execution). `results.select` filters, counts and projects on the host, so only the returned bytes count. To get a few fields from many saved results, run `results.select({id, data:true, path:["rows"], where, pick, countBy})` for each id (for example under `Promise.all`) instead of `results.data`. When the budget is exceeded the error reports bytes used, bytes left, the failing reply and this advice.
@@ -81,7 +81,7 @@ await tasks.save({
   status: "active"
 });
 const loaded = await tasks.load({name: "review"});
-// loaded = {checkpoint: {revision, status, objective, ...}, untrusted, warning}
+// A missing name returns {found: false}. Otherwise read loaded.checkpoint.
 const next = await tasks.save({
   name: "review",
   revision: loaded.checkpoint.revision, // not loaded.revision
@@ -93,7 +93,7 @@ const next = await tasks.save({
 return next; // {name, revision, status}; the next save passes next.revision
 ```
 
-`tasks.save` requires the exact current revision; it never loosens. A mismatch throws `Checkpoint revision changed: current revision is N, you passed M`; retry once with N only after confirming the save is still wanted. Do not swallow this error.
+`tasks.load({name})` returns exactly `{found:false}` for an unused valid name, or `{checkpoint:{revision,...},untrusted,warning}` for a saved name. Invalid names throw. `tasks.save` requires revision `0` for a new name and the exact current revision for an existing one. A mismatch throws `Checkpoint revision changed: current revision is N, you passed M`; retry once with N only after confirming the save is still wanted. Do not swallow this error.
 
 `tasks.list()` lists checkpoints. Status is `active`, `complete` or `blocked`. Save at milestones; a restart restores the last durable checkpoint, not unfinished instructions in a killed worker. Notes cannot approve operations, prove a remote write succeeded, or clear an uncertain-outcome block.
 
@@ -120,6 +120,8 @@ return await ui.setTheme({accent: "#245f92", font: "mono"});
 ```
 
 Palette keys: `background`, `surface`, `text`, `muted`, `accent`. Use six-digit hex colors with readable contrast. Font is `sans`, `mono` or `serif`; code stays monospace. No arbitrary CSS, remote fonts or changes to Agency's composer. Preferences replay in this chat. `q.help()` returns general hacking/local-editing guidance on demand. `q.help({topic:"fork"})` returns only the in-chat fork procedure. Reuse the saved guide within a task; ordinary turns do not need it.
+
+For fork files, `await q.fork({action:"edit", read:"file", from, to})` returns numbered `.text` and may include `nextFrom` and `nextOffset`. `await q.fork({action:"edit", search:"text", path})` returns `.matches`. The read and search arguments can also be objects, as shown in the [fork guide](FORKING.md#editing-without-getting-stuck).
 
 ## Disk space
 

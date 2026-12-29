@@ -44,19 +44,15 @@ export function contextBudget(
   // fixed 120,000-char default this path replaced, and a normal turn failed with the floor-overflow error. Only the model-window path
   // ("window") gets this floor; the experimental ceiling still shrinks to small metadata.
   const maxBytes = window && known ? Math.max(room, limits.contextChars) : room;
-  // Per-request cap on the model window: 1.25x the compaction trigger in tokens (250K on a 1M window), the role the 500,000-char ceiling had in
-  // 0.2.64. The projector measures chars, so the cap converts at the same chars / 4 the trigger falls back to: 1.25 x 20% x 4 is the whole
-  // window in chars, never below `room`, which counts one byte per token. The fit limit is therefore always the tighter bound (1M window:
-  // ~947K chars, ~237K tokens at chars / 4), and every request, mid-turn ones included, already stays under the cap without a separate check.
-  // A request over it takes the projector's over-budget path (cut older results, then the pointer brief and turn fold).
+  // At the fallback estimate of four chars per token, the fit limit is tighter than a nominal cap of 1.25 times the token trigger.
+  // The projector uses the fit limit. Actual token counts vary with the contents of the request.
   const maxChars = !known
     ? limits.contextChars
     : window
       ? maxBytes
       : Math.min(ceiling, maxBytes);
-  // The 60,000-char rule on a 1M-token model fires at ~15-30K tokens, so a hosted chat summarized every few turns and lost its file anchors
-  // (chat 8b100bb4). A known window starts at its token share instead; triggerChars is then that share at ~4 chars per token, held to what fits
-  // with one work batch, for the char-measured paths (overlap, segments). An unknown capacity still gives 120,000 chars and so 60,000.
+  // A known window uses its token share. The char-measured paths (overlap, segments) use that share at four chars per token with room for a
+  // work batch. An unknown window keeps the 120,000-char budget and the 60,000-char trigger.
   const triggerTokens =
     window && known
       ? windowTriggerTokens(capacity?.contextWindow ?? 0)
@@ -66,8 +62,8 @@ export function contextBudget(
       ? Math.min(60000, Math.floor(maxChars * 0.5))
       : Math.min(triggerTokens * 4, maxChars - workReserve);
   // Room a request must leave under the fit limit, in chars, or completed-turn compaction starts whatever the token share says. On a known window
-  // it is one whole 120,000-char default budget, but compaction never starts below 60,000 chars, where 0.2.64 started on 128K and 200K models:
-  // 128K and 100K (fit limit 120,000) and 200K (146,752) all start at 60,000, and a turn of up to 60,000 chars still fits after the check.
+  // it is up to the 120,000-char default budget. At a 32,768-token output reserve, the headroom check starts above 60,000 chars on 128K, 100K
+  // and 200K models. On a 200K window with the same reserve, 0.2.64 used half of 146,752 chars, or 73,376.
   // With only one work batch (16,384) of room, those models reached the fit limit at ~26-33K tokens, long before their token share, and one
   // large pasted turn pushed the request over it, so the over-budget path covered earlier turns with a pointer instead of summarizing them.
   // On a 1M window the token share comes first (at chars / 4 it is 800K chars, the headroom start ~827K), so the headroom changes nothing there.

@@ -110,14 +110,10 @@ export function isForkReadReply(
   args: JsonObject,
   value: ToolCallOutput,
 ): value is JsonObject & { text: string } {
-  return (
-    name === "fork" &&
-    args.action === "edit" &&
-    isString(args.read) &&
-    object(value) &&
-    value.path === args.read &&
-    isString(value.text)
-  );
+  if (name !== "fork" || args.action !== "edit" || !object(value)) return false;
+  // Only successful edit replies reach this callback. Reuse the accepted read path for aliases.
+  const path = object(args.read) ? args.read.path : (args.read ?? args.path);
+  return isString(path) && value.path === path && isString(value.text);
 }
 
 /** Keep the requested range and cursor when available, and only promise a retrievable copy if it was saved. */

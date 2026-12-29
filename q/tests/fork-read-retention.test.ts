@@ -1,5 +1,5 @@
 // Exact fork read output through the real file helpers, execution bridge and Portal history.
-// Scripted HTTP models accept full returns, prints and resumptions; transformed and forged outputs use ordinary previews.
+// Scripted HTTP models accept edit aliases, full returns, prints and resumptions; malformed requests are refused and transformed and forged outputs use ordinary previews.
 // The scripted memory reply tests which evidence leaves the request at a validated summary or a hard context limit.
 import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -190,6 +190,41 @@ async function fixture(
     },
   };
 }
+
+test("nested, top-level and offset read aliases retain the exact source in model requests", async () => {
+  const original = `first\n${"source ".repeat(3_000)}end`;
+  await using f = await fixture({ "aliases.txt": original }, 1_000_000);
+  const session = await f.host().client.createSession({ platform: "test" });
+  try {
+    await session.connect();
+    f.queue.push(
+      start,
+      'return await q.fork({action:"edit",read:{path:"aliases.txt",from:2,to:2,offset:7}})',
+      'return (await q.fork({action:"edit",path:"aliases.txt",from:2,to:2})).text',
+    );
+    const turn = await session.promptAndWait("Read both source ranges.");
+    expect(turn.turnEnd.stopReason).toBe("endTurn");
+    const results = content(f.work.at(-1)).map((result) => result.value);
+    const nestedText = `2: ${original.slice("first\nsource ".length)}`;
+    const topLevelText = `2: ${original.slice("first\n".length)}`;
+    expect(results.at(-2)).toMatchObject({
+      path: "aliases.txt",
+      from: 2,
+      to: 2,
+      offset: 7,
+      text: nestedText,
+    });
+    expect(results.at(-1)).toBe(topLevelText);
+    await session.promptAndWait("Recall both exact ranges.");
+    const retained = content(f.work.at(-1)).map((result) => result.value);
+    expect(retained).toContainEqual(
+      expect.objectContaining({ text: nestedText, offset: 7 }),
+    );
+    expect(retained).toContain(topLevelText);
+  } finally {
+    await session.close();
+  }
+});
 
 test("full returned and printed reads survive model calls, failure, Auto continuation and restart", async () => {
   const original = `read: ${'😀"\\\\'.repeat(5_000)}: source-end`;

@@ -2146,9 +2146,9 @@ export class ForkWorkspace {
    * unpack it only into a staging directory that is removed afterwards, and report what the manifest says. Everything from the agent is untrusted data.
    */
   private async inspectAgent(args: JsonObject): Promise<JsonObject> {
-    if (!isString(args.agent))
+    if (!isString(args.agent) || !args.agent.trim())
       throw Error(
-        "inspect needs agent: an app.agency link or @handle/name (and an optional version)",
+        'inspect needs agent: use q.fork({action:"inspect", agent:"@handle/name"}) with an app.agency link or @handle/name and an optional version. To check the current fork for publication, use q.fork({action:"review"}).',
       );
     const t = await this.resolveTarget({
       agent: args.agent,
@@ -3449,17 +3449,11 @@ export class ForkWorkspace {
    * One-call lookups and edits in the fork's folder: `outline` (the files, or one file's headings and declarations), `search`, `read` (a line range) and `patch` (atomic edits, then a local save).
    * It restores the folder first when needed, so no separate resume is required. Every output is bounded.
    */
-  private async edit(args: JsonObject): Promise<JsonObject> {
-    const modes = ["outline", "search", "read", "patch"].filter(
-      (k) => args[k] !== undefined,
-    );
-    if (modes.length !== 1)
-      throw Error(
-        "edit takes exactly one of outline (true or a file path), search (text, optional path), read (a file path, optional from/to) or patch (one edit or a list of {path, find, replace} / {path, from, to, replace} / {path, content} / {path, delete:true})",
-      );
+  private async edit(input: JsonObject): Promise<JsonObject> {
+    const { mode, args } = forkEdit.editArguments(input);
     const dir = await this.directory();
     const info = await this.dirInfo();
-    if (modes[0] === "outline")
+    if (mode === "outline")
       return {
         ...(await forkEdit.outline(
           dir,
@@ -3468,7 +3462,7 @@ export class ForkWorkspace {
         directory: dir,
         ...info,
       };
-    if (modes[0] === "search")
+    if (mode === "search")
       return {
         ...(await forkEdit.search(dir, args.search, {
           path: args.path,
@@ -3477,7 +3471,7 @@ export class ForkWorkspace {
         })),
         directory: dir,
       };
-    if (modes[0] === "read")
+    if (mode === "read")
       return forkEdit.read(dir, args.read, args.from, args.to, args.offset, {
         directory: dir,
         next: EDIT_NEXT,

@@ -247,7 +247,7 @@ export class Workspace {
     if (operation === "task_load") {
       const name = label(args.name),
         record = this.latest().find((r) => r.name === name);
-      if (!record) throw Error("Checkpoint unavailable in this session");
+      if (!record) return { found: false };
       return {
         checkpoint: record,
         untrusted: true,
