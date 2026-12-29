@@ -1,7 +1,8 @@
 // The phone layout (engine/stage/kit/layout.js) in the built welcome-push
 // stage, in Chrome, at a phone's size with touch: which widths get it, the
 // arrival's quick circle, air hockey (the whole table on screen,
-// the mallet dragged with a finger), and what the host's message box or the
+// the mallet dragged with a finger), the beatmaker's pads (swiped both ways, the
+// 3D keys with them), and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
 // Set PHONE_SHOTS to a folder to save screenshots.
 // Build first: bun scripts/build.ts welcome-push. Chrome not installed: skipped.
@@ -318,3 +319,149 @@ test("the mute, the globe's big line and Continue, and the beatmaker's picker ar
     await page.close();
   }
 });
+
+for (const [width, height] of [
+  [360, 640],
+  [393, 745],
+  [430, 830],
+] as const)
+  test(`the pads at ${width}×${height}: big enough, swiped both ways without a press, and still while the beat plays`, async () => {
+    if (!browser) return;
+    const { page, touch } = await phone(browser, { width, height });
+    const look = () =>
+      page.evaluate(() => {
+        const q = (s: string) => {
+          const e = document.querySelector(s);
+          if (!e) throw new Error(`no ${s}`);
+          return e;
+        };
+        const wrap = q(".bm .grid-wrap");
+        const cell = q(".bm .cell").getBoundingClientRect();
+        return {
+          x: wrap.scrollLeft,
+          y: wrap.scrollTop,
+          tall: wrap.scrollHeight > wrap.clientHeight,
+          pad: Math.min(cell.width, cell.height),
+          name: q(".bm .label").getBoundingClientRect().left,
+          on: document.querySelectorAll(".bm .cell.on").length,
+          arrows: [...document.querySelectorAll(".bm .swipe-more.on")].map(
+            (e) => e.getAttribute("aria-label"),
+          ),
+          // Nothing of the console off the screen, or under the message box.
+          top: q(".bm .top").scrollWidth - q(".bm .top").clientWidth,
+          bottom: q(".bm .maker").getBoundingClientRect().bottom,
+          scrolls: q(".bm").scrollHeight - q(".bm").clientHeight,
+          // Where the 3D keys are, and where the pads are swiped to.
+          keys: [window.BeatSwipe.view.x, window.BeatSwipe.view.y],
+        };
+      });
+    /** A swipe from a pad in the middle. */
+    const swipe = async (dx: number, dy: number) => {
+      const [x = 0, y = 0] = await page.evaluate(() => {
+        const r = document
+          .querySelector(".bm .grid-wrap")
+          ?.getBoundingClientRect();
+        return r ? [r.left + r.width * 0.6, r.top + r.height * 0.5] : [];
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (let i = 1; i <= 12; i++) {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + (dx * i) / 12, y: y + (dy * i) / 12 }],
+        });
+        await page.waitForTimeout(16);
+      }
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await page.waitForTimeout(700);
+    };
+    try {
+      const ids = "kick snare hat conga bass clap tom pluck shaker cowbell";
+      const rows = ids.split(" ").map((id) => ({
+        id,
+        cells: id === "kick" ? "y...y...y...y..." : "................",
+      }));
+      await ops(page, [
+        { op: "look", step: 3 },
+        ...openOps({ intro: false, done: "part.beat.done" }).map(toJsonObject),
+        {
+          op: "beat.open",
+          intro: false,
+          done: "part.beat.done",
+          amplify: "part.beat.amplify",
+          rows,
+          free: true,
+        },
+      ]);
+      await page.waitForFunction(() => window.Beat.state?.deep === true);
+      await page.waitForSelector('.bm [data-bm="amp"].on');
+      await page.waitForTimeout(1500);
+      const first = await look();
+      expect(first.pad).toBeGreaterThan(37);
+      expect(first.arrows).toContain("More of the beat");
+      expect(first.tall).toBe(true);
+      expect(first.arrows).toContain("More instruments");
+      expect(first.bottom).toBeLessThan(height - BOX);
+      expect(first.scrolls).toBe(0);
+      // A tap presses; a swipe that starts on a pad doesn't.
+      await page.click('.bm .cell[data-r="0"][data-s="1"]', { force: true });
+      expect((await look()).on).toBe(first.on + 1);
+      await swipe(-150, 0);
+      const across = await look();
+      expect(across.x).toBeGreaterThan(80);
+      expect(across.on).toBe(first.on + 1);
+      // (the console leans back: a name's edge is a hair off as it's tilted)
+      expect(Math.abs(across.name - first.name)).toBeLessThan(2);
+      expect(across.arrows).not.toContain("More of the beat");
+      await swipe(0, -110);
+      const below = await look();
+      expect(below.y).toBeGreaterThan(40);
+      expect(below.on).toBe(first.on + 1);
+      expect(below.arrows).toEqual([]);
+      expect(below.keys).toEqual([below.x, below.y]);
+      // The beat plays on, a bar and more: it stays where they left it.
+      expect(await page.evaluate(() => window.Beat.state?.playing)).toBe(true);
+      await page.waitForTimeout(3000);
+      expect(await look()).toMatchObject({ x: below.x, y: below.y });
+      // A pad tapped there is the one under the finger.
+      const spot = await page.evaluate(() => {
+        const r = document
+          .querySelector('.bm .cell[data-r="4"][data-s="6"]')
+          ?.getBoundingClientRect();
+        return r ? [r.left + r.width / 2, r.top + r.height / 2] : [];
+      });
+      await page.mouse.click(spot[0] ?? 0, spot[1] ?? 0);
+      expect(
+        await page.evaluate(
+          () => window.Beat.state?.rows.find((r) => r.id === "bass")?.cells[6],
+        ),
+      ).toBe("y");
+      // Amplify: it lands on a pad in view, and all of the console still fits.
+      for (const level of [1, 2]) {
+        await page.click('.bm [data-bm="amp"]', { force: true });
+        await page.waitForFunction(
+          () => window.BeatBot.state?.mode === "stand",
+          null,
+          { timeout: 12_000 },
+        );
+        const bot = await page.evaluate(() => window.BeatBot.state);
+        expect(bot?.x).toBeGreaterThan(0);
+        expect(bot?.x).toBeLessThan(width);
+        await page.waitForFunction(() => window.Beat.state?.busy === false);
+        await page.waitForTimeout(1500);
+        await shot(page, `pads-${width}-${level}`);
+        const after = await look();
+        expect(after.x).toBeCloseTo(below.x, -1);
+        expect(after.top).toBe(0);
+        expect(after.bottom).toBeLessThan(height - BOX);
+        if (await page.evaluate(() => window.Beat.state?.final)) break;
+      }
+    } finally {
+      await page.close();
+    }
+  });

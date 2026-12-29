@@ -52,7 +52,8 @@
     streak = null,
     rainbow = null,
     keys = null,
-    glows = null;
+    glows = null,
+    panU = null;
   let keyGeo = null,
     envs = [],
     splats = [];
@@ -91,6 +92,18 @@
     C3 = null;
 
   // ── Shaders ──
+  // Where the keys show, in the console's px: all of it, but on a phone the
+  // part of the pads in view (swipe.js), its far edges fading.
+  const CLIP = `
+    uniform vec4 uClip; // left, bottom, right, top
+    uniform vec2 uFade; // right, bottom
+    float cut(vec2 p, float soft) {
+      vec2 a = smoothstep(vec2(-soft - 0.5), vec2(0.5), p - uClip.xy);
+      vec2 b = smoothstep(vec2(-soft - 0.5), vec2(0.5), uClip.zw - p);
+      float f = min(1.0, (uClip.z - p.x) / max(uFade.x, 0.001));
+      float g = min(1.0, (p.y - uClip.y) / max(uFade.y, 0.001));
+      return a.x * a.y * b.x * b.y * mix(0.2, 1.0, max(f, 0.0)) * mix(0.2, 1.0, max(g, 0.0));
+    }`;
   const KEY_VS = `
     attribute vec3 aColor;
     attribute vec4 aState; // on, soft, mine, now
@@ -98,12 +111,14 @@
     uniform vec2 uSize;
     varying vec3 vN, vW, vColor;
     varying vec4 vState;
-    varying vec2 vQ;
+    varying vec2 vQ, vAt;
+    uniform vec2 uPan;
     varying float vSide;
     void main() {
       vec3 p = position + vec3(0.0, 0.0, aLift);
       vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
       vW = w.xyz;
+      vAt = (instanceMatrix * vec4(p, 1.0)).xy + uPan;
       vN = normalize(mat3(modelMatrix) * normal);
       vQ = position.xy / uSize;
       vSide = 1.0 - step(0.6, normal.z);
@@ -116,10 +131,13 @@
     uniform float uTime, uFinale;
     varying vec3 vN, vW, vColor;
     varying vec4 vState;
-    varying vec2 vQ;
+    varying vec2 vQ, vAt;
     varying float vSide;
+    ${CLIP}
     vec3 holo(float x) { return 0.5 + 0.5 * cos(6.2831 * (x + vec3(0.0, 0.33, 0.67))); }
     void main() {
+      float seen = cut(vAt, 0.0);
+      if (seen <= 0.0) discard;
       vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
       float on = vState.x, soft = vState.y, mine = vState.z, now = vState.w;
       float top = clamp(vQ.y + 0.5, 0.0, 1.0);
@@ -136,7 +154,7 @@
       vec3 c = mix(off, lit, on);
       c += now * (0.12 + 0.28 * on);
       float a = mix(mix(0.92, 0.42, uFinale), 1.0, on) * mix(1.0, 0.5, soft * on);
-      gl_FragColor = vec4(c, a);
+      gl_FragColor = vec4(c, a * seen);
     }`;
   const GLOW_VS = `
     attribute vec3 aColor;
@@ -144,8 +162,11 @@
     varying vec2 vUv;
     varying vec3 vColor;
     varying float vGlow;
+    varying vec2 vAt;
+    uniform vec2 uPan;
     void main() {
       vUv = uv; vColor = aColor; vGlow = aGlow;
+      vAt = (instanceMatrix * vec4(position, 1.0)).xy + uPan;
       gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
     }`;
   const GLOW_FS = `
@@ -153,10 +174,12 @@
     varying vec2 vUv;
     varying vec3 vColor;
     varying float vGlow;
+    varying vec2 vAt;
+    ${CLIP}
     void main() {
       vec2 q = abs(vUv - 0.5) * 2.0;
       float d = length(max(q - 0.32, 0.0)) / 0.68;
-      float a = vGlow * pow(max(0.0, 1.0 - d), 2.2);
+      float a = vGlow * pow(max(0.0, 1.0 - d), 2.2) * cut(vAt, 14.0);
       gl_FragColor = vec4(vColor * a, a);
     }`;
   const RAIN_FS = `
@@ -350,6 +373,12 @@
     rainbow.position.z = 0.6;
     rainbow.renderOrder = 2;
     group.add(rainbow);
+    const FAR = 1e5;
+    panU = {
+      uPan: { value: new THREE.Vector2() },
+      uClip: { value: new THREE.Vector4(-FAR, -FAR, FAR, FAR) },
+      uFade: { value: new THREE.Vector2() },
+    };
     const keyMat = new THREE.ShaderMaterial({
       vertexShader: KEY_VS,
       fragmentShader: KEY_FS,
@@ -358,6 +387,7 @@
         uSize: { value: new THREE.Vector2(40, 40) },
         uTime: { value: 0 },
         uFinale: { value: 0 },
+        ...panU,
       },
     });
     keyGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -392,6 +422,7 @@
       new THREE.ShaderMaterial({
         vertexShader: GLOW_VS,
         fragmentShader: GLOW_FS,
+        uniforms: panU,
         transparent: true,
         depthWrite: false,
         blending: THREE.CustomBlending,
@@ -590,6 +621,26 @@
     towersFor();
     paint();
   }
+  /** On a phone, the keys go where the pads are swiped to (swipe.js). */
+  function pan() {
+    const FAR = 1e5;
+    const s = window.BeatSwipe;
+    const v = s?.on ? s.view : null;
+    const x = v ? -v.x : 0,
+      y = v ? v.y : 0;
+    keys.position.set(x, y, 0);
+    glows.position.set(x, y, 0);
+    panU.uPan.value.set(x, y);
+    panU.uFade.value.set(v?.fade[0] ?? 0, v?.fade[1] ?? 0);
+    if (!v) panU.uClip.value.set(-FAR, -FAR, FAR, FAR);
+    else
+      panU.uClip.value.set(
+        v.box[0] - st.w / 2,
+        st.h / 2 - v.box[3],
+        v.box[2] - st.w / 2,
+        st.h / 2 - v.box[1],
+      );
+  }
   // The ring: each key's size, from how long since it passed.
   let ring = null; // { x, y (from the console's middle), t0 }
   const RING_V = 1500; // px a second
@@ -678,7 +729,9 @@
       n = 1;
     // The glass is see-through, more so on a small screen, where the console
     // covers most of it: the sunset still shows through.
-    glassU.uDark.value = vw < 700 ? 0.22 : 0.35;
+    // On a phone the pads' names are on it, so it's darker, to read them.
+    const small = window.BeatSwipe?.on ? 0.62 : 0.22;
+    glassU.uDark.value = vw < 700 ? small : 0.35;
     // (as it leaves, the page's console lifts by the same amount: away())
     const cy0 = cy;
     cy -= st.away;
@@ -796,6 +849,7 @@
       measure();
       box = null;
     } else if (ring) ripple();
+    pan();
     aim();
     const k = st.final ? 1 : ([0, 0.28, 0.42, 0.54, 0.64][st.level] ?? 0);
     // The edge's light: silver, in colour as it comes in, a flash on the drop.
@@ -990,8 +1044,8 @@
     ring(x, y) {
       const r = maker.getBoundingClientRect();
       ring = {
-        x: x - r.left - r.width / 2,
-        y: r.top + r.height / 2 - y,
+        x: x - r.left - r.width / 2 - keys.position.x,
+        y: r.top + r.height / 2 - y - keys.position.y,
         t0: performance.now(),
       };
     },

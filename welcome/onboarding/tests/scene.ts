@@ -185,6 +185,8 @@ declare global {
     };
     /** The beatmaker's robot (onboarding/stage/beat/bot.js). */
     BeatBot: { state: { mode: string; x: number; y: number } | null };
+    /** The pads on a phone (onboarding/stage/beat/swipe.js). */
+    BeatSwipe: { on: boolean; view: { x: number; y: number } };
     /** The reel (onboarding/stage/reel/reel.js). */
     Reel: {
       rolling: boolean;
