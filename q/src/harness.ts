@@ -1302,7 +1302,7 @@ async function runTrackedTurn(
     chars: inputChars,
     triggerChars: requestBudget.triggerChars,
     maxChars: requestBudget.maxChars,
-    reserveChars: requestBudget.workReserve,
+    headroomChars: requestBudget.compactHeadroom,
     triggerTokens: requestBudget.triggerTokens,
     reportedTokens: reported?.tokens,
     reportedChars: reported?.requestChars,

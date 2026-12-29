@@ -4,8 +4,9 @@
 // Accepts: a share of 20% of the window with a floor of min(64,000, half the window); the reported prompt tokens scaled by how much the
 // request grew or shrank since that report, chars / 4 when there is no report or the reported request's size is unknown; the latest settled
 // main-model request's count with the size of the request that produced it; requestChars recorded on a request's usage records. Rejects:
-// compaction one token under the share; a scaled count above the request's chars; memory-model and pending records; a request whose bytes
-// would overflow the window, whatever its reported tokens.
+// compaction one token under the share; a scaled count above the request's chars; memory-model and pending records; a request that leaves
+// less than the fit headroom (120,000 chars on a known window, never starting below 60,000), whatever its reported tokens, which on 128K, 200K
+// and 100K windows comes before the token share.
 import { expect, test } from "bun:test";
 import {
   type AgentEvent,
@@ -33,7 +34,7 @@ const measure = (
   chars,
   triggerChars: budget.triggerChars,
   maxChars: budget.maxChars,
-  reserveChars: budget.workReserve,
+  headroomChars: budget.compactHeadroom,
   triggerTokens: budget.triggerTokens,
   reportedTokens,
   reportedChars,
@@ -69,7 +70,7 @@ test("the reported prompt tokens decide: one under the share does not compact, t
     true,
   );
   // A dense request whose chars / 4 is far over the share still waits for its reported count.
-  expect(requestNeedsCompaction(measure(b, 900_000, 150_000, 900_000))).toBe(
+  expect(requestNeedsCompaction(measure(b, 820_000, 150_000, 820_000))).toBe(
     false,
   );
 });
@@ -93,15 +94,15 @@ test("the fit check stays at one byte per token, so no request overflows the win
     const b = contextBudget("window", { contextWindow, maxTokens: 65_536 });
     if (b.maxBytes > 120_000)
       expect(b.maxBytes + b.output + b.workReserve + 4096).toBe(contextWindow);
-    // A tiny reported count never lets a request that would not fit with one work batch through.
+    // A tiny reported count never lets a request that leaves less than the fit headroom through.
     expect(
       requestNeedsCompaction(
-        measure(b, b.maxChars - b.workReserve + 1, 1, b.maxChars),
+        measure(b, b.maxChars - b.compactHeadroom + 1, 1, b.maxChars),
       ),
     ).toBe(true);
     expect(
       requestNeedsCompaction(
-        measure(b, b.maxChars - b.workReserve, 1, b.maxChars),
+        measure(b, b.maxChars - b.compactHeadroom, 1, b.maxChars),
       ),
     ).toBe(false);
   }
@@ -110,6 +111,42 @@ test("the fit check stays at one byte per token, so no request overflows the win
   const chars = Math.floor(b.maxBytes / 3) + 1;
   expect(checkRequest({ m: "界".repeat(chars) }, b).fits).toBe(false);
   expect(checkRequest({ m: "a".repeat(chars) }, b).fits).toBe(true);
+});
+
+// Regression (0.2.65 end-to-end run): with one work batch (16,384 chars) of room, a 128K model reached the fit limit at ~26K tokens, long
+// before its 64K share, and one ~60,000-char turn then pushed the request over it; the over-budget path covered the turn that held a
+// planted fact with a pointer, so the fact left the request.
+test("on 128K, 200K and 100K windows compaction starts at 60,000 chars, well under the fit limit and before the token share", () => {
+  for (const [contextWindow, headroom] of [
+    [128_000, 60_000],
+    [131_072, 60_000],
+    [200_000, 86_752],
+    [100_000, 60_000],
+  ] as const) {
+    const b = contextBudget("window", { contextWindow, maxTokens: 65_536 });
+    expect(b.compactHeadroom).toBe(headroom);
+    const start = b.maxChars - b.compactHeadroom;
+    expect(start).toBe(60_000);
+    // At chars / 4 the start is far under the token share, so only the headroom can start compaction here.
+    expect(requestTokens(measure(b, start + 1))).toBeLessThan(b.triggerTokens!);
+    expect(requestNeedsCompaction(measure(b, start))).toBe(false);
+    expect(requestNeedsCompaction(measure(b, start + 1))).toBe(true);
+    // A request that did not compact still has room for a 60,000-char turn before the fit check would cut anything.
+    expect(start + 60_000).toBeLessThanOrEqual(b.maxChars);
+  }
+});
+
+test("on a 1M window the token share still comes first: the headroom point lies past the share at chars / 4", () => {
+  for (const contextWindow of [1_000_000, 1_048_576]) {
+    const b = contextBudget("window", { contextWindow, maxTokens: 65_536 });
+    expect(b.maxChars - b.compactHeadroom).toBeGreaterThan(
+      b.triggerTokens! * 4,
+    );
+    expect(requestNeedsCompaction(measure(b, b.triggerTokens! * 4 - 4))).toBe(
+      false,
+    );
+    expect(requestNeedsCompaction(measure(b, b.triggerTokens! * 4))).toBe(true);
+  }
 });
 
 test("the 120,000-char floor still holds on a small window, where the fit check comes before the token share", () => {

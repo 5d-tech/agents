@@ -5,9 +5,11 @@ export interface ContextCapacity {
   contextWindow?: number;
   maxTokens?: number;
 }
-/** Where completed-turn compaction starts on a known main-model window, in tokens: 20% of the window, but never below 64,000 tokens or half the
- * window, whichever is smaller (1M: 200K; 200K and 128K: 64K; 100K: 50K). A low share keeps each tool round's resent history cheap, and the
- * floor keeps a small window from compacting nearly every turn once the system prompt and tools take their fixed share. */
+/** The token share of a known main-model window at which completed-turn compaction starts: 20% of the window, but never below 64,000 tokens or
+ * half the window, whichever is smaller (1M: 200K; 200K and 128K: 64K; 100K: 50K). A low share keeps each tool round's resent history cheap, and
+ * the floor keeps a small window from compacting nearly every turn once the system prompt and tools take their fixed share. On 128K, 200K and
+ * 100K windows the fit headroom (`compactHeadroom` in `contextBudget`) starts compaction first, at 60,000 chars (about 15K tokens at
+ * chars / 4). */
 export function windowTriggerTokens(contextWindow: number) {
   return Math.max(
     Math.floor(contextWindow * 0.2),
@@ -63,6 +65,17 @@ export function contextBudget(
     triggerTokens === undefined
       ? Math.min(60000, Math.floor(maxChars * 0.5))
       : Math.min(triggerTokens * 4, maxChars - workReserve);
+  // Room a request must leave under the fit limit, in chars, or completed-turn compaction starts whatever the token share says. On a known window
+  // it is one whole 120,000-char default budget, but compaction never starts below 60,000 chars, where 0.2.64 started on 128K and 200K models:
+  // 128K and 100K (fit limit 120,000) and 200K (146,752) all start at 60,000, and a turn of up to 60,000 chars still fits after the check.
+  // With only one work batch (16,384) of room, those models reached the fit limit at ~26-33K tokens, long before their token share, and one
+  // large pasted turn pushed the request over it, so the over-budget path covered earlier turns with a pointer instead of summarizing them.
+  // On a 1M window the token share comes first (at chars / 4 it is 800K chars, the headroom start ~827K), so the headroom changes nothing there.
+  // Other budgets already start at half their chars (`triggerChars`) and keep one work batch.
+  const compactHeadroom =
+    window && known
+      ? Math.min(limits.contextChars, maxChars - limits.contextChars / 2)
+      : workReserve;
   // Concurrent compaction is safe while the whole first request still fits with one work batch of growth to spare.
   // triggerChars is where compaction becomes worthwhile, not where it starts blocking; never below it.
   const overlapChars = Math.max(triggerChars, maxChars - workReserve);
@@ -74,6 +87,7 @@ export function contextBudget(
     triggerTokens,
     overlapChars,
     workReserve,
+    compactHeadroom,
     known,
   };
 }

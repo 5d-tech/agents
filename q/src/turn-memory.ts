@@ -493,7 +493,8 @@ export const GROUP_REPLY_MIN_CHARS = 600;
  * the existing rule) arrives or the parent changes. */
 export const MAX_FAILED_TURNS_PER_PARENT = 2;
 /** What the harness measured about the request it is about to send: the serialized chars of the whole body (system prompt, tools, history,
- * notes), the share of the budget at which compaction starts, the budget itself, and one batch of the turn's own growth. With a known main-model
+ * notes), the share of the budget at which compaction starts, the budget itself, and the room the request must leave under that budget
+ * (`compactHeadroom`: one batch of the turn's own growth, or on a known main-model window 120,000 chars, never starting below 60,000). With a known main-model
  * window the share is `triggerTokens` instead of `triggerChars`, and `reportedTokens` is the provider's prompt token count for this chat's
  * latest main-model request, when it reported one, with `reportedChars` the measured size of the request that produced that count
  * (`lastReportedInput`). */
@@ -501,7 +502,7 @@ export interface RequestMeasure {
   chars: number;
   triggerChars: number;
   maxChars: number;
-  reserveChars: number;
+  headroomChars: number;
   triggerTokens?: number | undefined;
   reportedTokens?: number | undefined;
   reportedChars?: number | undefined;
@@ -517,14 +518,15 @@ export function requestTokens(r: RequestMeasure) {
       : (r.reportedTokens * r.chars) / r.reportedChars;
   return Math.min(scaled, r.chars);
 }
-/** Compact when the request has reached its share of the budget, or would not fit with one batch of its own work added. The fit check stays
- * in chars, which the budget counts at one byte per token, so a request never overflows the window whatever the token share says. */
+/** Compact when the request has reached its share of the budget, or leaves less than `headroomChars` under the fit limit. The fit check stays
+ * in chars, which the budget counts at one byte per token, so a request never overflows the window whatever the token share says, and on a
+ * small window (128K, 200K) the headroom starts compaction before the token share and before the fit check would cut whole turns. */
 export function requestNeedsCompaction(r: RequestMeasure) {
   const share =
     r.triggerTokens === undefined
       ? r.chars >= r.triggerChars
       : requestTokens(r) >= r.triggerTokens;
-  return share || r.chars + r.reserveChars > r.maxChars;
+  return share || r.chars + r.headroomChars > r.maxChars;
 }
 /** The awaited (synchronous) path sends at most this many MEMORY REQUESTS (retries and pieces included), and starts no new group after SYNC_MAX_MS,
  * before the turn's main request. A chat with no usable brief (after an upgrade whose old brief records no longer verify, or a first long chat) has its

@@ -219,7 +219,7 @@ test("the share is half the real budget: one char under does not compact, the bu
       chars,
       triggerChars: b.triggerChars,
       maxChars: b.maxChars,
-      reserveChars: b.workReserve,
+      headroomChars: b.workReserve,
     });
   expect(at(59999)).toBe(false);
   expect(at(60000)).toBe(true);
@@ -229,7 +229,7 @@ test("the share is half the real budget: one char under does not compact, the bu
       chars,
       triggerChars: Infinity,
       maxChars: b.maxChars,
-      reserveChars: b.workReserve,
+      headroomChars: b.workReserve,
     });
   expect(hard(b.maxChars - b.workReserve)).toBe(false);
   expect(hard(b.maxChars - b.workReserve + 1)).toBe(true);
@@ -325,7 +325,7 @@ test("a request that would not fit compacts even a single pending turn that the 
           chars: b.maxChars,
           triggerChars: b.triggerChars,
           maxChars: b.maxChars,
-          reserveChars: b.workReserve,
+          headroomChars: b.workReserve,
         },
       })
       .then(() => undefined),
@@ -338,7 +338,7 @@ test("a request that would not fit compacts even a single pending turn that the 
           chars: b.triggerChars - 1,
           triggerChars: b.triggerChars,
           maxChars: b.maxChars,
-          reserveChars: b.workReserve,
+          headroomChars: b.workReserve,
         },
       })
       .then(() => undefined),

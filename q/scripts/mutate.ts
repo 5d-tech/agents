@@ -279,6 +279,13 @@ const mutations = [
     "caught tool failures",
   ],
   [
+    "compaction: fit headroom",
+    "src/context-budget.ts",
+    "? Math.min(limits.contextChars, maxChars - limits.contextChars / 2)",
+    "? workReserve",
+    "summarizes once a paste takes",
+  ],
+  [
     "process-group cleanup",
     "src/execute.ts",
     'process.kill(-child.pid, "SIGKILL");',

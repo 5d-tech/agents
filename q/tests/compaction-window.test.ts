@@ -5,7 +5,9 @@
 // brief (memory-fixture).
 // Accepts: no summary on a 1M window while the chat's reported tokens are under its 200,000-token share (20%), or, with no reported count,
 // while chars / 4 is; each main-model usage record carries its request's measured size; a summary at the 60,000-char default when the window is unknown; the summary request asks for the concrete work-state
-// handoff; a short turn on a 64K window still answers. Rejects: a summary once the reported count reaches the share.
+// handoff; a short turn on a 64K window still answers; on 128K and 200K windows a summary once a pasted turn takes the request past 60,000
+// chars, with no over-budget pointer and every planted fact still in the request. Rejects: a summary once the reported count reaches
+// the share; a summary on a 1M window for the same pasted turns.
 // Guard: every model-window request stays under 1.25x the trigger at chars / 4 (the per-request cap), because the window fit binds first.
 import { expect, test } from "bun:test";
 import {
@@ -53,6 +55,7 @@ async function chatOf(
 ) {
   const work: number[] = [];
   const memory: string[] = [];
+  let lastWork = "";
   const model = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -61,20 +64,34 @@ async function chatOf(
       const system = systemText(readJsonRecords(body.messages)[0]?.content);
       if (system.startsWith(MEMORY)) {
         memory.push(system);
+        // The brief keeps every planted fact the memory request carried, as a real summarizer is asked to.
+        const facts = [
+          ...new Set(JSON.stringify(body).match(/FACT-[A-Z0-9-]+/g) ?? []),
+        ];
         return Response.json({
           choices: [
             {
               finish_reason: "stop",
               message: {
                 role: "assistant",
-                content: JSON.stringify(memoryReply(body, notes)),
+                content: JSON.stringify(
+                  memoryReply(body, {
+                    ...notes,
+                    decisions: [
+                      ...notes.decisions,
+                      ...facts.map((f) => "The user planted " + f),
+                    ],
+                  }),
+                ),
               },
             },
           ],
         });
       }
-      const requestChars = JSON.stringify(body).length;
+      const requestText = JSON.stringify(body);
+      const requestChars = requestText.length;
       work.push(requestChars);
+      lastWork = requestText;
       const reply: JsonObject = {
         choices: [
           {
@@ -139,7 +156,15 @@ async function chatOf(
       ? [e.payload.data.record]
       : [],
   );
-  return { work, memory, usage };
+  // Turns the over-budget path covered with a code-written pointer instead of a summary.
+  const fallbacks = chat.log.filter(
+    (e) =>
+      e.payload.type === "toolCall" &&
+      isJsonObject(e.payload.output) &&
+      isJsonObject(e.payload.output.qLocal) &&
+      e.payload.output.qLocal.kind === "compactionFallback",
+  ).length;
+  return { work, memory, usage, lastWork, fallbacks };
 }
 
 test("a 1M-token model is not summarized while its request is far under its token share", async () => {
@@ -272,4 +297,49 @@ test("a huge new prompt is counted at once: the scaled count reaches the share a
   expect(work[3]).toBeLessThan(800_000);
   expect(Math.floor(work[3]! / 1.4)).toBeGreaterThan(200_000);
   expect(memory.length).toBeGreaterThan(0);
+}, 30_000);
+
+/** Three short turns that plant facts, one pasted turn of about 66,000 chars that plants another, and two short follow-ups. */
+const pasted = [
+  "FACT-CODENAME-17 is my project codename. Please just acknowledge.",
+  "FACT-TEAM-HERON is my team name.",
+  "Thanks, short answer please.",
+  `Paste: FACT-P1 is this chunk's checksum.\n${"alpha bravo charlie ".repeat(3_300)}`,
+  "What were my codename and team name?",
+  "One more follow-up.",
+];
+const PLANTED = ["FACT-CODENAME-17", "FACT-TEAM-HERON", "FACT-P1"];
+
+// Regression (0.2.65 end-to-end run): on 128K and 200K windows the 64K token share sits past the fit limit (120,000 and 146,752 chars), and
+// with only one work batch (16,384 chars) of room a request of about 89,000 chars after a paste was not summarized. The next pasted turn then
+// overflowed the fit limit, and the over-budget path covered recent turns with a pointer, so a planted fact left the request. The 60,000-char
+// fit headroom summarizes on the paste turn instead, at 60,000 chars as 0.2.64 did. Fails with `compactHeadroom` set back to one work batch.
+for (const contextWindow of [128_000, 200_000]) {
+  test(`a ${contextWindow / 1000}K model summarizes once a paste takes the request past 60,000 chars, and every planted fact stays in the request`, async () => {
+    const budget = contextBudget("window", {
+      contextWindow,
+      maxTokens: 65_536,
+    });
+    const { work, memory, lastWork, fallbacks } = await chatOf(
+      async () => ({ contextWindow, maxTokens: 65_536 }),
+      pasted,
+      { answerChars: 100 },
+    );
+    // The paste turn's request is past the headroom start but fits with one work batch to spare: the old rule waited.
+    expect(work[3]! + budget.compactHeadroom).toBeGreaterThan(budget.maxChars);
+    expect(work[3]! + budget.workReserve).toBeLessThan(budget.maxChars);
+    expect(memory.length).toBeGreaterThan(0);
+    expect(fallbacks).toBe(0);
+    expect(work).toHaveLength(6);
+    for (const fact of PLANTED) expect(lastWork).toContain(fact);
+  }, 30_000);
+}
+
+test("a 1M model with the same turns is not summarized: the fit headroom does not move its token share", async () => {
+  const { memory, fallbacks, lastWork } = await chatOf(MILLION, pasted, {
+    answerChars: 100,
+  });
+  expect(memory).toEqual([]);
+  expect(fallbacks).toBe(0);
+  for (const fact of PLANTED) expect(lastWork).toContain(fact);
 }, 30_000);
