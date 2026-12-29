@@ -379,9 +379,6 @@ for (const [width, height] of [
           pad: Math.min(cell.width, cell.height),
           name: q(".bm .label").getBoundingClientRect().left,
           on: document.querySelectorAll(".bm .cell.on").length,
-          arrows: [...document.querySelectorAll(".bm .swipe-more.on")].map(
-            (e) => e.getAttribute("aria-label"),
-          ),
           // Nothing of the console off the screen, or under the message box.
           top: q(".bm .top").scrollWidth - q(".bm .top").clientWidth,
           bottom: q(".bm .maker").getBoundingClientRect().bottom,
@@ -438,30 +435,77 @@ for (const [width, height] of [
       await page.waitForTimeout(1500);
       const first = await look();
       expect(first.pad).toBeGreaterThan(37);
-      expect(first.arrows).toContain("More of the beat");
       expect(first.tall).toBe(true);
-      expect(first.arrows).toContain("More instruments");
       expect(first.bottom).toBeLessThan(height - BOX);
       expect(first.scrolls).toBe(0);
       // A tap presses; a swipe that starts on a pad doesn't.
       await page.click('.bm .cell[data-r="0"][data-s="1"]', { force: true });
       expect((await look()).on).toBe(first.on + 1);
+      // Left alone, the pads slide a little along the beat, under a hand, and
+      // back. A touch stops it, and the pad under the finger is the one
+      // pressed.
+      const hand = () => page.waitForSelector(".bm .swipe-hand");
+      const gone = () =>
+        page.waitForFunction(() => !document.querySelector(".bm .swipe-hand"));
+      await hand();
+      await page.waitForFunction(
+        () => (document.querySelector(".bm .grid-wrap")?.scrollLeft ?? 0) > 60,
+      );
+      await gone();
+      expect((await look()).x).toBeLessThan(2);
+      await hand();
+      await page.waitForFunction(
+        () => (document.querySelector(".bm .grid-wrap")?.scrollLeft ?? 0) > 60,
+      );
+      const under = await page.evaluate(() => {
+        const r = document
+          .querySelector(".bm .grid-wrap")
+          ?.getBoundingClientRect();
+        return r ? [r.left + r.width * 0.6, r.top + r.height * 0.45] : [];
+      });
+      const [ux = 0, uy = 0] = under;
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: ux, y: uy }],
+      });
+      const stopped = await look();
+      await page.waitForTimeout(300);
+      expect((await look()).x).toBe(stopped.x);
+      expect(await page.locator(".bm .swipe-hand").count()).toBe(0);
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await page.waitForTimeout(200);
+      expect((await look()).on - first.on).toBeLessThanOrEqual(2);
+      await page.evaluate(() => {
+        const wrap = document.querySelector(".bm .grid-wrap");
+        if (wrap) wrap.scrollLeft = 0;
+      });
+      first.on = (await look()).on - 1;
       await swipe(-150, 0);
       const across = await look();
       expect(across.x).toBeGreaterThan(80);
       expect(across.on).toBe(first.on + 1);
       // (the console leans back: a name's edge is a hair off as it's tilted)
       expect(Math.abs(across.name - first.name)).toBeLessThan(2);
-      expect(across.arrows).not.toContain("More of the beat");
+      // Been that way: now it's the instruments below that are shown.
+      await hand();
+      await page.waitForFunction(
+        () => (document.querySelector(".bm .grid-wrap")?.scrollTop ?? 0) > 30,
+      );
+      expect((await look()).x).toBe(across.x);
+      await gone();
       await swipe(0, -110);
       const below = await look();
       expect(below.y).toBeGreaterThan(40);
       expect(below.on).toBe(first.on + 1);
-      expect(below.arrows).toEqual([]);
       expect(below.keys).toEqual([below.x, below.y]);
       // The beat plays on, a bar and more: it stays where they left it.
       expect(await page.evaluate(() => window.Beat.state?.playing)).toBe(true);
-      await page.waitForTimeout(3000);
+      // Been both ways: the hand is done, too.
+      await page.waitForTimeout(5000);
+      expect(await page.locator(".bm .swipe-hand").count()).toBe(0);
       expect(await look()).toMatchObject({ x: below.x, y: below.y });
       // A pad tapped there is the one under the finger.
       const spot = await page.evaluate(() => {

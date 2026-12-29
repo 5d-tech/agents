@@ -1572,8 +1572,8 @@
   touch-action: pan-x pan-y;
   scrollbar-width: none;
   mask:
-    linear-gradient(90deg, #000 calc(100% - var(--fx, 0px)), #0003) intersect,
-    linear-gradient(#000 calc(100% - var(--fy, 0px)), #0003);
+    linear-gradient(90deg, #000 calc(100% - var(--fx, 0px)), #0008) intersect,
+    linear-gradient(#000 calc(100% - var(--fy, 0px)), #0008);
 }
 .bm.swipes .grid-wrap::-webkit-scrollbar {
   display: none;
@@ -1669,67 +1669,12 @@
 .bm .maker.finale .swipe-marks b {
   color: inherit;
 }
-.bm .swipe-more {
-  position: absolute;
-  z-index: 4;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s;
-}
-.bm .swipe-more.on {
-  opacity: 1;
-  pointer-events: auto;
-}
-.bm .swipe-more svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-  margin: auto;
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.bm .swipe-more.right {
-  right: 0;
-  animation: bm-more-x 1.3s ease-in-out infinite;
-}
-.bm .swipe-more.down {
-  left: calc(50% - 22px);
-  animation: bm-more-y 1.3s ease-in-out infinite;
-}
-.bm .swipe-more.down svg {
-  rotate: 90deg;
-}
-@keyframes bm-more-x {
-  50% {
-    transform: translateX(5px);
-  }
-}
-@keyframes bm-more-y {
-  50% {
-    transform: translateY(5px);
-  }
-}
 .bm .swipe-hand {
   position: absolute;
   z-index: 5;
   opacity: 0;
   pointer-events: none;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
-}
-@media (prefers-reduced-motion: reduce) {
-  .bm .swipe-more {
-    animation: none;
-  }
 }
 /* One line above the pads, so there's room for them: the volume is a mute
    (a phone has its own buttons for the rest), and once there are two

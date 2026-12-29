@@ -1,13 +1,15 @@
 // The beatmaker's pads on a phone: one grid that's swiped both ways, its pads
 // big enough for a thumb. The instruments' names stay on the left and the
-// beats' numbers on top. It never moves by itself while the beat plays.
+// beats' numbers on top. It doesn't follow the beat as it plays.
 // Only in the phone layout (engine/stage/kit/layout.js): in the wide one none
 // of this is made, and beat.js lays the grid out as it always has.
 //
 // That there's more to see is told by a pad (and a row) cut by the edge,
-// which fades; an arrow on that edge until they've been that way; the whole
-// beat, small, above, with a frame round the part in view, to tap or drag;
-// and, once, the grid sliding a little and back under a hand.
+// which fades; the whole beat, small, above, with a frame round the part in
+// view, to tap or drag; and the grid sliding a little and back under a hand,
+// again when they've left it alone, until they've been that way themselves (a
+// few times at most). There's no arrow: it looks like a button, and says
+// "press here" where it's a swipe.
 //
 //   BeatSwipe.on                 the phone's grid is up
 //   BeatSwipe.mount(root, hand)  on a phone; hand: the hand's drawing (SVG)
@@ -15,9 +17,9 @@
 //   BeatSwipe.keep(build)        builds the grid again where it was
 //   BeatSwipe.fit(room)          sizes the pads, in this much height (px)
 //   BeatSwipe.paint(rows, step)  the small beat: [{ color, on: [bool] }]
-//   BeatSwipe.more()             rows were added: the arrow down is back
+//   BeatSwipe.more()             rows were added: the way down is shown again
 //   BeatSwipe.reveal(r)          goes to row r, once it's all built
-//   BeatSwipe.hint()             the slide and back; ms it takes, or 0
+//   BeatSwipe.hint()             the first slide; ms it takes, or 0
 //   BeatSwipe.target()           a pad in view, for the robot to land on
 //   BeatSwipe.view               for the 3D keys (console.js): how far it's
 //                                scrolled, the part in view (px in .in) and
@@ -30,17 +32,21 @@
   const MOST = 56; // px, a pad at its biggest
   const FADE = 40; // px, at an edge with more past it
   const HINT_MS = 1900;
+  const AGAIN_MS = 4000; // left alone this long, it's shown again
+  const TIMES = 3; // at most, each way
 
   let root = null,
     inEl = null,
     wrap = null,
     ov = null,
     marks = null,
-    right = null,
-    down = null,
-    hand = null;
+    hand = null,
+    drawing = "";
   let been = { x: false, y: false },
-    hinted = false,
+    shown = { x: 0, y: 0 },
+    ready = false, // they know how to press a pad
+    idle = 0,
+    ending = 0,
     self = 0, // till when a scroll is ours, not theirs (ms)
     raf = 0,
     last = null;
@@ -52,20 +58,7 @@
     wrap.scrollHeight - wrap.clientHeight - wrap.scrollTop,
   ];
 
-  function button(cls, label, by) {
-    const b = document.createElement("button");
-    b.className = `swipe-more ${cls}`;
-    b.setAttribute("aria-label", label);
-    b.innerHTML =
-      '<svg viewBox="0 0 16 16"><path d="M5.5 2.5 11 8l-5.5 5.5"/></svg>';
-    b.addEventListener("click", () =>
-      wrap.scrollBy({ ...by(), behavior: calm.matches ? "auto" : "smooth" }),
-    );
-    inEl.append(b);
-    return b;
-  }
-
-  /** What follows the scroll: the numbers, the frame, the edges, the arrows. */
+  /** What follows the scroll: the numbers, the frame, the edges. */
   function follow() {
     if (!wrap) return;
     const x = wrap.scrollLeft,
@@ -73,6 +66,7 @@
     if (performance.now() > self) {
       if (x > 30) been.x = true;
       if (y > 20) been.y = true;
+      if (idle) rest();
     }
     const [moreX, moreY] = leftOver();
     view.x = x;
@@ -87,8 +81,6 @@
     wrap.style.setProperty("--fx", `${view.fade[0]}px`);
     wrap.style.setProperty("--fy", `${view.fade[1]}px`);
     marks.firstChild.style.transform = `translateX(${-x}px)`;
-    right.classList.toggle("on", moreX > 4 && !been.x);
-    down.classList.toggle("on", moreY > 4 && !been.y);
     const w = wrap.scrollWidth - NAMES - GAP,
       h = wrap.scrollHeight;
     const f = ov.lastChild.style;
@@ -134,9 +126,76 @@
 
   const stopHint = () => {
     cancelAnimationFrame(raf);
+    clearTimeout(ending);
     raf = 0;
     hand?.remove();
     hand = null;
+  };
+
+  /** The pads slide a little and back, a hand with them: along the beat
+   * ("x") or down the instruments ("y"). Returns the ms it takes. */
+  function slide(way) {
+    const across = way === "x";
+    const left = leftOver()[across ? 0 : 1];
+    if (left < 20) return 0;
+    stopHint();
+    shown[way]++;
+    const [x0, y0, x1, y1] = view.box;
+    hand = document.createElement("div");
+    hand.className = "swipe-hand";
+    hand.innerHTML = drawing;
+    hand.style.left = `${(x0 + x1) / 2 + (across ? 40 : -10)}px`;
+    hand.style.top = `${across ? y0 + 14 : y0 + (y1 - y0) * 0.6}px`;
+    inEl.append(hand);
+    rest(HINT_MS + AGAIN_MS);
+    if (calm.matches) {
+      ending = setTimeout(stopHint, HINT_MS);
+      return HINT_MS;
+    }
+    const prop = across ? "scrollLeft" : "scrollTop";
+    const from = wrap[prop];
+    const far = Math.min(110, left);
+    const t0 = performance.now();
+    self = t0 + HINT_MS + 200;
+    const go = (t) => {
+      if (!wrap || !hand) return;
+      const k = Math.max(0, Math.min(1, (t - t0) / HINT_MS));
+      const s =
+        Math.sin(Math.max(0, Math.min(1, (k - 0.12) / 0.76)) * Math.PI) ** 2;
+      wrap[prop] = from + far * s;
+      hand.style.opacity = Math.min(1, k * 9, (1 - k) * 9);
+      hand.style.transform = `translate${across ? "X" : "Y"}(${-far * s}px)`;
+      if (k < 1) raf = requestAnimationFrame(go);
+      else stopHint();
+    };
+    raf = requestAnimationFrame(go);
+    return HINT_MS;
+  }
+
+  /** Left alone for a while, the way they haven't been is shown again. */
+  function rest(ms = AGAIN_MS) {
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      if (!wrap) return;
+      const busy = root.querySelector(
+        ".picker.on, .maker.finale, .grid-wrap.scan, .amp-btn:disabled",
+      );
+      const way = ["x", "y"].find(
+        (w, i) => !been[w] && shown[w] < TIMES && leftOver()[i] >= 20,
+      );
+      const knows = ready || wrap.querySelectorAll(".row").length > 1;
+      if (busy || !knows || !way || !slide(way)) rest();
+    }, ms);
+  }
+
+  /** A touch, anywhere: the slide stops where it is, and what moves the pads
+   * from here on is them (but for the slide's own last step). */
+  const touched = () => {
+    if (hand) {
+      stopHint();
+      self = performance.now() + 60;
+    }
+    rest();
   };
 
   const goTo = (e) => {
@@ -150,7 +209,7 @@
   const API = {
     on: false,
     view,
-    mount(r, drawing) {
+    mount(r, hands) {
       if (!window.E.layout.phone) return;
       // The layout it was made for stays, for as long as it's up.
       window.E.layout.keep("beat");
@@ -167,21 +226,18 @@
       marks.setAttribute("aria-hidden", "true");
       marks.innerHTML = "<div><b>1</b><b>2</b><b>3</b><b>4</b></div>";
       wrap.before(ov, marks);
-      right = button("right", "More of the beat", () => ({
-        left: pads() * 0.75,
-      }));
-      down = button("down", "More instruments", () => ({
-        top: wrap.clientHeight * 0.75,
-      }));
-      API.drawing = drawing;
+      drawing = hands;
       been = { x: false, y: false };
-      hinted = false;
+      shown = { x: 0, y: 0 };
+      ready = false;
       self = 0;
       last = null;
       wrap.addEventListener("scroll", follow, { passive: true });
-      wrap.addEventListener("pointerdown", stopHint, { passive: true });
+      root.addEventListener("pointerdown", touched, {
+        passive: true,
+        capture: true,
+      });
       ov.addEventListener("pointerdown", (e) => {
-        stopHint();
         self = 0;
         ov.setPointerCapture(e.pointerId);
         goTo(e);
@@ -190,12 +246,16 @@
         if (ov.hasPointerCapture(e.pointerId)) goTo(e);
       });
       API.on = true;
+      rest();
     },
     unmount() {
       if (!API.on) return;
       stopHint();
+      clearTimeout(idle);
+      idle = 0;
+      root.removeEventListener("pointerdown", touched, { capture: true });
       window.E.layout.free("beat");
-      root = inEl = wrap = ov = marks = right = down = last = null;
+      root = inEl = wrap = ov = marks = last = null;
       API.on = false;
     },
     keep(build) {
@@ -227,8 +287,6 @@
         w = wrap.clientWidth,
         h = wrap.clientHeight;
       view.box = [x + NAMES + GAP, y, x + w, y + h];
-      right.style.top = `${y + h / 2 - 22}px`;
-      down.style.top = `${y + h - 30}px`;
       draw();
       follow();
     },
@@ -237,8 +295,12 @@
       draw();
     },
     more() {
+      stopHint();
       been.y = false;
+      shown.y = 0;
+      ready = true;
       follow();
+      rest();
     },
     reveal(r) {
       const row = wrap.querySelectorAll(".row")[r];
@@ -252,32 +314,8 @@
       });
     },
     hint() {
-      if (hinted || been.x || calm.matches || leftOver()[0] < 60) return 0;
-      hinted = true;
-      const from = wrap.scrollLeft;
-      const far = Math.min(110, leftOver()[0]);
-      const t0 = performance.now();
-      self = t0 + HINT_MS + 200;
-      hand = document.createElement("div");
-      hand.className = "swipe-hand";
-      hand.innerHTML = API.drawing;
-      hand.style.left = `${(view.box[0] + view.box[2]) / 2 + 40}px`;
-      hand.style.top = `${view.box[1] + 14}px`;
-      inEl.append(hand);
-      const go = (t) => {
-        if (!wrap || !hand) return;
-        const k = Math.max(0, Math.min(1, (t - t0) / HINT_MS));
-        const s = Math.sin(
-          Math.max(0, Math.min(1, (k - 0.12) / 0.76)) * Math.PI,
-        );
-        wrap.scrollLeft = from + far * s * s;
-        hand.style.opacity = Math.min(1, k * 9, (1 - k) * 9);
-        hand.style.transform = `translateX(${-far * s * s}px)`;
-        if (k < 1) raf = requestAnimationFrame(go);
-        else stopHint();
-      };
-      raf = requestAnimationFrame(go);
-      return HINT_MS;
+      ready = true;
+      return been.x ? 0 : slide("x");
     },
     target() {
       const v = wrap.getBoundingClientRect();

@@ -102,7 +102,7 @@
       vec2 b = smoothstep(vec2(-soft - 0.5), vec2(0.5), uClip.zw - p);
       float f = min(1.0, (uClip.z - p.x) / max(uFade.x, 0.001));
       float g = min(1.0, (p.y - uClip.y) / max(uFade.y, 0.001));
-      return a.x * a.y * b.x * b.y * mix(0.2, 1.0, max(f, 0.0)) * mix(0.2, 1.0, max(g, 0.0));
+      return a.x * a.y * b.x * b.y * mix(0.5, 1.0, max(f, 0.0)) * mix(0.5, 1.0, max(g, 0.0));
     }`;
   const KEY_VS = `
     attribute vec3 aColor;
