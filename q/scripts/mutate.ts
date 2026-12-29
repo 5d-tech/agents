@@ -36,15 +36,15 @@ const mutations = [
   [
     "scope: complete saved decoding",
     "src/child.ts",
-    'resultData(await readSavedJson(args, (page) => call("read", page, "saved_result")))',
-    'await readSavedJson(args, (page) => call("read", page, "saved_result"))',
+    "data: async (args: { id: string }) =>\n          decoded(",
+    "data: async (args: { id: string }) =>\n          (",
     "saved payload decoding",
   ],
   [
     "workspace: checkpoint replay",
     "src/workspace.ts",
-    "this.records = localRecords(ctx.history);",
-    "this.records = [];",
+    "this.records = localRecords(ctx.history).filter(",
+    "this.records = [].filter(",
     "saved facts, progress",
   ],
   [
@@ -64,15 +64,15 @@ const mutations = [
   [
     "workspace: uncertain replay",
     "src/harness.ts",
-    "if(uncertain.has(callKey(name,args)))",
-    "if(false && uncertain.has(callKey(name,args)))",
+    "if (uncertain.has(callKey(name, args)))",
+    "if (false && uncertain.has(callKey(name, args)))",
     "Q blocks identical uncertain",
   ],
   [
     "workspace: provider accounting",
     "scene/metrics-ledger.js",
-    "row.kind=row.root?'code':row.local?'local':'tool'",
-    "row.kind=row.root?'code':'tool'",
+    'row.kind = row.root ? "code" : row.local ? "local" : "tool";',
+    'row.kind = row.root ? "code" : "tool";',
     "local checkpoints and named saves",
   ],
   [
@@ -85,8 +85,8 @@ const mutations = [
   [
     "workspace: publish failure",
     "src/agency-files.ts",
-    "if ((await proc.exited) !== 0)",
-    "if ((await proc.exited) === -999)",
+    "if (status !== 0)",
+    "if (status === -999)",
     "Agency publication calls agrt",
   ],
   [
@@ -94,7 +94,7 @@ const mutations = [
     "src/harness.ts",
     'if (reason === "length")',
     'if (reason === "disabled")',
-    "handles complete",
+    "a prose answer cut off by the limit still takes the continuation path",
   ],
   [
     "improvement: queue",
@@ -141,8 +141,8 @@ const mutations = [
   [
     "terminal retains newest turns",
     "scene/terminal.js",
-    "const old=state.turns.shift();",
-    "const old=state.turns.pop();",
+    "const old = state.turns.shift();",
+    "const old = state.turns.pop();",
     "terminal retains",
   ],
   [
@@ -155,8 +155,8 @@ const mutations = [
   [
     "terminal installation",
     "src/harness.ts",
-    "ensureTerminal(ctx);",
-    "// removed",
+    "const sceneId = ensureTerminal(ctx, {",
+    "const sceneId = undefined && ensureTerminal(ctx, {",
     "the model discovers tools",
   ],
   [
@@ -169,8 +169,8 @@ const mutations = [
   [
     "approval history receipts",
     "src/harness.ts",
-    "approvals: [...approvals.values()]",
-    "approvals: []",
+    "approvals: approvalRecords,",
+    "approvals: [],",
     "the model discovers tools",
   ],
   [
@@ -183,7 +183,7 @@ const mutations = [
   [
     "drain issued calls",
     "src/child.ts",
-    "while (active.size) await Promise.allSettled([...active]);",
+    "while (active.size) await Promise.allSettled(active);",
     "// Disabled for mutation",
     "unawaited write",
   ],
@@ -246,29 +246,29 @@ const mutations = [
   [
     "unknown tool gate",
     "src/runtime.ts",
-    "!catalog.some((tool) => tool.name === name)",
-    "false",
+    "let tool = catalog.find((tool) => tool.name === name);",
+    "let tool = catalog.find((tool) => tool.name === name) ?? { name, inputSchema: {} };",
     "unknown tools",
   ],
   [
     "transcript hydration",
     "src/harness.ts",
-    "modelHistoryEvents(ctx.history)",
-    "modelHistoryEvents([])",
+    "withoutForkSessionTurns(ctx.history)",
+    "withoutForkSessionTurns([])",
     "model discovers",
   ],
   [
     "audit/model separation",
     "src/harness.ts",
-    "modelHistoryEvents(ctx.history)",
-    "ctx.history",
+    "modelHistoryEvents(\n      stripAutoHistory(invitationHistory(withoutForkSessionTurns(ctx.history))),\n    ),",
+    "ctx.history,",
     "later model turns",
   ],
   [
     "initial write uncertainty",
     "src/runtime.ts",
-    "try {\n\t\toutcome = await runtime.callTool(name, JSON.parse(args), signal);",
-    "outcome = await runtime.callTool(name, JSON.parse(args), signal);\n\ttry {",
+    "try {\n    signal.throwIfAborted();\n    observer?.dispatched?.();\n    outcome = await runtime.callTool(name, JSON.parse(args), signal);",
+    "signal.throwIfAborted();\n  observer?.dispatched?.();\n  outcome = await runtime.callTool(name, JSON.parse(args), signal);\n  try {",
     "lost initial write",
   ],
   [
