@@ -239,6 +239,61 @@ export const FLURRY_MOVES = [
     [0.97, 0.6, 0.34, "glide"],
   ],
 ];
+/** The same on a phone, laid out for each flash's tall picture: off its
+ * writing, and under the words at the top. */
+const TALL_MOVES = [
+  // cooks.: beside the open fridge, then over the pan
+  [
+    [0, 0.7, 0.3],
+    [0.2, 0.64, 0.32],
+    [0.62, 0.72, 0.52],
+    [0.8, 0.76, 0.47],
+    [0.96, 0.74, 0.45],
+  ],
+  // teaches.: down the board's right side, past the mistake and the fix
+  [
+    [0, 0.82, 0.42],
+    [0.12, 0.82, 0.35],
+    [0.45, 0.83, 0.42],
+    [0.66, 0.79, 0.565],
+    [0.97, 0.76, 0.56],
+  ],
+  // paints.: back for the stroke, the long sweep, a flourish
+  [
+    [0, 0.6, 0.5],
+    [0.14, 0.3, 0.52],
+    [0.66, 0.74, 0.42, "glide"],
+    [0.8, 0.7, 0.49],
+    [0.97, 0.72, 0.47],
+  ],
+  // composes.: along the hum, with the playhead, never on the notes
+  [
+    [0, 0.6, 0.86],
+    [0.12, 0.16, 0.89],
+    [0.62, 0.8, 0.89, "glide"],
+    [0.97, 0.79, 0.88],
+  ],
+  // argues.: the same lunges, down the middle
+  [
+    [0, 0.56, 0.6],
+    [0.18, 0.5, 0.55],
+    [0.26, 0.56, 0.59],
+    [0.33, 0.49, 0.54],
+    [0.41, 0.56, 0.59],
+    [0.48, 0.48, 0.53],
+    [0.58, 0.55, 0.58],
+    [0.97, 0.5, 0.54, "glide"],
+  ],
+  // dreams.: the slow rise
+  [
+    [0, 0.56, 0.44],
+    [0.45, 0.6, 0.38, "glide"],
+    [0.97, 0.58, 0.3, "glide"],
+  ],
+];
+/** A flash's choreography in the layout it's playing in. */
+export const flurryMoves = (flash) =>
+  (tall() ? TALL_MOVES : FLURRY_MOVES)[flash];
 const DART = 0.4; // s
 
 const outBack = (x) => {
@@ -250,7 +305,7 @@ const outBack = (x) => {
  * on screen (fractions), which move it's on (`move`, rising by one as each
  * dart begins) and that move's direction (`dx`, `dy`), for its squash. */
 export function flurryAt(flash, t, dur, out = { x: 0, y: 0 }) {
-  const ks = FLURRY_MOVES[flash] ?? FLURRY_MOVES[0];
+  const ks = flurryMoves(flash) ?? flurryMoves(0);
   let i = 0;
   while (i < ks.length - 1 && ks[i + 1][0] * dur <= t) i++;
   const a = ks[i],
