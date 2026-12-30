@@ -69,6 +69,10 @@ aex check q.axe
 
 The agent file includes editable source and a standalone lockfile. To rebuild an unpacked copy, run `bun install --frozen-lockfile --ignore-scripts` in its root, then `bun run build`. See the [edit map](docs/FORKING.md#what-to-edit) and [testing instructions](docs/TESTING.md).
 
+## What's new in 0.2.66
+
+- **Fork saves preserve edits that keep their original timestamp and file size.** Q checks the contents of files that go into the bundle before reusing a saved copy.
+
 ## What's new in 0.2.65
 
 - **Summaries start later on 1M models.** At four characters per token, Q starts summarizing completed turns at about 800,000 characters on a 1M window, up from 250,000 in 0.2.64. The trigger is 20% of the reported token window, with a floor of 64,000 tokens or half the window, whichever is smaller. Q can also start when fewer than 120,000 characters remain under the fit limit, but only above 60,000 characters. With a 32,768-token output reserve, that check starts just above 60,000 characters on both 200K and 128K windows. In 0.2.64 it started at 73,376 on 200K and 60,000 on 128K.
