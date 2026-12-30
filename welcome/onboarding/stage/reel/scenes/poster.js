@@ -224,6 +224,14 @@ export function posterScene() {
     adv = null;
   let from = null;
 
+  /** What else it holds than its own scene (engine.js, release). */
+  S.also = () => {
+    maskRT?.dispose();
+    maskRT = null;
+    made = "";
+    return lScene ? [lScene] : [];
+  };
+
   /** The fields for the word's letters (in the idle time, a field a slice). */
   async function build(R, text) {
     word = String(text.word ?? "")

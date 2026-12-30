@@ -155,8 +155,20 @@ export type SceneTalk = {
   aside?: boolean;
 };
 
+/** The memory a scene holds, by kind, in MB (memory.js). */
+export type Held = {
+  textures: number;
+  targets: number;
+  buffers: number;
+  screens: number;
+  canvases: number;
+  sound: number;
+  all: number;
+};
+
 declare global {
   interface Window {
+    __held: () => Held;
     /** three.js, once the scene's module scripts have run. */
     THREE?: object;
     /** The presence, the blob (engine/stage/kit/presence.js): whether it

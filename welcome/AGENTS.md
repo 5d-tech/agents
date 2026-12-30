@@ -72,6 +72,9 @@ whose scene runs inside the host's web app.
 - **It must not lag on a laptop in headed Chrome.** Headless frame rates
   mislead. What a later moment needs (sounds, the finale's cards) is
   prepared in idle time, while the scene is still hidden.
+- **On a phone it must hold little.** An iPhone reloads a page that holds too
+  much memory. There the reel holds two scenes at a time and what's over is
+  given back; `onboarding/tests/memory.test.ts` has each moment's limit.
 
 ## Rules that are easy to miss
 

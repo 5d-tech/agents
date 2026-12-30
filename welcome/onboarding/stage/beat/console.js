@@ -998,6 +998,8 @@
         m.material.dispose();
       }
       splats = [];
+      sceneTex?.dispose();
+      sceneTex = null;
       root = null;
       inEl = null;
       maker = null;

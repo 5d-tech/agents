@@ -696,6 +696,8 @@ export function houseScene() {
     hemi = new THREE.HemisphereLight(0xbcd2ff, 0x4c5a2c, 0.6);
     scene.add(sun, sun.target, hemi);
 
+    // (in pieces, as another scene may be playing: engine.js, "Lean")
+    await idle();
     // the ground: grass, two scales of it, fading into the haze
     const gtex = grassTex();
     ground = new THREE.Mesh(
@@ -718,6 +720,7 @@ export function houseScene() {
     ground.receiveShadow = true;
     scene.add(ground);
 
+    await idle();
     // the house's materials
     const plaster = rising(
       new THREE.MeshStandardMaterial({
@@ -908,6 +911,7 @@ export function houseScene() {
       deckM,
     );
     mesh(boards, timberM);
+    await idle();
     // the tiles: rows from the eaves to the ridge, each a curved clay tile
     const tilesAt = [];
     const pitchRow = 0.34,
@@ -1034,6 +1038,7 @@ export function houseScene() {
     scene.add(house);
     S.house = house;
 
+    await idle();
     // the blueprint, on the ground (its words come with prime)
     bpMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -1049,6 +1054,7 @@ export function houseScene() {
     bp.renderOrder = 1;
     scene.add(bp);
 
+    await idle();
     // grass blades round the house, and trees: they grow as the plan fades
     {
       const n = 64000;
@@ -1152,6 +1158,7 @@ export function houseScene() {
       grass.frustumCulled = false;
       scene.add(grass);
     }
+    await idle();
     // trees: a few kinds, each a trunk and a crown of lumps
     {
       const leafM = new THREE.MeshStandardMaterial({

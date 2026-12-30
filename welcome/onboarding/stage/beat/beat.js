@@ -2020,7 +2020,10 @@
       show(false);
     }
   };
-  E.ops["beat.close"] = () => close(E.replaying());
+  E.ops["beat.close"] = () => {
+    close(E.replaying());
+    window.Reel?.near();
+  };
   // Reopened with the beatmaker up. If the song was playing out, it's over:
   // the agent hears so (its music needs a tap the reopened page hasn't had).
   // Otherwise, an amplified beat waits on Play, which pulses until pressed.

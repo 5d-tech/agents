@@ -701,6 +701,8 @@
         sky?.dispose();
         rim.geometry.dispose();
         renderer.dispose();
+        // (a phone has little memory: given back now, not when it's noticed)
+        if (E.layout.phone) renderer.forceContextLoss();
       },
     };
   }

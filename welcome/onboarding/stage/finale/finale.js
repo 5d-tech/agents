@@ -786,7 +786,7 @@ function wallOf(F, shots, cats) {
     else {
       // full size where the camera comes close (the middle), smaller out
       // on the wall, where it's only ever seen small
-      const k = s.shot || s.near <= 3 ? 1 : 0.55;
+      const k = s.shot || s.near <= F.close ? 1 : 0.55;
       const w = Math.round(texW * k),
         h = Math.round(texH * k);
       const blob = s.shot || now ? null : ahead.get(cardKey(s.key, w, h));
@@ -925,6 +925,9 @@ async function play({ lines, categories, mark, welcome }) {
     dpr,
     aspect: W / H,
     tall: E.layout.phone,
+    // how far from the middle cards are drawn full size (cells): fewer on a
+    // phone, which has less memory and shows fewer of them close
+    close: E.layout.phone ? 1 : 3,
     t0,
     t: () => (performance.now() - t0) / 1000,
     alive: true,
