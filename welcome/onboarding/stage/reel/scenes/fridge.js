@@ -32,6 +32,8 @@ import {
   lerp,
   rng,
   span,
+  tall,
+  tallFov,
   toScreen,
 } from "../kit.js";
 
@@ -58,6 +60,11 @@ const SCREEN = FLURRY_SPOT;
 // pushes in along the line to the blob over the flash.
 const CAM_FROM = new THREE.Vector3(1.25, 1.66, 1.55);
 const PUSH = 0.08;
+// On a phone: from further right and higher, looking along the counter, so
+// the fridge stands behind the pan, over it on the screen; and what it
+// looks at, the middle of the view.
+const TALL_FROM = new THREE.Vector3(2.0, 2.3, 1.35);
+const TALL_AIM = new THREE.Vector3(-0.22, 0.95, -0.5);
 // The flash is timed for 2 s; a longer or shorter flash scales it.
 const LEN = 2;
 
@@ -321,6 +328,8 @@ const MARKS = [
   { of: [4], r: 0.09, at: 0.54 },
   { of: [5], r: 0.09, at: 0.62 },
 ];
+/** How far each name is moved to the side on a phone (px). */
+const TALL_SIDES = [-7, 0, 9, -4, 0];
 /** The names leave for the card, one after another, each over FLY. */
 const LEAVE = 0.86,
   FLY = 0.26,
@@ -1145,9 +1154,6 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
     items = leftovers();
     for (const it of items) scene.add(it.g);
 
-    camera.position.copy(CAM_FROM);
-    camera.lookAt(BLOB);
-    dir.copy(BLOB).sub(CAM_FROM);
     S.resize(R.W, R.H, R);
     await idle();
   };
@@ -1156,6 +1162,17 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
     const cam = S.camera;
     if (!cam) return;
     cam.aspect = w / h;
+    const from = tall() ? TALL_FROM : CAM_FROM,
+      aim = tall() ? TALL_AIM : BLOB;
+    cam.position.copy(from);
+    cam.lookAt(aim);
+    dir.copy(aim).sub(from);
+    if (tall()) {
+      cam.fov = tallFov(56, w / h);
+      cam.clearViewOffset(); // (and updates the projection)
+      return;
+    }
+    cam.fov = 37;
     // the blob, looked at, is at the middle of the full view; the view is
     // offset so it shows at SCREEN instead
     cam.setViewOffset(w, h, (0.5 - SCREEN.x) * w, (SCREEN.y - 0.5) * -h, w, h);
@@ -1166,7 +1183,9 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
    * blob, pushing in along it, so the blob stays where it is on screen. */
   function cameraAt(u) {
     const cam = S.camera;
-    cam.position.copy(CAM_FROM).addScaledVector(dir, PUSH * ease.inOut(u));
+    cam.position
+      .copy(tall() ? TALL_FROM : CAM_FROM)
+      .addScaledVector(dir, PUSH * ease.inOut(u));
     cam.updateMatrixWorld();
   }
 
@@ -1213,6 +1232,11 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
       // tilt is in it)
       const t = card.lines[j].text.getBoundingClientRect();
       l.to = { x: t.left - box.left, y: t.top - box.top + t.height / 2 };
+      // (on a phone the leftovers are closer together than their names are
+      // wide: two are moved apart, and the last hangs lower)
+      l.side = tall() ? (TALL_SIDES[j] ?? 0) : 0;
+      l.drop = tall() && j === 4 ? 24 : 0;
+      l.word.style.margin = `${l.drop}px 0 0 ${l.side}px`;
       l.ww = l.word.offsetWidth;
       l.wh = l.word.offsetHeight;
       return l;
@@ -1237,7 +1261,8 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
     door.rotation.y = -lerp(0.32, 2.4, open);
     const lit = lerp(0.25, 1, open);
     glow.intensity = 1.4 * lit;
-    spot.intensity = 26 * lit;
+    // (less on a phone, where the floor it falls on is in view)
+    spot.intensity = (tall() ? 2 : 26) * lit;
     inner.emissiveIntensity = 0.15 * lit;
     panel.color.copy(FRIDGE_COLD).multiplyScalar(0.6 + 1.6 * lit);
     // it cooks: the lamp comes up warm
@@ -1263,8 +1288,13 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
     const cam = S.camera;
     const pan = toScreen(PAN, cam, w, h, sc);
     // the card sits left of the pan, over the dark between fridge and tiles
-    const cx = pan.x - 0.245 * w,
-      cy = pan.y - 0.2 * h;
+    // (on a phone, at the foot, in front of the counter)
+    const cx = tall()
+        ? Math.max(0.3 * w, card.it.w / 2 + 8)
+        : pan.x - 0.245 * w,
+      cy = tall()
+        ? Math.min(0.78 * h, h - 36 - card.it.h / 2)
+        : pan.y - 0.2 * h;
     card.it.at.x = cx;
     card.it.at.y = cy;
     // it comes as the first name leaves for it
@@ -1296,8 +1326,8 @@ export function fridgeScene({ id, cat, beats, hue, face, flash }) {
       // (hidden until it starts: a round cap shows even with no stroke)
       l.box.style.opacity = (land > 0 ? box : 0).toFixed(3);
       // the word sits under the bracket: from there to its line on the card
-      const below = size / 2 + 6 + l.wh / 2;
-      const tx = left + l.to.x + l.ww / 2,
+      const below = size / 2 + 6 + l.drop + l.wh / 2;
+      const tx = left + l.to.x + l.ww / 2 - l.side,
         ty = top + l.to.y - below;
       l.it.at.x = lerp(at.x, tx, fly);
       l.it.at.y = lerp(at.y, ty, fly);
