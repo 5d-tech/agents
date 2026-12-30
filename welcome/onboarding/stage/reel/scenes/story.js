@@ -31,6 +31,8 @@ import {
   lerp,
   rng,
   span,
+  tall,
+  tallFov,
 } from "../kit.js";
 
 // The faces the page is set in.
@@ -42,10 +44,36 @@ const FACES = [
 ];
 // Seconds that the time texture's 0..1 covers.
 const SPAN = 4.2;
-// The texture covers this part of the page (world units).
-const RECT = { x0: -1.5, y0: -1.06, x1: 1.5, y1: 1.06 };
-// The picture, on the right-hand page.
-const PIC = { x0: 0.24, x1: 1.34, y0: -0.6, y1: 0.84 };
+// Where things are (world units). rect: the part of the page the texture
+// covers; pic: the picture; text: the story's column; title, body: their
+// baselines; note: where the margin note starts; gutter: the fold's x;
+// corner, turn: where the page is turned from, and how far.
+const SPREAD = {
+  rect: { x0: -1.5, y0: -1.06, x1: 1.5, y1: 1.06 },
+  pic: { x0: 0.24, x1: 1.34, y0: -0.6, y1: 0.84 }, // on the right-hand page
+  text: { x0: -1.28, x1: -0.22 },
+  title: 0.63,
+  body: 0.37,
+  note: { x: 0.66, y: -0.775 },
+  gutter: 0,
+  corner: [1.75, -1.15],
+  turn: 4.6,
+};
+// On a phone, one page: the picture, and under it the title and the story's
+// first paragraph, with no chapter line, folios or arrow.
+const PAGE = {
+  rect: { x0: -0.7, y0: -1.12, x1: 0.7, y1: 1.12 },
+  pic: { x0: -0.43, x1: 0.43, y0: -0.12, y1: 0.66 },
+  text: { x0: -0.44, x1: 0.44 },
+  title: -0.225,
+  body: -0.335,
+  note: { x: -0.2, y: -0.905 },
+  gutter: -0.585,
+  corner: [0.75, -1.2],
+  turn: 3.6,
+};
+let LAY = SPREAD;
+let { rect: RECT, pic: PIC } = LAY;
 const pic = (u, v) => [
   PIC.x0 + (PIC.x1 - PIC.x0) * u,
   PIC.y1 - (PIC.y1 - PIC.y0) * v,
@@ -171,6 +199,12 @@ export function storyScene() {
   // ─── Drawing the page ───
   // Everything is drawn into three canvases at the device's resolution.
   function draw(R, text) {
+    LAY = tall() ? PAGE : SPREAD;
+    ({ rect: RECT, pic: PIC } = LAY);
+    const spread = LAY === SPREAD;
+    sheetU.uRect.value.set(RECT.x0, RECT.y0, RECT.x1, RECT.y1);
+    sheetU.uPic.value.set(PIC.x0, PIC.y0, PIC.x1, PIC.y1);
+    sheetU.uGutter.value = LAY.gutter;
     const ppu = (R.H / 2) * R.dpr * 1.12; // texture px per world unit
     const W = Math.round((RECT.x1 - RECT.x0) * ppu),
       H = Math.round((RECT.y1 - RECT.y0) * ppu);
@@ -791,7 +825,7 @@ export function storyScene() {
       gT.font = gI.font;
       const note = String(text.note ?? "");
       const nw = gI.measureText(note).width;
-      const [nx, ny] = [X(0.66), Y(-0.775)];
+      const [nx, ny] = [X(LAY.note.x), Y(LAY.note.y)];
       const rot = -0.045;
       gI.save();
       gT.save();
@@ -813,8 +847,16 @@ export function storyScene() {
       gT.strokeText(note, 0, 0);
       gI.restore();
       gT.restore();
-      noteAt = [0.66, 0.66 + (nw / ppu) * Math.cos(rot), -0.775 - 0.02, rot];
+      noteAt = [
+        LAY.note.x,
+        LAY.note.x + (nw / ppu) * Math.cos(rot),
+        LAY.note.y - 0.02,
+        rot,
+      ];
       // the arrow, from the note's start, up and round to the river
+      if (spread) arrowToRiver();
+    }
+    function arrowToRiver() {
       const toPic = (x, y) => [
         (x - PIC.x0) / (PIC.x1 - PIC.x0),
         (PIC.y1 - y) / (PIC.y1 - PIC.y0),
@@ -844,12 +886,12 @@ export function storyScene() {
       const ink = "rgb(0,0,255)";
       gI.fillStyle = ink;
       gI.textBaseline = "alphabetic";
-      const L = { x0: -1.28, x1: -0.22 };
+      const L = LAY.text;
       const cx = (L.x0 + L.x1) / 2;
       // the story: paragraphs (a string, or a list of them)
-      const paras = (
-        Array.isArray(text.body) ? text.body : [text.body ?? ""]
-      ).map((p) => String(p).split(/\s+/).filter(Boolean));
+      const paras = (Array.isArray(text.body) ? text.body : [text.body ?? ""])
+        .slice(0, spread ? undefined : 1)
+        .map((p) => String(p).split(/\s+/).filter(Boolean));
       const nWords = paras.reduce((a, p) => a + p.length, 0);
       const t0 = 0.3,
         t1 = 2.55;
@@ -869,7 +911,7 @@ export function storyScene() {
       const u = ppu; // px per unit
       // the chapter's head and title
       put(
-        String(text.head ?? "").toUpperCase(),
+        spread ? String(text.head ?? "").toUpperCase() : "",
         cx,
         0.8,
         `600 ${0.03 * u}px "Cormorant Garamond", Georgia, serif`,
@@ -880,13 +922,13 @@ export function storyScene() {
       put(
         String(text.title ?? ""),
         cx,
-        0.63,
+        LAY.title,
         `italic 500 ${0.115 * u}px "Cormorant Garamond", Georgia, serif`,
         0.18,
         "center",
       );
       put(
-        "❦",
+        spread ? "❦" : "",
         cx,
         0.51,
         `400 ${0.05 * u}px "Cormorant Garamond", Georgia, serif`,
@@ -936,7 +978,7 @@ export function storyScene() {
         }
         if (cur.length) lines.push({ words: cur, ...sh, last: true });
       });
-      const y0 = 0.37;
+      const y0 = LAY.body;
       put(capCh, L.x0, y0 - lead * 2 + 0.006, capFont, at(0) - 0.05);
       lines.forEach((ln, li) => {
         const sum = ln.words.reduce((a, b) => a + b.ww, 0);
@@ -951,7 +993,7 @@ export function storyScene() {
         }
       });
       // the folios
-      const fol = text.folios ?? [];
+      const fol = spread ? (text.folios ?? []) : [];
       put(
         String(fol[0] ?? ""),
         cx,
@@ -1001,6 +1043,7 @@ export function storyScene() {
       tWash: { value: null },
       uRect: { value: new THREE.Vector4(RECT.x0, RECT.y0, RECT.x1, RECT.y1) },
       uPic: { value: new THREE.Vector4(PIC.x0, PIC.y0, PIC.x1, PIC.y1) },
+      uGutter: { value: LAY.gutter },
       uNow: { value: 0 },
       uSpan: { value: SPAN },
       uFold: { value: new THREE.Vector2(9, -9) },
@@ -1040,7 +1083,7 @@ export function storyScene() {
 
   /** The words: the page is drawn with them, ahead of its scene. */
   S.prime = async (R, text) => {
-    const key = JSON.stringify([text, R.W, R.H, R.dpr]);
+    const key = JSON.stringify([text, R.W, R.H, R.dpr, tall()]);
     if (key === made || !sheetU) return;
     made = key;
     built = text;
@@ -1055,6 +1098,7 @@ export function storyScene() {
   S.resize = (w, h) => {
     if (!S.camera) return;
     S.camera.aspect = w / h;
+    S.camera.fov = tall() ? tallFov(30, w / h) : 30;
     S.camera.updateProjectionMatrix();
   };
 
@@ -1226,8 +1270,8 @@ export function storyScene() {
       const kk = ease.inOut(clamp((R.now - cut.t0) / cut.dur));
       const D = sheetU.uDir.value;
       // from just past the corner to past the opposite one
-      const c0 = new THREE.Vector2(1.75, -1.15),
-        travel = 4.6;
+      const c0 = new THREE.Vector2(...LAY.corner),
+        travel = LAY.turn;
       sheetU.uFold.value.set(
         c0.x - D.x * travel * kk,
         c0.y - D.y * travel * kk,
@@ -1285,7 +1329,7 @@ void main() {
 const SHEET_FRAG = /* glsl */ `
 uniform sampler2D tTime, tInk, tWash;
 uniform vec4 uRect, uPic;
-uniform float uNow, uSpan, uCurl;
+uniform float uNow, uSpan, uCurl, uGutter;
 uniform vec2 uFold, uDir;
 uniform vec3 uLight;
 varying vec2 vP;
@@ -1313,7 +1357,7 @@ void main() {
   float mott = vnoise(vP * 3.0) * 0.6 + vnoise(vP * 9.0) * 0.4;
   // the paper: warm cream, a little mottled, darker toward the gutter
   vec3 paper = vec3(0.86, 0.79, 0.64) * (0.97 + 0.04 * mott) * (0.985 + 0.03 * fb) * (0.99 + 0.02 * tooth);
-  float gx = abs(vP.x);
+  float gx = abs(vP.x - uGutter);
   float gutter = 1.0 - 0.3 * exp(-gx / 0.035) - 0.12 * exp(-gx / 0.22);
   // the page's own curve: the light catching it, by the gutter
   paper *= gutter * (1.0 + 0.04 * smoothstep(0.05, 0.6, gx) * (1.0 - smoothstep(0.6, 1.6, gx)));
