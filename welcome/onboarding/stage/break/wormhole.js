@@ -425,12 +425,16 @@ export function readStage(U, ms) {
 
 /** The far wormholes, far behind the near one (at cx, cy in world px), seen
  * from a camera at x, y, z whose resting distance is D. vis scales how
- * much they show. */
-export function placeFar(farQuads, { cx, cy, x, y, z, D, W, H, vis = 1 }) {
+ * much they show; spots: other places for them than FAR's, [sx, sy] each. */
+export function placeFar(
+  farQuads,
+  { cx, cy, x, y, z, D, W, H, vis = 1, spots = null },
+) {
   FAR.forEach((f, i) => {
+    const [sx, sy] = spots?.[i] ?? [f.sx, f.sy];
     const k = f.k,
-      wx = cx + f.sx * W * (1 + k),
-      wy = cy + f.sy * H * (1 + k);
+      wx = cx + sx * W * (1 + k),
+      wy = cy + sy * H * (1 + k);
     const s = D / (z + k * D);
     farQuads[i].material.uniforms.uFar.value.set(
       (wx - x) * s + W / 2,

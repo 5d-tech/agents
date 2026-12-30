@@ -3,7 +3,8 @@
 // arrival's quick circle, the globe (whole at every step, pinched, its card
 // over it), air hockey (the whole table on screen,
 // the mallet dragged with a finger), the beatmaker's pads (swiped both ways, the
-// 3D keys with them), the reel's scenes, and what the host's message box or the
+// 3D keys with them), the reel's scenes, the wormhole and the logo
+// over it, and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
 // Set PHONE_SHOTS to a folder to save screenshots.
 // Build first: bun scripts/build.ts welcome-push. Chrome not installed: skipped.
@@ -21,7 +22,7 @@ import {
   status,
 } from "../../engine/harness/tests/browser.ts";
 import { openOps } from "../beat/part.ts";
-import { ARRIVAL, GLOBE, REEL } from "../parts/2-scene/lines.ts";
+import { ARRIVAL, finale, GLOBE, REEL } from "../parts/2-scene/lines.ts";
 import { globeOpen } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
 import "./scene.ts";
@@ -925,6 +926,116 @@ test("the reel on a phone: every panel and word on screen, none over another, th
         }
         expect(panels).toBeGreaterThan(110);
         expect(near).toBeGreaterThanOrEqual(8);
+      } finally {
+        await page.close();
+      }
+    }),
+  );
+});
+
+test("the logo on a phone: a wormhole with a band of scenes from rim to rim, dark over and under it, the far ones round it, and the wordmark wider than it", async () => {
+  if (!browser) return;
+  const b = browser;
+  await Promise.all(
+    [
+      [360, 640],
+      [393, 745],
+      [430, 830],
+    ].map(async ([width = W, height = H]) => {
+      const { page } = await phone(b, { width, height });
+      try {
+        await ops(page, [toJsonObject({ op: "finale", ...finale() })]);
+        const until = (beat: "vistaAt" | "logoEnd", s: number) =>
+          page.waitForFunction(
+            ({ beat, s }) => {
+              const { t, times } = window.Finale;
+              const at = times?.[beat];
+              return at != null && t >= at + s;
+            },
+            { beat, s },
+            { timeout: 60_000 },
+          );
+        const place = async () => {
+          const at = await page.evaluate(() => window.Finale.hole);
+          if (!at) throw new Error("no wormhole");
+          expect(at.x - at.r).toBeGreaterThan(20);
+          expect(at.x + at.r).toBeLessThan(width - 20);
+          for (const far of at.far) {
+            expect(far.x - far.r).toBeGreaterThan(0);
+            expect(far.x + far.r).toBeLessThan(width);
+            expect(far.y - far.r).toBeGreaterThan(0);
+            expect(far.y + far.r).toBeLessThan(height - BOX);
+            // clear of the wormhole
+            expect(Math.hypot(far.x - at.x, far.y - at.y)).toBeGreaterThan(
+              at.r + far.r + 6,
+            );
+          }
+          return at;
+        };
+        await until("vistaAt", 0.8);
+        const open = await place();
+        const png = await page.screenshot(
+          SHOTS ? { path: join(SHOTS, `logo-${width}-open.png`) } : {},
+        );
+        // how much of it is lit: all of it, and by the rim at each side
+        const lit = await page.evaluate(
+          async ({ url, x, y, r }) => {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const cv = document.createElement("canvas");
+            cv.width = innerWidth;
+            cv.height = innerHeight;
+            const g = cv.getContext("2d");
+            if (!g) throw new Error("no 2D context");
+            g.drawImage(img, 0, 0, cv.width, cv.height);
+            const d = g.getImageData(0, 0, cv.width, cv.height).data;
+            const share = (dx0: number, dx1: number, dy: number) => {
+              let n = 0,
+                on = 0;
+              for (let v = -dy; v <= dy; v += 0.02)
+                for (let u = dx0; u <= dx1; u += 0.02) {
+                  if (Math.hypot(u, v) > 0.95) continue;
+                  const i =
+                    (Math.round(y + v * r) * cv.width + Math.round(x + u * r)) *
+                    4;
+                  n++;
+                  if ((d[i] ?? 0) + (d[i + 1] ?? 0) + (d[i + 2] ?? 0) > 200)
+                    on++;
+                }
+              return on / n;
+            };
+            return {
+              all: share(-1, 1, 1),
+              left: share(-0.92, -0.7, 0.2),
+              right: share(0.7, 0.92, 0.2),
+            };
+          },
+          {
+            url: `data:image/png;base64,${png.toString("base64")}`,
+            x: open.x,
+            y: open.y,
+            r: open.r,
+          },
+        );
+        const where = `${width}: ${JSON.stringify(lit)}`;
+        expect(lit.all, where).toBeGreaterThan(0.45); // mostly scenes
+        expect(lit.all, where).toBeLessThan(0.82); // but not all of it
+        expect(lit.left, where).toBeGreaterThan(0.35);
+        expect(lit.right, where).toBeGreaterThan(0.35);
+        await until("logoEnd", 0.8);
+        await shot(page, `logo-${width}`);
+        const rest = await place();
+        const mark = await page.evaluate(() => {
+          const m = document
+            .querySelector(".finale-logo")
+            ?.getBoundingClientRect();
+          return m ? { left: m.left, right: m.right } : null;
+        });
+        if (!mark) throw new Error("no wordmark");
+        expect(mark.left).toBeGreaterThan(8);
+        expect(mark.right).toBeLessThan(width - 8);
+        expect(mark.right - mark.left).toBeGreaterThan(rest.r * 2 * 1.3);
       } finally {
         await page.close();
       }

@@ -429,6 +429,32 @@ const FIRST = 0.4,
 // camera ends up just past them, each card leaning towards it. (None are
 // in view while the wall rests: they're out beyond its edges.)
 const THROAT = { from: 1, to: 54, step: 1.9, radius: 7.4, round: 11 };
+// On a phone it comes to the same picture: a wormhole with a band of scenes
+// across it, rim to rim, and loose cards over and under. Its cards are tall,
+// though, so the wall is taller than wide, and the camera ends further back.
+const TALL = {
+  // the wormhole's radius at rest, as a share of the width
+  rw: 0.32,
+  // how much of the far side it shows: that's a picture as wide as the
+  // screen, and more would show past its sides
+  m: 0.8,
+  // the wall's width on it, in radii (what it comes to in the wide layout)
+  wall: 2.82,
+  // the wall frays to a band this many times as wide as it's high
+  band: 2.7,
+  // the throat, spread along the longer way out
+  throat: { from: 2.2, to: 121, step: 5.2, radius: 7.4, round: 7 },
+  // where the far wormholes are (as FAR's sx, sy), over and under it
+  far: [
+    [-0.34, 0.3],
+    [0.3, 0.4],
+    [0.36, -0.27],
+    [-0.32, -0.4],
+    [-0.4, -0.22],
+    [0.42, 0.23],
+    [0.04, 0.45],
+  ],
+};
 // The block round the centre where no scene shows twice: every tile seen
 // while the wall rests (ACROSS, and the slow creep back under the names,
 // about 18% more), on any screen shape. Out past it the camera only passes,
@@ -440,6 +466,7 @@ const UNIQUE = Math.ceil((ACROSS * 1.18) / 2 - 0.5);
 // by every tile that shows it; tiles are instances, one draw per scene.
 function wallOf(F, shots, cats) {
   const { aspect, texW, texH } = F;
+  const way = F.tall ? TALL.throat : THROAT;
   const TW = 1,
     TH = 1 / aspect;
   const R = rng(1116);
@@ -602,15 +629,13 @@ function wallOf(F, shots, cats) {
       up = new THREE.Vector3(0, 1, 0),
       one = new THREE.Vector3(1, 1, 1);
     let ring = 0;
-    for (let z = THROAT.from; z < THROAT.to; z += THROAT.step, ring++) {
-      for (let i = 0; i < THROAT.round; i++) {
+    for (let z = way.from; z < way.to; z += way.step, ring++) {
+      for (let i = 0; i < way.round; i++) {
         if (!pick.length) pick.push(...scenes.slice().sort(() => R() - 0.5));
         const s = pick.pop();
         const a =
-          ((i + (ring % 2) / 2 + (R() - 0.5) * 0.35) / THROAT.round) *
-          Math.PI *
-          2;
-        const rad = THROAT.radius * (0.94 + R() * 0.42);
+          ((i + (ring % 2) / 2 + (R() - 0.5) * 0.35) / way.round) * Math.PI * 2;
+        const rad = way.radius * (0.94 + R() * 0.42);
         at.set(Math.cos(a) * rad, Math.sin(a) * rad * 0.94, z + R() * 1.2);
         // leaning in, to face the camera on its way out
         eye.set(at.x * 0.25, at.y * 0.25, at.z + rad * 1.1);
@@ -899,6 +924,7 @@ async function play({ lines, categories, mark, welcome }) {
     H,
     dpr,
     aspect: W / H,
+    tall: E.layout.phone,
     t0,
     t: () => (performance.now() - t0) / 1000,
     alive: true,
@@ -964,7 +990,10 @@ async function play({ lines, categories, mark, welcome }) {
   // the wall's height, and the distance it fills about a third of the
   // screen's at (a mosaic, with the waves round it)
   const wallH = ROWS * (wall.TH + GAP);
-  const dFar = wallH / (0.38 * 2 * tan);
+  const dFar = f.tall
+    ? dist((COLS * (1 + GAP)) / (TALL.wall * TALL.rw * TALL.m))
+    : wallH / (0.38 * 2 * tan);
+  const mOut = f.tall ? TALL.m : M_OUT;
 
   // The first scene, before anything shows.
   // (at once, never waiting on a decode: it's there from the first frame)
@@ -982,7 +1011,12 @@ async function play({ lines, categories, mark, welcome }) {
     grade.material.uniforms.uAspect.value.set(w / h, 1);
   };
   addEventListener("resize", onResize);
-  f.cleanup = () => removeEventListener("resize", onResize);
+  // (one layout to its end)
+  E.layout.keep("finale");
+  f.cleanup = () => {
+    removeEventListener("resize", onResize);
+    E.layout.free("finale");
+  };
   // Compiled now, while the wall is still coming in, so nothing stalls later.
   renderer.compile(hole, flat);
   // (the way out's first frame too: the light's shader, and the texture)
@@ -1124,6 +1158,12 @@ async function play({ lines, categories, mark, welcome }) {
         );
       wall.glow.visible = !!b;
       wall.shared.uEdge.value = b ? k(t, b.exitAt - 0.5, b.exitAt + 0.5) : 0;
+      if (b && f.tall)
+        wall.shared.uHalf.value.y = lerp(
+          wallH / 2,
+          wall.shared.uHalf.value.x / TALL.band,
+          k(t, b.exitAt - 2.4, b.exitAt + 0.6),
+        );
       wall.shared.uMask.value = b
         ? lerp(1.5, 1.02, k(t, b.exitAt - 3.2, b.exitAt + 0.6))
         : 9;
@@ -1165,13 +1205,13 @@ async function play({ lines, categories, mark, welcome }) {
     if (t >= b.exitAt && t < b.backAt) {
       const p = lin(t, b.exitAt, b.vistaAt);
       zr = lerp(Z_IN, 1, io(p)) + 0.3 * outCubic(lin(t, b.vistaAt, b.backAt));
-      m = lerp(1, M_OUT, io(p));
+      m = lerp(1, mOut, io(p));
       press = p < 1 ? Math.sin(Math.PI * Math.min(1, p / 0.85)) ** 2 : 0;
     } else if (t >= b.backAt) {
       const p = lin(t, b.backAt, b.landAt);
       f.zBack ??= zr0(b);
       zr = lerp(f.zBack, Z_IN, io(p));
-      m = lerp(M_OUT, 1, io(p));
+      m = lerp(mOut, 1, io(p));
       press = p < 1 ? Math.sin(Math.PI * Math.min(1, p / 0.85)) ** 2 : 0;
     }
     // it builds before the way out, and lets go over the dive back in, so
@@ -1188,7 +1228,7 @@ async function play({ lines, categories, mark, welcome }) {
     const x = 14 * Math.sin(t * 0.21) * drift,
       y = 9 * Math.cos(t * 0.17) * drift;
     const z = zr * D;
-    U.uRadius.value = (RW * f.H * D) / z;
+    U.uRadius.value = ((f.tall ? TALL.rw * f.W : RW * f.H) * D) / z;
     U.uCenter.value.set((-x * D) / z + f.W / 2, (-y * D) / z + f.H / 2);
     U.uZoom.value = D / z;
     U.uM.value = m;
@@ -1217,6 +1257,7 @@ async function play({ lines, categories, mark, welcome }) {
       D,
       W: f.W,
       H: f.H,
+      spots: f.tall ? TALL.far : null,
     });
     renderer.render(hole, flat);
     const amp = 8 * press,
