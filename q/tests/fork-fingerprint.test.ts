@@ -1,4 +1,4 @@
-// FORKING.md disk cleanup rule: a fingerprint detects unsaved bundle inputs before
+// ARCHITECTURE.md disk cleanup rule: a fingerprint detects unsaved bundle inputs before
 // Q releases a folder. Real files, links and manifest selection. Plain scratch
 // trees keep metadata checks and the asynchronous walk leaves timers running.
 import { expect, test } from "bun:test";
