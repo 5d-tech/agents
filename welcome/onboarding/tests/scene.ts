@@ -138,7 +138,10 @@ export type SceneFinale = {
   times: FinaleTimes | null;
   frames: Record<string, number[]>;
   wall: JsonObject | null;
+  /** The wormhole seen from outside, and the far ones (CSS px). */
+  hole?: (Round & { far: Round[] }) | null;
 };
+export type Round = { x: number; y: number; r: number };
 
 /** After the welcome (onboarding/stage/talk/talk.js): the trail's messages
  * (pos: places back from the front), and the camera along it and where it's

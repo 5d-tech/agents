@@ -22,7 +22,7 @@ import {
 } from "../../engine/harness/tests/browser.ts";
 import { openOps } from "../beat/part.ts";
 import type { Outcome } from "../part.ts";
-import { ARRIVAL, REEL } from "../parts/2-scene/lines.ts";
+import { ARRIVAL, finale, REEL } from "../parts/2-scene/lines.ts";
 import { globeOpen } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
 import "./scene.ts";
@@ -203,6 +203,36 @@ const MOMENTS = {
         '.bm [data-bm="pick-add"]',
       ])),
     };
+  },
+  // The way out of the wormhole: it, the far ones, and the wordmark over it.
+  async logo(page) {
+    await ops(page, [
+      { op: "arrive", skip: true },
+      toJsonObject({ op: "finale", ...finale() }),
+    ]);
+    return page.evaluate(
+      () =>
+        new Promise<Record<string, number[]>>((done) => {
+          const out: Record<string, number[]> = {};
+          const look = () => {
+            const { t, times, hole } = window.Finale;
+            const flat = () =>
+              hole
+                ? [hole, ...hole.far].flatMap(({ x, y, r }) => [x, y, r])
+                : [];
+            if (times?.vistaAt && t >= times.vistaAt + 0.5) out.open ??= flat();
+            if (times?.logoEnd && t >= times.logoEnd + 0.8) {
+              const r = document
+                .querySelector(".finale-logo")
+                ?.getBoundingClientRect();
+              out.rest = flat();
+              out.mark = r ? [r.left, r.top, r.width, r.height] : [];
+              done(out);
+            } else requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
   },
 } satisfies Record<string, (page: Page) => Promise<Places>>;
 

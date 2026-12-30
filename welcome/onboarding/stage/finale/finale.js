@@ -1226,6 +1226,17 @@ async function play({ lines, categories, mark, welcome }) {
         ? `translate(${((Math.sin(tt) * 0.6 + Math.sin(tt * 2.3) * 0.4) * amp).toFixed(2)}px, ${((Math.cos(tt * 1.7) * 0.6 + Math.sin(tt * 3.1) * 0.4) * amp).toFixed(2)}px) rotate(${(Math.sin(tt * 0.9) * 0.25 * press).toFixed(3)}deg) scale(${(1 + 0.03 * press).toFixed(4)})`
         : "";
   };
+  f.hole = () => {
+    const at = (x, y, r) => ({ x, y: f.H - y, r });
+    const c = U.uCenter.value;
+    return {
+      ...at(c.x, c.y, U.uRadius.value),
+      far: farQuads.map(({ material }) => {
+        const { x, y, z } = material.uniforms.uFar.value;
+        return at(x, y, z);
+      }),
+    };
+  };
   // where the camera is as the dive back in starts
   const zr0 = (b) => 1 + 0.3 * outCubic(lin(b.backAt, b.vistaAt, b.backAt));
 
@@ -1462,6 +1473,11 @@ window.Finale = {
   },
   get frames() {
     return F?.frames ?? {};
+  },
+  /** The wormhole from outside: its middle and radius, and the far ones'
+   * (CSS px, y down). */
+  get hole() {
+    return F?.hole?.() ?? null;
   },
   get wall() {
     return F?.wall
