@@ -15,7 +15,9 @@
 //             darts: the words still come out of it and follow it across
 //     strong  a regex: words that match are lit (the "scene" in "called a
 //             scene.")
-//     lead    a small line above, that the line finishes ("an agent that")
+//     lead    a small line above, that the line finishes ("an agent that").
+//             On a phone such a line (the reel's) stays in one place, the
+//             top centre: beside the blob it would cover the scene
 //     ink     dark words, for a bright scene (paper, a poster)
 //     cls     a class for the line (a scene setting it in its own face)
 //   Words.opts      defaults for the lines E.caption sends (a push sets y)
@@ -53,7 +55,11 @@
     line = null;
     if (!text) return;
     const el = document.createElement("div");
-    el.className = (ink ? "mline ink" : "mline") + (cls ? ` ${cls}` : "");
+    const top = !!lead && E.layout.phone;
+    el.className =
+      (ink ? "mline ink" : "mline") +
+      (top ? " top" : "") +
+      (cls ? ` ${cls}` : "");
     el.style.maxWidth = `${MAXW()}px`;
     const parts = String(text).split(" ");
     el.innerHTML =
@@ -80,6 +86,7 @@
       lw,
       lh,
       y,
+      top,
       lead,
       text,
       opts: { side, y, strong, lead, ink, cls },
@@ -134,6 +141,10 @@
         : Pr.sx - r * 0.85 - gap - L.lw;
     let ay = L.y ?? Pr.sy - r * 0.85 - L.lh * 0.55;
     const beside = ax;
+    if (L.top) {
+      ax = (W() - L.lw) / 2;
+      ay = 0; // (as high as it goes, below)
+    }
     ax = clamp(ax, 20, W() - L.lw - 20);
     // No room beside the blob (a long line at the edge, or on a phone): the
     // line rises over it, as far as it would cover it. (Not the reel's

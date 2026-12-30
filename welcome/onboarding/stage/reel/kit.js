@@ -6,6 +6,17 @@ import * as THREE from "three";
 /** The reel's beat: cuts and landings fall on this grid (seconds). */
 export const BEAT = 0.8;
 
+/** Whether the reel is laid out for a phone: each scene has its own places
+ * for a tall screen beside its wide ones. The same from the reel's start to
+ * its end (reel.js keeps the layout). */
+export const tall = () => window.E.layout.phone;
+/** A field of view (degrees, up the screen) for a tall scene, laid out on a
+ * 393 × 745 screen: wider on a narrower one, so its sides stay in. */
+export const tallFov = (deg, aspect) => {
+  const half = Math.tan((deg * Math.PI) / 360);
+  return (Math.atan(half * Math.max(1, 393 / 745 / aspect)) * 360) / Math.PI;
+};
+
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, x) => a + (b - a) * x;
 /** Progress of t from a to b, 0 before a and 1 after b, linear. */

@@ -96,6 +96,10 @@
 //        "wash": the old scene washes off from the bottom (to the waves)
 //        and ca (chromatic aberration at the cut), for any
 //
+// A scene has two layouts: its wide one, and its own for a phone's tall
+// screen (kit.js tall(), tallFov()), which keeps clear of the words at the
+// top. The layout holds from the reel's start to its end.
+//
 // What R gives a scene: THREE, renderer, W, H, dpr, now, cut, blob
 // (BlobMesh: radius, hue, form, sun, ink, drop, glow, opacity, key(),
 // squash()), blobScreen {x, y, r} (CSS px, last frame), blobAtScreen(),
@@ -272,6 +276,9 @@ async function play(words) {
   // doesn't move and one that isn't drifts back; the blob's drift fades
   window.Cam?.move({ x: 0.5, y: 0.5, zoom: 1, roll: 0, follow: 0, ease: 2 });
   P.wander = 0;
+  // one layout from here to the end, and every scene framed for it
+  window.E.layout.keep("reel");
+  for (const s of R.scenes) s.resize?.(R.W, R.H, R);
   const segs = program(words);
   // the first drawn scene must be ready before its cut (it loads when the
   // page is idle; if it isn't done, the lead covers it, or we wait)
@@ -292,6 +299,7 @@ async function play(words) {
     await R.play(segs);
   } finally {
     rolling = false;
+    window.E.layout.free("reel");
   }
   // back in the blob's world, in the middle, calm
   P.hue = null;
