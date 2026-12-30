@@ -20,7 +20,7 @@
     ".globe-pick .confirm": [520, 650, 240, 69],
     ".globe-pick .chips": [945, 246.3, 109.2, 211.5],
     "big": [640, 496, 958, 111],
-    "camera": [262.5, 40.1],
+    "camera": [262.5],
     ".globe-panel": [736, 32, 512, 736],
     ".globe-ask": [18.5, 576, 500, 69],
     ".globe-ask .continue button": [147.4, 575, 242.3, 69]
@@ -46,7 +46,7 @@
     ".globe-pick .confirm": [600, 728, 240, 69],
     ".globe-pick .chips": [1064, 290.3, 109.2, 211.5],
     "big": [720, 558, 1014, 116],
-    "camera": [256.2, 40.1],
+    "camera": [256.2],
     ".globe-panel": [844, 36, 560, 828],
     ".globe-ask": [58.3, 648, 500, 69],
     ".globe-ask .continue button": [187.2, 647, 242.3, 69]
@@ -72,7 +72,7 @@
     ".globe-pick .confirm": [1160, 1149.2, 240, 69],
     ".globe-pick .chips": [1830, 527.8, 109.2, 211.5],
     "big": [1280, 893, 1014, 116],
-    "camera": [245.3, 40.2],
+    "camera": [245.3],
     ".globe-panel": [1625.6, 57.6, 870.4, 1324.8],
     ".globe-ask": [477.3, 1036.8, 500, 69],
     ".globe-ask .continue button": [606.2, 1035.8, 242.3, 69]

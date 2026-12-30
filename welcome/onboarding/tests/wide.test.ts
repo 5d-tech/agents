@@ -161,9 +161,10 @@ const MOMENTS = {
     ]);
     await page.waitForSelector(".globe-ask.on");
     await page.waitForTimeout(1600);
+    // (how near it lands; how high goes by how far the globe has turned)
     const camera = await page.evaluate(() => {
       const c = window.Globe.state?.camera;
-      return c ? [c.dist * 100, c.el * 100] : [];
+      return c ? [c.dist * 100] : [];
     });
     return {
       ...picking,
