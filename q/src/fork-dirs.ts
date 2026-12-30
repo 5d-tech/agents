@@ -17,6 +17,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { treeFingerprint } from "./fork-fingerprint.ts";
 import { errorCode } from "./runtime-value.ts";
 import { type Scratch, sharedScratch } from "./scratch.ts";
 
@@ -266,7 +267,7 @@ export interface KeptDir {
   restored?: { sha: string; print: string };
 }
 /**
- * True only when `savedPrint` is a real tree fingerprint taken at the last save and a fresh fingerprint of the folder (fork.ts's `treeFingerprint`) equals it: nothing was edited since.
+ * True only when `savedPrint` is a real tree fingerprint taken at the last save and a fresh fingerprint of the folder (`treeFingerprint`) equals it: nothing was edited since.
  * An unknown or unsaved print, a different one and an unreadable folder all answer false, so the folder is kept.
  */
 export async function unchangedSinceSave(
@@ -275,7 +276,6 @@ export async function unchangedSinceSave(
 ): Promise<boolean> {
   if (!savedPrint || savedPrint === "unsaved" || savedPrint === "unreadable")
     return false;
-  const { treeFingerprint } = await import("./fork.ts"); // loaded when needed: fork.ts imports this module
   const now = await treeFingerprint(dir);
   return now !== "unreadable" && now === savedPrint;
 }

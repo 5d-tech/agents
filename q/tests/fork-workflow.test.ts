@@ -15,6 +15,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,6 +29,7 @@ import {
   type JsonObject,
   type TurnContext,
 } from "@portal-protocol/core/v1";
+import { BundleCache } from "../src/bundle-cache";
 import { ForkWorkspace } from "../src/fork";
 import { ForkDirs } from "../src/fork-dirs";
 import { FilesRootStore } from "../vendor/axe-kit/files-store";
@@ -80,6 +82,7 @@ async function fixture() {
     }).exited,
   ).toBe(0);
   let dirs = new ForkDirs();
+  const cache = new BundleCache();
   let task: (fork: ForkWorkspace, ctx: TurnContext) => Promise<FixtureValue> =
     async () => null;
   const agent = createAgentServer({
@@ -89,6 +92,7 @@ async function fixture() {
       const fork = new ForkWorkspace(ctx, {
         sourceDir: source,
         dirs,
+        cache,
         workerPath: fileURLToPath(new URL("../src/child.ts", import.meta.url)),
       });
       try {
@@ -111,6 +115,7 @@ async function fixture() {
   }).createSession({ platform: "test" });
   await chat.connect();
   return {
+    cache,
     get dirs() {
       return dirs;
     },
@@ -127,6 +132,7 @@ async function fixture() {
       dirs.closeAll();
       await chat.close();
       server.stop(true);
+      cache.close();
       await rm(root, { recursive: true, force: true });
     },
   };
@@ -472,6 +478,79 @@ test("edit patches are atomic and refuse ambiguous matches and paths outside the
     await f.close();
   }
 }, 60000);
+
+for (const action of ["save", "configure"] as const) {
+  test(`${action} restores a hand edit that kept its size and modification time`, async () => {
+    const f = await fixture();
+    try {
+      const edit = await f.run(async (w, ctx) => {
+        const start = await w.call({ action: "start" }, ctx.signal);
+        const path = join(String(start.directory), "app.ts");
+        const timestamp = new Date("2024-01-01T00:00:00Z");
+        await utimes(path, timestamp, timestamp);
+        await w.call({ action: "save" }, ctx.signal);
+        const before = await stat(path);
+        const changed = (await readFile(path, "utf8")).replace(
+          "x = 1",
+          "x = 7",
+        );
+        await writeFile(path, changed);
+        await utimes(path, before.atime, before.mtime);
+        const after = await stat(path);
+        const resumed = await w.call({ action: "resume" }, ctx.signal);
+        return {
+          changed,
+          size: [before.size, after.size],
+          mtime: [before.mtimeMs, after.mtimeMs],
+          dirty: resumed.unsavedEdits,
+        };
+      });
+      expect(edit.error).toBeUndefined();
+      expect(edit.result.size[0]).toBe(edit.result.size[1]);
+      expect(edit.result.mtime[0]).toBe(edit.result.mtime[1]);
+      const saved = await f.run(
+        act(action === "save" ? { action } : { action, name: "Renamed draft" }),
+      );
+      expect(saved.error).toBeUndefined();
+      expect(saved.result.saved).toContain("local");
+      f.restart();
+      const restored = await f.run(async (w, ctx) => {
+        const resumed = await w.call({ action: "resume" }, ctx.signal);
+        return {
+          reused: resumed.reused,
+          name: resumed.name,
+          app: await readFile(
+            join(String(resumed.directory), "app.ts"),
+            "utf8",
+          ),
+        };
+      });
+      expect(restored.result).toEqual({
+        reused: false,
+        name: saved.result.name,
+        app: edit.result.changed,
+      });
+      expect(edit.result.dirty).toBe(true);
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+test("a save reuses the warm pack for an unchanged working tree", async () => {
+  const f = await fixture();
+  try {
+    const started = await f.run(act({ action: "start" }));
+    expect(started.error).toBeUndefined();
+    const hits = f.cache.stats.packHits;
+    const saved = await f.run(act({ action: "save" }));
+    expect(saved.error).toBeUndefined();
+    expect(saved.result.saved).toContain("local");
+    expect(f.cache.stats.packHits).toBe(hits + 1);
+  } finally {
+    await f.close();
+  }
+});
 
 test("ordinary saves and naming publish no artifact; snapshot:true, review, and saves above the audit limit still publish", async () => {
   const f = await fixture();

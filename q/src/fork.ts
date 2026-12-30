@@ -6,11 +6,9 @@ import {
   chmod,
   cp,
   mkdir,
-  readdir as readdirAsync,
   readFile,
   rename,
   rm,
-  stat as statAsync,
   writeFile,
 } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -50,6 +48,7 @@ import {
 } from "./fork-dirs";
 import { packForkDraft } from "./fork-draft.ts";
 import * as forkEdit from "./fork-edit";
+import { treeFingerprint } from "./fork-fingerprint.ts";
 import { publishManifestIssues } from "./fork-publish-rules";
 import { ForkRelay, safePreview } from "./fork-relay";
 import { runInSandbox } from "./fork-sandbox-run";
@@ -492,30 +491,8 @@ const liveMessage = (live: SessionView) =>
   live.state === "stopping"
     ? `The earlier test session (${live.sessionId}) is still stopping, which takes a few seconds. Try sessionStart again shortly; do not stop it again.`
     : `A test session is already live (${live.sessionId}). Stop it with sessionStop, then start again.`;
-/** A fingerprint of every file's path, size, executable bit and modification time under `dir`. Async: a fork folder holds `node_modules`
- * (tens of thousands of files), and a synchronous walk froze Q's event loop so the 180 s execution deadline could not fire (a hosted chat, bug 5). */
-export async function treeFingerprint(dir: string): Promise<string> {
-  const files: string[] = [];
-  try {
-    const rels = await readdirAsync(dir, { recursive: true });
-    for (let i = 0; i < rels.length; i += 256) {
-      const chunk = rels.slice(i, i + 256);
-      const stats = await Promise.all(
-        chunk.map((rel) => statAsync(join(dir, rel))),
-      );
-      stats.forEach((st, j) => {
-        if (st.isFile())
-          files.push(
-            `${chunk[j]}\0${st.size}\0${st.mtimeMs}\0${Boolean(st.mode & 0o111)}`,
-          );
-      });
-    }
-  } catch {
-    return "unreadable";
-  }
-  // A hash over every file's path, size and mtime: a rename or a swap of two files changes it, which a count, a total size and a newest time do not.
-  return `${files.length}:${createHash("sha256").update(files.sort().join("\n")).digest("hex")}`;
-}
+
+export { treeFingerprint } from "./fork-fingerprint.ts";
 export class ForkWorkspace {
   private state: JsonObject | undefined;
   /** The user-confirmation proposal pending from an earlier turn. Kept apart from the fork's state: a proposal is not a fork, and an unanswered one blocks nothing. */
@@ -814,21 +791,10 @@ export class ForkWorkspace {
     }
     this.dir = dir;
     // What was restored, so a later `packed()` can tell the tree has not been touched.
-    this.restored = { sha: sha(bytes), print: await this.fingerprint(dir) };
+    this.restored = { sha: sha(bytes), print: await treeFingerprint(dir) };
     this.savedPrint = this.restored.print;
     this.reused = false;
     return dir;
-  }
-  private fingerprint(dir: string): Promise<string> {
-    return treeFingerprint(dir);
-  }
-  /** True when nothing under `dir` was written, added or removed since it was restored. */
-  private async untouched(dir: string): Promise<boolean> {
-    return (
-      this.restored !== undefined &&
-      this.restored.print !== "unreadable" &&
-      (await this.fingerprint(dir)) === this.restored.print
-    );
   }
   private get dirs() {
     return this.options.dirs ?? sharedForkDirs();
@@ -975,7 +941,7 @@ export class ForkWorkspace {
     }
     if (pend || object(identity)) {
       this.restored = undefined;
-      this.savedPrint = await this.fingerprint(dir);
+      this.savedPrint = await treeFingerprint(dir);
     }
     return dir;
   }
@@ -983,8 +949,9 @@ export class ForkWorkspace {
   private async dirInfo(): Promise<JsonObject> {
     const dirty =
       this.dir !== undefined &&
-      this.savedPrint !== undefined &&
-      (await this.fingerprint(this.dir)) !== this.savedPrint;
+      (this.savedPrint === undefined ||
+        this.savedPrint === "unreadable" ||
+        (await treeFingerprint(this.dir)) !== this.savedPrint);
     type RecordFields = {
       staleFolder?: JsonObject | undefined;
       unsavedEdits?: true | undefined;
@@ -1002,18 +969,26 @@ export class ForkWorkspace {
   private async packed(expectedSlug = this.state?.slug, draft = false) {
     const dir = await this.directory();
     // Packing a large bundle costs seconds: when the restored tree is untouched, the pack of those very bytes is reused.
-    const same = (await this.untouched(dir)) ? this.restored!.sha : undefined;
+    const print = await treeFingerprint(dir);
+    const same =
+      print !== "unreadable" && this.restored?.print === print
+        ? this.restored.sha
+        : undefined;
     let packed = same ? this.cache.packedFor(same) : undefined;
     if (!packed) {
       packed = await (draft ? packForkDraft(dir) : packDirectory(dir));
+      // A fingerprint taken only after packing could describe a newer edit
+      // than the bytes in the pack. Only associate matching reads with the pack.
+      const verified =
+        print !== "unreadable" && (await treeFingerprint(dir)) === print;
       // Keep a too-long summary in the draft checkpoint without feeding that draft into a strict pack.
-      if (!summaryLengthError(packed.manifest.about?.summary)) {
+      if (verified && !summaryLengthError(packed.manifest.about?.summary)) {
         if (same) this.cache.rememberPacked(same, packed);
         this.cache.rememberPacked(packed.sha256, packed);
       }
       this.restored = {
         sha: packed.sha256,
-        print: await this.fingerprint(dir),
+        print: verified ? print : "unreadable",
       };
     }
     if (packed.sizeBytes > this.maxCompressed)
@@ -1255,7 +1230,7 @@ export class ForkWorkspace {
         original = await readFile(path, "utf8");
       const manifest = JSON.parse(original);
       const changed = manifest.name !== slug || manifest.displayName !== name;
-      const print = await this.fingerprint(dir);
+      const print = await treeFingerprint(dir);
       const clean =
         print !== "unreadable" &&
         print === this.savedPrint &&
@@ -1282,7 +1257,7 @@ export class ForkWorkspace {
       try {
         // On an already-saved tree, replay just the two name fields after restoring its source. Do not pack or upload the same source just to rename it.
         if (clean) {
-          const savedPrint = changed ? await this.fingerprint(dir) : print;
+          const savedPrint = changed ? await treeFingerprint(dir) : print;
           this.record({
             ...identity,
             localIdentity: changed
@@ -1446,6 +1421,7 @@ export class ForkWorkspace {
       }
       // A forked agent's bundle was packed before its checks (they never change it), so it is not packed again.
       const packed = forked && earlyPacked ? earlyPacked : await this.packed();
+      const reviewPrint = this.restored?.print ?? "unreadable";
       const snapshot = await this.artifact(packed.bytes, "review");
       // The nested test never blocks the review: any failure, stop or skip is recorded and the publish flow is unchanged.
       const reviewId = randomUUID();
@@ -1543,7 +1519,7 @@ export class ForkWorkspace {
         throw Error(
           "Review diff exceeds 8 MiB; split the change before publishing",
         );
-      this.savedPrint = await this.fingerprint(dir);
+      this.savedPrint = reviewPrint;
       this.record({
         snapshot,
         pending: null,
@@ -3399,7 +3375,7 @@ export class ForkWorkspace {
       reviewTurn: null,
       confirmation: null,
     });
-    this.savedPrint = this.dir ? await this.fingerprint(this.dir) : undefined;
+    this.savedPrint = this.restored?.print ?? "unreadable";
     return {
       directory: this.dir!,
       snapshot,
