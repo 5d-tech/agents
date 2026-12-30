@@ -3,7 +3,7 @@
 // arrival's quick circle, the globe (whole at every step, pinched, its card
 // over it), air hockey (the whole table on screen,
 // the mallet dragged with a finger), the beatmaker's pads (swiped both ways, the
-// 3D keys with them), the reel's first six scenes, and what the host's message box or the
+// 3D keys with them), the reel's scenes, and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
 // Set PHONE_SHOTS to a folder to save screenshots.
 // Build first: bun scripts/build.ts welcome-push. Chrome not installed: skipped.
@@ -775,14 +775,16 @@ for (const [width, height] of [
     }
   });
 
-/** Seconds into the reel at which its first six scenes are looked at. */
+/** Seconds into the reel at which its scenes are looked at. */
 const REEL_AT = [
   3.6, 4.9, 5.8, 7, 8.8, 10.4, 11.8, 13.5, 14.6, 15.7, 17, 19, 21, 23, 24.6,
-  25.7, 27.9,
+  25.7, 27.9, 29.1, 30.6, 31.8, 33, 34, 35.4, 36.8, 37.8, 39.6, 40.95, 42.9,
 ];
+/** When all that the board and the score have written is there. */
+const WRITTEN = [33, 37.8];
 type Box = { what: string; map: boolean; at: number[] };
 
-test("the reel's first six scenes on a phone: every panel and word on screen, none over another, the blob's words in one place at the top", async () => {
+test("the reel on a phone: every panel and word on screen, none over another, the blob's words in one place at the top", async () => {
   if (!browser) return;
   const b = browser;
   await Promise.all(
@@ -800,6 +802,7 @@ test("the reel's first six scenes on a phone: every panel and word on screen, no
           await page.evaluate((t) => {
             const R = window.Reel.engine;
             if (R.held) R.resume();
+            R.rate = 2;
             R.holdAt = t;
           }, at);
           await page.waitForFunction(
@@ -812,39 +815,69 @@ test("the reel's first six scenes on a phone: every panel and word on screen, no
           );
           await page.waitForTimeout(500); // what left fades on the page's clock
           await shot(page, `reel-${width}-${at}`);
-          const seen: Box[] = await page.evaluate(() => {
-            const out: Box[] = [];
-            const add = (el: Element, map = false) => {
-              const r = el.getBoundingClientRect();
-              out.push({
-                what: el.textContent ?? "",
-                map,
-                at: [r.left, r.top, r.right, r.bottom],
-              });
-            };
-            for (const el of document.querySelectorAll(
-              ".reel-tag, .reel-label",
-            ))
-              if (Number(getComputedStyle(el).opacity) > 0.5)
-                add(el, el.matches(".place, .water, .river"));
-            const line = document.querySelector(".mline:not(.out)");
-            for (const el of line?.querySelectorAll("span") ?? []) add(el);
-            const mute = document.querySelector(".sfx-mute");
-            if (mute) add(mute);
-            // the blob's words, as one: in the middle, at the top
-            if (line) {
-              const words = [...line.querySelectorAll("span:not(.lead)")].map(
-                (el) => el.getBoundingClientRect(),
-              );
-              const l = Math.min(...words.map((r) => r.left)),
-                r = Math.max(...words.map((r) => r.right));
-              if (Math.abs((l + r) / 2 - innerWidth / 2) > 4)
-                throw new Error(`the words are off the middle: ${l} to ${r}`);
-              if (Math.max(...words.map((r) => r.bottom)) > 116)
-                throw new Error("the words are below their place");
-            }
-            return out;
-          });
+          const seen: Box[] = await page.evaluate(
+            (written) => {
+              const out: Box[] = [];
+              const add = (el: Element, map = false) => {
+                const r = el.getBoundingClientRect();
+                out.push({
+                  what: el.textContent ?? "",
+                  map,
+                  at: [r.left, r.top, r.right, r.bottom],
+                });
+              };
+              for (const el of document.querySelectorAll(
+                ".reel-tag, .reel-label",
+              ))
+                if (Number(getComputedStyle(el).opacity) > 0.5) {
+                  // (a mark in the fridge is a point: its name is what's there)
+                  const name = el.matches(".fridge-mark")
+                    ? el.querySelector("span")
+                    : el;
+                  if (name) add(name, el.matches(".place, .water, .river"));
+                }
+              const line = document.querySelector(".mline:not(.out)");
+              for (const el of line?.querySelectorAll("span") ?? []) add(el);
+              const mute = document.querySelector(".sfx-mute");
+              if (mute) add(mute);
+              // the blob's words, as one: in the middle, at the top
+              if (line) {
+                const words = [...line.querySelectorAll("span:not(.lead)")].map(
+                  (el) => el.getBoundingClientRect(),
+                );
+                const l = Math.min(...words.map((r) => r.left)),
+                  r = Math.max(...words.map((r) => r.right));
+                if (Math.abs((l + r) / 2 - innerWidth / 2) > 4)
+                  throw new Error(`the words are off the middle: ${l} to ${r}`);
+                if (Math.max(...words.map((r) => r.bottom)) > 116)
+                  throw new Error("the words are below their place");
+              }
+              // what's drawn, not on the page: the board's and the score's
+              // writing, and the blob, which keeps off it
+              if (written) {
+                const now = window.Reel.engine.now;
+                const seg = window.Reel.program(JSON.parse(written)).findLast(
+                  (s) => s.start <= now,
+                );
+                const marks = seg?.scene.marks ?? [];
+                if (!marks.length) throw new Error("nothing is written");
+                for (const m of marks)
+                  out.push({
+                    what: m.what,
+                    map: false,
+                    at: [m.x0, m.y0, m.x1, m.y1],
+                  });
+                const { sx, sy, sr } = window.Pr;
+                out.push({
+                  what: "the blob",
+                  map: false,
+                  at: [sx - sr, sy - sr, sx + sr, sy + sr],
+                });
+              }
+              return out;
+            },
+            WRITTEN.includes(at) ? JSON.stringify(REEL) : null,
+          );
           for (const { what, at: box, map } of seen) {
             const [l = 0, t = 0, r = 0, bottom = 0] = box;
             // a place on the map can be out of view, but not cut
@@ -871,7 +904,7 @@ test("the reel's first six scenes on a phone: every panel and word on screen, no
               ).toBe(false);
             }
         }
-        expect(panels).toBeGreaterThan(60);
+        expect(panels).toBeGreaterThan(120);
       } finally {
         await page.close();
       }

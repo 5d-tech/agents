@@ -27,6 +27,8 @@ export type ReelScene = {
     fov: number;
     position: { x: number; y: number; z: number };
   } | null;
+  /** What a drawn scene has written, and where (CSS px). */
+  marks?: { what: string; x0: number; y0: number; x1: number; y1: number }[];
   prime?(R: ReelEngine, text: JsonObject | undefined): Promise<void>;
 };
 /** A segment of the reel: a scene, its words, and when it plays. */

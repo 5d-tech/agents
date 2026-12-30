@@ -25,17 +25,19 @@ import {
   lerp,
   rng,
   span,
+  tall,
   toScreen,
 } from "../kit.js";
 
 const CAM = new THREE.Vector3(0, 1.0, 4.6);
 const LOOK = new THREE.Vector3(0, 1.5, -6);
 const FLAME = new THREE.Color(1.0, 0.62, 0.28);
-// the three hero lanterns: where each is lit, and when its slip arrives
+// the three hero lanterns: where each is lit (and how far to the side on a
+// phone, which sees less there), and when its slip arrives
 const HEROES = [
-  { at: new THREE.Vector3(-1.5, 0.45, -2.2), t: 0.5 },
-  { at: new THREE.Vector3(0.1, 0.4, -3.2), t: 0.74 },
-  { at: new THREE.Vector3(1.4, 0.5, -2.0), t: 0.98 },
+  { at: new THREE.Vector3(-1.5, 0.45, -2.2), tallX: -0.85, t: 0.5 },
+  { at: new THREE.Vector3(0.1, 0.4, -3.2), tallX: 0.05, t: 0.74 },
+  { at: new THREE.Vector3(1.4, 0.5, -2.0), tallX: 0.85, t: 0.98 },
 ];
 const FLY = 0.3;
 // the choreography's length (s): it's stretched to the flash's
@@ -517,6 +519,7 @@ export function lanternsScene({ id, cat, beats, hue, face, flash }) {
     const h = HEROES[j];
     const up = Math.max(0, T - h.t - FLY);
     out.copy(h.at);
+    if (tall()) out.x = h.tallX;
     out.y += up * RISE + up * up * 0.12;
     out.x += Math.sin(T * 1.3 + j * 2) * 0.05 * Math.min(1, up * 2);
     return out;
