@@ -4,7 +4,7 @@
 // over it), air hockey (the whole table on screen,
 // the mallet dragged with a finger), the beatmaker's pads (swiped both ways, the
 // 3D keys with them), the reel's scenes, the wormhole and the logo
-// over it, and what the host's message box or the
+// over it, the conversation after it on short screens, and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
 // Set PHONE_SHOTS to a folder to save screenshots.
 // Build first: bun scripts/build.ts welcome-push. Chrome not installed: skipped.
@@ -22,7 +22,7 @@ import {
   status,
 } from "../../engine/harness/tests/browser.ts";
 import { openOps } from "../beat/part.ts";
-import { ARRIVAL, finale, GLOBE, REEL } from "../parts/2-scene/lines.ts";
+import { ARRIVAL, finale, GLOBE, REEL, TALK } from "../parts/2-scene/lines.ts";
 import { globeOpen } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
 import "./scene.ts";
@@ -1036,6 +1036,93 @@ test("the logo on a phone: a wormhole with a band of scenes from rim to rim, dar
         expect(mark.left).toBeGreaterThan(8);
         expect(mark.right).toBeLessThan(width - 8);
         expect(mark.right - mark.left).toBeGreaterThan(rest.r * 2 * 1.3);
+      } finally {
+        await page.close();
+      }
+    }),
+  );
+});
+
+test("the conversation at the end on a phone, however short: the panel, the first message and the mute are clear of each other, and so are the bar and what's said after", async () => {
+  if (!browser) return;
+  const b = browser;
+  await Promise.all(
+    [
+      [360, 480],
+      [375, 553],
+      [393, 600],
+      [393, 745],
+      [430, 830],
+    ].map(async ([width = W, height = H]) => {
+      const { page } = await phone(b, { width, height });
+      const clear = async (when: string) => {
+        const seen = await page.evaluate(() => {
+          const panel = document.querySelector(".talk-panel");
+          const messages = [...document.querySelectorAll(".talk-msg")];
+          const at = (what: string, el?: Element | null) => {
+            const r = el?.getBoundingClientRect();
+            return { what, at: r ? [r.left, r.top, r.right, r.bottom] : [] };
+          };
+          return [
+            at("the panel", panel),
+            at("the mute", document.querySelector(".sfx-mute")),
+            at("the newest message", messages.at(-1)),
+          ];
+        });
+        for (const [i, x] of seen.entries()) {
+          const [l = -1, t = -1, r = 9999, bottom = 9999] = x.at;
+          const where = `${width}×${height}, ${when}: ${x.what} ${x.at.map(Math.round)}`;
+          expect(l, where).toBeGreaterThanOrEqual(8);
+          expect(t, where).toBeGreaterThanOrEqual(8);
+          expect(r, where).toBeLessThanOrEqual(width - 8);
+          expect(bottom, where).toBeLessThanOrEqual(height - BOX - 8);
+          for (const y of seen.slice(i + 1)) {
+            const [bl = 0, bt = 0, br = 0, bb = 0] = y.at;
+            const over =
+              Math.min(r, br) - Math.max(l, bl) > 0 &&
+              Math.min(bottom, bb) - Math.max(t, bt) > 0;
+            expect(
+              over,
+              `${where}, over ${y.what} ${y.at.map(Math.round)}`,
+            ).toBe(false);
+          }
+        }
+      };
+      const echo = (command: JsonObject) =>
+        deliver(page, { payload: { type: "echoCommand", command } });
+      try {
+        await ops(page, [toJsonObject({ op: "talk", ...TALK })]);
+        await page.waitForFunction(() => window.Talk.items.length === 1);
+        await page.waitForTimeout(2200);
+        await shot(page, `talk-${width}x${height}-1`);
+        await clear("as it opens");
+        for (const button of await page.locator(".talk-panel button").all())
+          expect(await button.isVisible()).toBe(true);
+        await echo({ type: "custom", name: "part.talk", data: {} });
+        await echo({
+          type: "prompt",
+          content: [{ type: "text", text: "What is Agency?" }],
+        });
+        await page.waitForTimeout(1500);
+        await clear("once they've spoken");
+        await deliver(page, {
+          payload: {
+            type: "messageEnd",
+            content: [
+              {
+                type: "text",
+                text: "Agency is where agents live. ".repeat(16),
+              },
+            ],
+          },
+        });
+        await page.waitForTimeout(1800);
+        await shot(page, `talk-${width}x${height}-2`);
+        await clear("after a long answer");
+        for (const button of await page.locator(".talk-panel button").all())
+          expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(
+            44,
+          );
       } finally {
         await page.close();
       }

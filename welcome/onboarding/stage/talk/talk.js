@@ -12,7 +12,9 @@
 // A panel rises out of the waves first, with a button each for Agency's
 // Agents and Random pages (a row's `url` is a path the host opens in the
 // same tab, Portal.md "Host pages"); once they talk, it tucks into the
-// corner, where its buttons still work.
+// corner, where its buttons still work. On a phone the panel is fitted over
+// the first message, however short the screen, and then becomes a slim bar
+// with the two buttons along the top, so it never covers a message.
 //
 //   talk {ask, panel: {title, body, rows: [{icon, label, hint, url}]}}
 //          the mode starts: the panel rises, then the blob says `ask`.
@@ -45,6 +47,12 @@
     FRONT_Y = 0.9,
     AGENT_X = 0.4,
     PERSON_X = 0.63;
+  // On a phone (px): how far things keep from the screen's edges; the panel's
+  // tiles, and the least of them worth showing.
+  const EDGE = 12,
+    UNDER_MUTE = 48,
+    TILES = 132,
+    TILES_MIN = 96;
   // Where the blob roams: to the left of the newest messages, at the tip.
   const HOME = [0.19, 0.66];
   // How many messages one notch of the wheel flies (per 100 px).
@@ -92,7 +100,11 @@
     addEventListener("wheel", onWheel, { passive: false });
     addEventListener("keydown", onKey);
     addEventListener("pointerdown", onDown);
-    addEventListener("resize", kick);
+    addEventListener("resize", () => {
+      for (const it of items) it.w = 0;
+      fit();
+      kick();
+    });
   }
 
   // A link to one of Agency's own pages (its docs, the Agents page) goes to
@@ -172,6 +184,7 @@
     trail.append(el);
     const it = { el, who, pos: -0.35, to: 0 };
     items.unshift(it);
+    fit();
     fly(0);
     return it;
   }
@@ -283,6 +296,16 @@
     addEventListener("pointercancel", up);
   }
 
+  /** What the host's message box covers of the scene's foot, in px. */
+  const boxOver = () =>
+    Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--scene-safe-area-inset-bottom",
+      ),
+    ) || 0;
+  /** Where the newest message stands: its foot. */
+  const footOf = (H) => (E.layout.phone ? H - boxOver() - EDGE : FRONT_Y * H);
+
   // Where the trail winds: a gentle side to side, fixed in space, so the
   // camera flying along it banks with it.
   const wind = (p) => Math.sin(p * 0.85) * 0.07 * Math.min(1, p);
@@ -299,6 +322,8 @@
     last = now;
     const W = room.clientWidth || innerWidth,
       H = room.clientHeight || innerHeight;
+    const phone = E.layout.phone,
+      foot = footOf(H);
     let moving = false;
     const ease = 1 - Math.exp(-dt * 7);
     cam += (target - cam) * ease;
@@ -317,11 +342,15 @@
       }
       it.el.style.display = "";
       const x = (it.who === "person" ? PERSON_X : AGENT_X) + wind(it.pos);
+      // (on a phone, a message is nearly as wide as the screen: kept inside)
+      if (phone) it.w ||= it.el.offsetWidth;
+      const half = it.w / 2 + EDGE;
+      const px = phone ? clamp(x * W, half, W - half) : x * W;
       const z = -s * STEP;
       // Near: clear. Far: fading into the haze. Passing the camera: gone.
       const a = s < 0 ? 1 + s / 0.8 : Math.exp(-Math.max(0, s - 1.2) * 0.2);
       it.el.style.opacity = clamp(a).toFixed(3);
-      it.el.style.transform = `translate3d(${(x * W).toFixed(1)}px, ${(FRONT_Y * H).toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%, -100%)`;
+      it.el.style.transform = `translate3d(${px.toFixed(1)}px, ${foot.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%, -100%)`;
       it.el.style.zIndex = String(1000 - Math.round(s * 10));
       it.el.style.pointerEvents = s > 2.5 || s < 0 ? "none" : "";
     }
@@ -416,7 +445,55 @@
   function tuck() {
     if (tucked || !panel) return;
     tucked = true;
-    panel.classList.add("tucked");
+    if (!E.layout.phone || E.replaying()) {
+      panel.style.removeProperty("top");
+      panel.classList.add("tucked");
+      return;
+    }
+    // On a phone it's another look, a bar: it goes, and comes back as that.
+    panel.classList.add("going");
+    setTimeout(() => {
+      panel.style.removeProperty("top");
+      panel.classList.add("tucked");
+      panel.classList.remove("rising");
+      requestAnimationFrame(() => panel.classList.remove("going"));
+    }, 260);
+  }
+  /** On a phone: the panel between the top and the first message, with as
+   * much of it as there's room for: the tiles go first, then its title. */
+  function fit() {
+    if (!panel || tucked) return;
+    const { style, classList } = panel;
+    classList.remove("no-tiles", "no-title");
+    style.removeProperty("top");
+    style.removeProperty("--tiles");
+    if (!E.layout.phone) return;
+    const H = room.clientHeight || innerHeight;
+    const front = items[0]?.el.offsetHeight ?? askH;
+    const top = UNDER_MUTE,
+      bottom = footOf(H) - front - EDGE;
+    const over = () => panel.offsetHeight - (bottom - top);
+    if (over() > 0) {
+      const tiles = TILES - over();
+      if (tiles >= TILES_MIN) style.setProperty("--tiles", `${tiles}px`);
+      else classList.add("no-tiles");
+    }
+    if (over() > 0) classList.add("no-title");
+    // in the middle of its room, but no lower than on a tall screen
+    const h = panel.offsetHeight;
+    const y = Math.min((top + bottom) / 2, Math.max(H * 0.44, top + h / 2));
+    style.top = `${y.toFixed(1)}px`;
+  }
+  // How tall the invitation will be, before it's said.
+  let askH = 0;
+  function measure(ask) {
+    const el = document.createElement("div");
+    el.className = "talk-msg agent";
+    el.style.visibility = "hidden";
+    el.innerHTML = rich(ask);
+    trail.append(el);
+    askH = el.offsetHeight;
+    el.remove();
   }
 
   E.ops.talk = async ({ ask = "", panel: p = null } = {}) => {
@@ -426,6 +503,8 @@
     E.state.mode = "stage";
     if (p?.rows && !panel) {
       makePanel(p);
+      measure(String(ask));
+      fit();
       rise(live);
     }
     // The blob goes to the tip of the conversation, beside where its first
