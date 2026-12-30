@@ -1,3 +1,5 @@
+// Auto mode scene behavior with the real terminal, a Happy DOM window, and a fake scene sender.
+// Live toggles update the theme and drawer, busy toggles queue, and stale drawer timers cannot redraw.
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import {
@@ -156,6 +158,114 @@ function autoEvent(sequence, enabled, running, turn = 1) {
     },
   };
 }
+
+/** Capture the drawer's animation deadline without delaying other work in the window. */
+function drawerTimers(win) {
+  const setTimeout = win.setTimeout.bind(win);
+  const clearTimeout = win.clearTimeout.bind(win);
+  const pending = new Map();
+  let id = 0;
+  win.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 220) return setTimeout(callback, delay, ...args);
+    pending.set(--id, callback);
+    return id;
+  };
+  win.clearTimeout = (handle) => {
+    if (!pending.delete(handle)) clearTimeout(handle);
+  };
+  return pending;
+}
+
+/** Render an Auto state received from the host. */
+function renderAuto(env, state, sequence, enabled) {
+  reduceEvent(state, autoEvent(sequence, enabled, enabled));
+  renderTerminal(env.root, state);
+}
+
+/** Read the drawer pill from the current terminal render. */
+function autoPill(env) {
+  return env.root.querySelector('[data-control="auto-pill"]');
+}
+
+test("the live Auto drawer completes its exit in its own window", async () => {
+  const env = boot();
+  try {
+    const timers = drawerTimers(env.win);
+    const state = createTerminalState();
+    renderAuto(env, state, 1, true);
+    renderAuto(env, state, 2, false);
+    expect(autoPill(env)?.classList.contains("slide-in")).toBe(true);
+    expect(autoPill(env)?.getAttribute("aria-hidden")).toBe("true");
+    expect(timers.size).toBe(1);
+    const [id, finish] = timers.entries().next().value;
+    timers.delete(id);
+    finish();
+    expect(autoPill(env)).toBe(null);
+  } finally {
+    await env.restore();
+  }
+});
+
+test("closing the drawer window makes its pending redraw harmless when another document exists", async () => {
+  const env = boot();
+  let finish;
+  try {
+    const timers = drawerTimers(env.win);
+    const state = createTerminalState();
+    renderAuto(env, state, 1, true);
+    renderAuto(env, state, 2, false);
+    expect(timers.size).toBe(1);
+    finish = timers.values().next().value;
+  } finally {
+    await env.restore();
+  }
+
+  // Reproduce a callback arriving after its window closed and another
+  // fixture opened.
+  const other = boot();
+  try {
+    expect(env.root.ownerDocument.defaultView).toBe(null);
+    expect(() => finish()).not.toThrow();
+    expect(other.root.children.length).toBe(0);
+  } finally {
+    await other.restore();
+  }
+});
+
+test("reenabling Auto cancels the old drawer exit before the next exit starts", async () => {
+  const env = boot();
+  try {
+    const timers = drawerTimers(env.win);
+    const state = createTerminalState();
+    renderAuto(env, state, 1, true);
+    renderAuto(env, state, 2, false);
+    expect(timers.size).toBe(1);
+    renderAuto(env, state, 3, true);
+    expect(timers.size).toBe(0);
+    expect(autoPill(env)?.classList.contains("slide-out")).toBe(true);
+    expect(autoPill(env)?.getAttribute("aria-hidden")).toBe(null);
+    renderAuto(env, state, 4, false);
+    expect(timers.size).toBe(1);
+    expect(autoPill(env)?.classList.contains("slide-in")).toBe(true);
+  } finally {
+    await env.restore();
+  }
+});
+
+test("the Auto drawer exits immediately with reduced motion", async () => {
+  const env = boot();
+  try {
+    env.win.matchMedia = () => ({ matches: true });
+    const timers = drawerTimers(env.win);
+    const state = createTerminalState();
+    renderAuto(env, state, 1, true);
+    renderAuto(env, state, 2, false);
+    expect(autoPill(env)).toBe(null);
+    expect(timers.size).toBe(0);
+  } finally {
+    await env.restore();
+  }
+});
 
 function promptStart(sequence, turnId) {
   return {

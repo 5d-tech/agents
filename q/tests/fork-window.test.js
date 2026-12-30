@@ -1,7 +1,7 @@
 // Live sessions in FORK-TEST-RULES.md: the real reducer, window, and frame relay use a fake DOM,
 // clock, and scene sender. Active sessions accept input; stopped and removed sessions keep
 // their input out of subsequent sessions. Covers status, queueing, Stop, layout, and drag.
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   FRAME_TAG,
   frameDocument,
@@ -36,6 +36,19 @@ const tick = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };
 
+let previousDocument;
+beforeEach(() => {
+  previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+});
+
+/** Restore the global needed by the Markdown renderer. */
+function restoreDocument(descriptor) {
+  if (descriptor) Object.defineProperty(globalThis, "document", descriptor);
+  else Reflect.deleteProperty(globalThis, "document");
+}
+
+afterEach(() => restoreDocument(previousDocument));
+
 function setup({
   send,
   status = { mode: "live", busy: false },
@@ -44,7 +57,12 @@ function setup({
 } = {}) {
   const doc = makeDoc(),
     root = new WNode("main", doc);
-  globalThis.document = doc; // the window's chat renders the fork's answers with scene/markdown.js, which uses the page's document
+  // Markdown renders the fork's answers against the page's document.
+  Object.defineProperty(globalThis, "document", {
+    value: doc,
+    configurable: true,
+    writable: true,
+  });
   const sends = [];
   const h = { impl: send ?? (async () => ({ sequence: 1 })) };
   // An injected clock: timers fire only when a test advances it, in due order, so nothing here waits for real time.
@@ -163,6 +181,22 @@ function setup({
     status: (s) => win.setStatus(s),
   };
 }
+
+test.each([
+  ["an existing document descriptor", { configurable: true, get: () => null }],
+  ["the absence of a document", undefined],
+])("the fork window fixture restores %s", (_label, descriptor) => {
+  if (descriptor) Object.defineProperty(globalThis, "document", descriptor);
+  else Reflect.deleteProperty(globalThis, "document");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
+  expect(globalThis.document).toBe(descriptor ? null : undefined);
+  const t = setup();
+  expect(globalThis.document).toBe(t.doc);
+  restoreDocument(previous);
+  expect(Object.getOwnPropertyDescriptor(globalThis, "document")).toEqual(
+    previous,
+  );
+});
 
 test("state moves through starting, ready, answering and stopped; the header, buttons and composer follow", () => {
   const t = setup();
