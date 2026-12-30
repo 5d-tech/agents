@@ -3,7 +3,7 @@
 // arrival's quick circle, the globe (whole at every step, pinched, its card
 // over it), air hockey (the whole table on screen,
 // the mallet dragged with a finger), the beatmaker's pads (swiped both ways, the
-// 3D keys with them), and what the host's message box or the
+// 3D keys with them), the reel's first six scenes, and what the host's message box or the
 // screen's edge used to cut off. The wide layout's own test is wide.test.ts.
 // Set PHONE_SHOTS to a folder to save screenshots.
 // Build first: bun scripts/build.ts welcome-push. Chrome not installed: skipped.
@@ -21,7 +21,7 @@ import {
   status,
 } from "../../engine/harness/tests/browser.ts";
 import { openOps } from "../beat/part.ts";
-import { ARRIVAL, GLOBE } from "../parts/2-scene/lines.ts";
+import { ARRIVAL, GLOBE, REEL } from "../parts/2-scene/lines.ts";
 import { globeOpen } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
 import "./scene.ts";
@@ -774,3 +774,107 @@ for (const [width, height] of [
       await page.close();
     }
   });
+
+/** Seconds into the reel at which its first six scenes are looked at. */
+const REEL_AT = [
+  3.6, 4.9, 5.8, 7, 8.8, 10.4, 11.8, 13.5, 14.6, 15.7, 17, 19, 21, 23, 24.6,
+  25.7, 27.9,
+];
+type Box = { what: string; map: boolean; at: number[] };
+
+test("the reel's first six scenes on a phone: every panel and word on screen, none over another, the blob's words in one place at the top", async () => {
+  if (!browser) return;
+  const b = browser;
+  await Promise.all(
+    [
+      [360, 640],
+      [393, 745],
+      [430, 830],
+    ].map(async ([width = W, height = H]) => {
+      const { page } = await phone(b, { width, height });
+      try {
+        await ops(page, [toJsonObject({ op: "reel", ...REEL })]);
+        await page.waitForFunction(() => window.Reel.engine.now > 0);
+        let panels = 0;
+        for (const at of REEL_AT) {
+          await page.evaluate((t) => {
+            const R = window.Reel.engine;
+            if (R.held) R.resume();
+            R.holdAt = t;
+          }, at);
+          await page.waitForFunction(
+            (t) => {
+              const R = window.Reel.engine;
+              return R.held && Math.abs(R.now - t) < 0.01;
+            },
+            at,
+            { timeout: 60_000 },
+          );
+          await page.waitForTimeout(500); // what left fades on the page's clock
+          await shot(page, `reel-${width}-${at}`);
+          const seen: Box[] = await page.evaluate(() => {
+            const out: Box[] = [];
+            const add = (el: Element, map = false) => {
+              const r = el.getBoundingClientRect();
+              out.push({
+                what: el.textContent ?? "",
+                map,
+                at: [r.left, r.top, r.right, r.bottom],
+              });
+            };
+            for (const el of document.querySelectorAll(
+              ".reel-tag, .reel-label",
+            ))
+              if (Number(getComputedStyle(el).opacity) > 0.5)
+                add(el, el.matches(".place, .water, .river"));
+            const line = document.querySelector(".mline:not(.out)");
+            for (const el of line?.querySelectorAll("span") ?? []) add(el);
+            const mute = document.querySelector(".sfx-mute");
+            if (mute) add(mute);
+            // the blob's words, as one: in the middle, at the top
+            if (line) {
+              const words = [...line.querySelectorAll("span:not(.lead)")].map(
+                (el) => el.getBoundingClientRect(),
+              );
+              const l = Math.min(...words.map((r) => r.left)),
+                r = Math.max(...words.map((r) => r.right));
+              if (Math.abs((l + r) / 2 - innerWidth / 2) > 4)
+                throw new Error(`the words are off the middle: ${l} to ${r}`);
+              if (Math.max(...words.map((r) => r.bottom)) > 116)
+                throw new Error("the words are below their place");
+            }
+            return out;
+          });
+          for (const { what, at: box, map } of seen) {
+            const [l = 0, t = 0, r = 0, bottom = 0] = box;
+            // a place on the map can be out of view, but not cut
+            if (map && (r < 0 || l > width || t > height - BOX)) continue;
+            const where = `${width} at ${at}: "${what}" ${box.map(Math.round)}`;
+            expect(l, where).toBeGreaterThanOrEqual(map ? -4 : 4);
+            expect(r, where).toBeLessThanOrEqual(width + (map ? 4 : -4));
+            expect(t, where).toBeGreaterThanOrEqual(0);
+            if (!map) expect(bottom, where).toBeLessThanOrEqual(height - BOX);
+          }
+          // (the map's names lie on the map, under the panels)
+          const solid = seen.filter((s) => !s.map);
+          panels += solid.length;
+          for (const [i, x] of solid.entries())
+            for (const y of solid.slice(i + 1)) {
+              const [al = 0, at0 = 0, ar = 0, ab = 0] = x.at;
+              const [bl = 0, bt = 0, br = 0, bb = 0] = y.at;
+              const over =
+                Math.min(ar, br) - Math.max(al, bl) > 1 &&
+                Math.min(ab, bb) - Math.max(at0, bt) > 1;
+              expect(
+                over,
+                `${width} at ${at}: "${x.what}" over "${y.what}"`,
+              ).toBe(false);
+            }
+        }
+        expect(panels).toBeGreaterThan(60);
+      } finally {
+        await page.close();
+      }
+    }),
+  );
+});

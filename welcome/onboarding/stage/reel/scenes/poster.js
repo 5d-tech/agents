@@ -16,7 +16,18 @@
 //
 // World units are CSS px: the camera sees the room at z = 0, y up.
 import * as THREE from "three";
-import { clamp, ease, esc, idle, k, lerp, rng, Spring, span } from "../kit.js";
+import {
+  clamp,
+  ease,
+  esc,
+  idle,
+  k,
+  lerp,
+  rng,
+  Spring,
+  span,
+  tall,
+} from "../kit.js";
 
 const CW = 640,
   CH = 512; // a field's cell
@@ -409,7 +420,57 @@ export function posterScene() {
       y: s.by - H * (0.18 + r() * 0.24),
       a: (r() - 0.5) * 0.7 + (i % 2 ? 0.25 : -0.2),
     }));
-    lay = { size, slots, lie, m, W, H };
+    lay = {
+      size,
+      slots,
+      lie,
+      m,
+      W,
+      H,
+      head: H * 0.075, // the small type's top
+      rules: [H * 0.02, 14, 50], // over it, between its rows, and under it
+      circle: { x: W * 0.735, y: H * 0.36, r: H * 0.29 },
+      blob: { x: W * 0.735, y: H * 0.36 }, // where it asks
+      ask: { x: W * 0.735 - H * 0.29 - 30, y: H * 0.17 },
+    };
+    if (tall()) tallLayout();
+  }
+  /** On a phone: a tall poster, its word on two rows across the measure. */
+  function tallLayout() {
+    const { W, H, m } = lay;
+    const half = Math.ceil(word.length / 2);
+    const rows = [word.slice(0, half), word.slice(half)].filter(Boolean);
+    const wide = (s, z) =>
+      [...s].reduce((a, ch) => a + advAt(ch, 3, 1.45, z), 0);
+    const size = Math.min(
+      H * 0.32,
+      ...rows.map((s) => (W - m * 2) / Math.max(0.1, wide(s, 1))),
+    );
+    const slots = rows.flatMap((s, i) => {
+      let x = (W - wide(s, size)) / 2;
+      const by = H * 0.945 - (rows.length - 1 - i) * size * 0.76;
+      return [...s].map((ch) => {
+        const w = advAt(ch, 3, 1.45, size);
+        x += w;
+        return { cx: x - w / 2, by };
+      });
+    });
+    const r = rng(8);
+    const lie = slots.map((s, i) => ({
+      x: s.cx + (r() - 0.5) * W * 0.12,
+      y: s.by - H * (0.02 + r() * 0.1),
+      a: (r() - 0.5) * 0.7 + (i % 2 ? 0.25 : -0.2),
+    }));
+    // under the blob's words
+    Object.assign(lay, { size, slots, lie, head: 146, rules: [14, 10, 36] });
+  }
+  /** On a phone, what's under the small type goes by how tall that came out. */
+  function underType(foot) {
+    const { W, H } = lay;
+    const r = W * 0.29;
+    lay.circle = { x: W * 0.68, y: Math.max(H * 0.47, foot + r * 0.85), r };
+    lay.blob = { x: lay.circle.x, y: lay.circle.y - r * 0.35 };
+    lay.ask = { x: W * 0.25, y: foot + 40 };
   }
 
   const HITS = [0.8, 1.2, 1.6, 2.0];
@@ -476,13 +537,17 @@ export function posterScene() {
         y: y0 + l.it.h / 2,
       };
     };
-    place(labels[0], m, H * 0.075);
-    place(labels[1], W - m, H * 0.075, true);
-    place(labels[2], m, H * 0.075 + labels[0].it.h + 14);
+    const [over, between, under] = lay.rules;
+    const top = lay.head;
+    const foot = top + labels[0].it.h + under; // the lower rule
+    place(labels[0], m, top);
+    place(labels[1], W - m, top, true);
+    place(labels[2], m, top + labels[0].it.h + between);
+    if (tall()) underType(foot);
     posterU.uCircle.value.set(0, 0, 0);
     posterU.uRules.value.set(
-      (H - H * 0.055) * R.dpr,
-      (H - (H * 0.075 + labels[0].it.h + 50)) * R.dpr,
+      (H - (top - over)) * R.dpr,
+      (H - foot) * R.dpr,
       0,
       0,
     );
@@ -495,11 +560,11 @@ export function posterScene() {
   S.update = (t, dt, R, seg) => {
     if (!lay) return;
     const B = R.blob;
-    const { W, H, size, slots, lie } = lay;
+    const { W, H, size, slots, lie, circle } = lay;
     const dpr = R.dpr;
     // the black circle comes up behind, the rules draw across
-    const cr = H * 0.29 * ease.pop(span(t, 0.15, 0.7));
-    posterU.uCircle.value.set(W * 0.735 * dpr, (H - H * 0.36) * dpr, cr * dpr);
+    const cr = circle.r * ease.pop(span(t, 0.15, 0.7));
+    posterU.uCircle.value.set(circle.x * dpr, (H - circle.y) * dpr, cr * dpr);
     posterU.uRules.value.z =
       (W - lay.m * 2) * ease.out(span(t, 0.2, 0.9)) * dpr;
     posterU.uTime.value = t;
@@ -536,8 +601,8 @@ export function posterScene() {
         const u = ease.inOut(
           span(t, HITS[Math.min(word.length, HITS.length) - 1] + 0.05, BOLD),
         );
-        bx = lerp(a.x, W * 0.735, u);
-        by = lerp(a.y, H * 0.36, u) - Math.sin(Math.PI * u) * H * 0.1;
+        bx = lerp(a.x, lay.blob.x, u);
+        by = lerp(a.y, lay.blob.y, u) - Math.sin(Math.PI * u) * H * 0.1;
       }
     }
     // only while it's on: through the next cut, the blob is the next scene's
@@ -553,7 +618,7 @@ export function posterScene() {
     // "Bolder?"
     if (!ask && t >= 0.45)
       ask = R.tag(esc(seg.text?.ask), {
-        at: { x: W * 0.735 - H * 0.29 - 30, y: H * 0.17 },
+        at: { ...lay.ask },
         hue: 4,
         cls: "poster-ask",
       });

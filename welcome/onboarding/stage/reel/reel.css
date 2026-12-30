@@ -173,6 +173,11 @@
   box-shadow: 0 12px 30px rgb(60 0 0 / 0.35);
 }
 
+[data-layout="phone"] .reel-label.poster-type b,
+[data-layout="phone"] .reel-label.poster-type.issue {
+  font-size: 27px;
+}
+
 /* The flurry: each flash's own layer, in its own material */
 /* "cooks.": the agent's layer over the kitchen, in this agent's own hand:
    a marker ring round each leftover, its name on a strip of masking tape (as
