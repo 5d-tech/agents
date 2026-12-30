@@ -8,7 +8,18 @@
 import * as THREE from "three";
 import { ADD } from "../blob.js";
 import { BEAT as ECG, PEAK, RATE } from "../data/ecg.js";
-import { clamp, ease, esc, k, lerp, rng, span, toScreen } from "../kit.js";
+import {
+  clamp,
+  ease,
+  esc,
+  k,
+  lerp,
+  rng,
+  span,
+  tall,
+  tallFov,
+  toScreen,
+} from "../kit.js";
 
 const { Line2, LineGeometry, LineMaterial } = window.THREE;
 
@@ -330,6 +341,7 @@ export function ringScene() {
   S.resize = (w, h) => {
     if (!S.camera) return;
     S.camera.aspect = w / h;
+    S.camera.fov = tall() ? tallFov(32, w / h) : 32;
     S.camera.updateProjectionMatrix();
     const dpr = devicePixelRatio || 1;
     for (const m of lines) m.resolution.set(w * dpr, h * dpr);
@@ -341,7 +353,8 @@ export function ringScene() {
     const yaw = THREE.MathUtils.degToRad(lerp(-9, 7, u));
     const d = lerp(12.2, 11.2, u);
     c.position.set(Math.sin(yaw) * d, lerp(0.75, 0.35, u), Math.cos(yaw) * d);
-    c.lookAt(0, -0.05, 0);
+    // (on a phone, lower: the numbers go under the ring)
+    c.lookAt(0, tall() ? -0.3 : -0.05, 0);
     c.updateMatrixWorld();
   }
 
@@ -463,13 +476,17 @@ export function ringScene() {
         ];
         if (reps === 1) {
           tags.rep = R.tag(html(1)[0], {
-            at: new THREE.Vector3(-RING.r - 1.45, RING.c.y + 0.45, 0),
+            at: tall()
+              ? new THREE.Vector3(-0.78, BASE - 1.5, 0)
+              : new THREE.Vector3(-RING.r - 1.45, RING.c.y + 0.45, 0),
             cam: () => S.camera,
             hue: 352,
             cls: "fit",
           });
           tags.bpm = R.tag(html(1)[1], {
-            at: new THREE.Vector3(RING.r + 1.45, RING.c.y - 0.35, 0),
+            at: tall()
+              ? new THREE.Vector3(0.78, BASE - 1.5, 0)
+              : new THREE.Vector3(RING.r + 1.45, RING.c.y - 0.35, 0),
             cam: () => S.camera,
             hue: 352,
             cls: "fit",
