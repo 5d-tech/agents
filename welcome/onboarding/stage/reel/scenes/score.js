@@ -12,7 +12,7 @@
 // into a texture with its time and its ink (flat.js, inkCanvas), and the
 // notation is drawn, not set in a music font.
 import * as THREE from "three";
-import { clamp, ease, idle, k, span } from "../kit.js";
+import { clamp, ease, idle, k, span, tall } from "../kit.js";
 import { flatStage, HEAD, inkCanvas } from "./flat.js";
 
 const LEN = 1.6;
@@ -91,136 +91,156 @@ void main() {
 function scoreInk(R, x) {
   const W = R.W,
     H = R.H;
-  const { S, write, draw, fill, texture } = inkCanvas(R, LEN);
-  const sp = 13 * S; // between staff lines
-  const X0 = 0.07 * W,
-    X1 = 0.93 * W;
-  const tb = 0.27 * H, // treble staff's bottom line
-    bb = 0.47 * H; // bass staff's
-  const xs = X0 + 0.13 * W;
-  const bw = (X1 - 0.03 * W - xs) / 12;
-  const atBeat = (b) => xs + (b + 0.5) * bw;
+  const { S, write, draw, fill, texture, marks, mark } = inkCanvas(R, LEN);
+  // On a phone, the first eight beats, four to a row, so the notes have
+  // their room: two rows of the two staves, under the title.
+  const up2 = tall();
+  const titleAt = up2 ? Math.max(0.212 * H, 120 + 30 * S) : 0.12 * H;
+  const beats = up2 ? 8 : 12, // the whole page's
+    per = up2 ? 4 : 12; // a row's
+  const tune = up2 ? TUNE.slice(0, 8) : TUNE,
+    chords = up2 ? CHORDS.slice(0, 4) : CHORDS;
+  const sp = (up2 ? 10.5 : 13) * S; // between staff lines
+  const X0 = (up2 ? 0.115 : 0.07) * W,
+    X1 = (up2 ? 0.885 : 0.93) * W;
+  const treble0 = up2 ? titleAt + 0.123 * H : 0.27 * H, // its bottom line
+    bass0 = up2 ? treble0 + 9.5 * sp : 0.47 * H;
+  const rowAt = (beat) => Math.floor(beat / per) * 21 * sp;
+  const xs = X0 + (up2 ? 0.2 : 0.13) * W;
+  const bw = (X1 - 0.03 * W - xs) / per;
+  const atBeat = (b) => xs + ((b % per) + 0.5) * bw;
   const playAt = (px) =>
     PLAY[0] + ((px - X0) / (X1 - X0)) * (PLAY[1] - PLAY[0]);
+  // where a beat is on the hum: under its note, or on a phone, where the
+  // notes are on two rows, spread over the width
+  const humX = (b) => (up2 ? X0 + ((b + 0.5) / beats) * (X1 - X0) : atBeat(b));
   const serif = (px, w = 500, it = "italic") =>
     `${it} ${w} ${Math.round(px * S)}px "Cormorant Garamond", Georgia, serif`;
 
-  // the staves, ruled left to right
-  for (const base of [tb, bb])
-    for (let i = 0; i < 5; i++)
+  for (let b = 0; b < beats; b += per)
+    row(treble0 + rowAt(b), bass0 + rowAt(b), b + per === beats);
+  /** A row's two staves, bars, clefs and key. */
+  function row(tb, bb, ends) {
+    // the staves, ruled left to right
+    for (const base of [tb, bb])
+      for (let i = 0; i < 5; i++)
+        draw(
+          [
+            [X0, base - i * sp],
+            [X1, base - i * sp],
+          ],
+          0.02 + i * 0.01,
+          0.14 + i * 0.01,
+          STAFF,
+          1.1,
+        );
+    // bar lines, and the double bar at the end
+    for (let b = 4; b <= per; b += 4) {
+      const last = b === per,
+        close = last && ends;
+      const bx = last ? X1 : xs + b * bw;
       draw(
         [
-          [X0, base - i * sp],
-          [X1, base - i * sp],
-        ],
-        0.02 + i * 0.01,
-        0.14 + i * 0.01,
-        STAFF,
-        1.1,
-      );
-  // bar lines, and the double bar at the end
-  for (const b of [4, 8, 12]) {
-    const bx = b === 12 ? X1 : xs + b * bw;
-    draw(
-      [
-        [bx, tb - 4 * sp],
-        [bx, bb],
-      ],
-      0.16,
-      0.2,
-      STAFF,
-      b === 12 ? 3 : 1.2,
-    );
-    if (b === 12)
-      draw(
-        [
-          [bx - 6 * S, tb - 4 * sp],
-          [bx - 6 * S, bb],
+          [bx, tb - 4 * sp],
+          [bx, bb],
         ],
         0.16,
         0.2,
         STAFF,
-        1.2,
+        close ? 3 : 1.2,
       );
-  }
-  draw(
-    [
-      [X0, tb - 4 * sp],
-      [X0, bb],
-    ],
-    0.02,
-    0.06,
-    STAFF,
-    1.6,
-  );
-
-  // the clefs, drawn as lines
-  const cx = X0 + 0.025 * W;
-  const treble = [];
-  for (let i = 0; i <= 30; i++) {
-    const a = (i / 30) * Math.PI * 1.7 + Math.PI * 0.5;
-    const r = sp * (0.25 + (i / 30) * 0.85);
-    treble.push([cx + Math.cos(a) * r, tb - sp + Math.sin(a) * r]);
-  }
-  const last = treble[treble.length - 1];
-  for (let i = 1; i <= 16; i++) {
-    const v = i / 16;
-    // up and over the top of the staff, and down through it
-    const px =
-      (1 - v) ** 3 * last[0] +
-      3 * v * (1 - v) ** 2 * (cx + 1.4 * sp) +
-      3 * v * v * (1 - v) * (cx + 0.6 * sp) +
-      v ** 3 * (cx + 0.1 * sp);
-    const py =
-      (1 - v) ** 3 * last[1] +
-      3 * v * (1 - v) ** 2 * (tb - 4 * sp) +
-      3 * v * v * (1 - v) * (tb - 6.4 * sp) +
-      v ** 3 * (tb - 5.2 * sp);
-    treble.push([px, py]);
-  }
-  treble.push([cx - 0.1 * sp, tb + 1.4 * sp], [cx - 0.6 * sp, tb + 1.7 * sp]);
-  draw(treble, 0.05, 0.16, NOTE, 2.4);
-  const bass = [];
-  for (let i = 0; i <= 18; i++) {
-    const a = Math.PI * 1.1 - (i / 18) * Math.PI * 1.45;
-    bass.push([
-      cx + 0.5 * sp + Math.cos(a) * sp * 0.95,
-      bb - 3 * sp + Math.sin(a) * -sp * 0.95,
-    ]);
-  }
-  bass.push([cx - 0.2 * sp, bb - 0.4 * sp]);
-  draw(bass, 0.07, 0.16, NOTE, 2.6);
-  for (const dy of [-3.5, -2.5]) {
-    const p = new Path2D();
-    p.arc(cx + 1.9 * sp, bb + dy * sp, 1.8 * S, 0, 7);
-    fill(p, 0.16, NOTE);
-  }
-
-  // the key: three flats on each staff
-  const flat = (fx, y, t) =>
+      if (close)
+        draw(
+          [
+            [bx - 6 * S, tb - 4 * sp],
+            [bx - 6 * S, bb],
+          ],
+          0.16,
+          0.2,
+          STAFF,
+          1.2,
+        );
+    }
     draw(
       [
-        [fx, y - 1.7 * sp],
-        [fx, y + 0.35 * sp],
-        [fx + 0.6 * sp, y - 0.25 * sp],
-        [fx + 0.15 * sp, y - 0.5 * sp],
-        [fx, y - 0.2 * sp],
+        [X0, tb - 4 * sp],
+        [X0, bb],
       ],
-      t,
-      t + 0.03,
-      NOTE,
+      0.02,
+      0.06,
+      STAFF,
       1.6,
     );
-  [4, 7, 3].forEach((s, i) => {
-    flat(X0 + 0.07 * W + i * 0.9 * sp, tb - (s * sp) / 2, 0.12 + i * 0.01);
-  });
-  [2, 5, 1].forEach((s, i) => {
-    flat(X0 + 0.07 * W + i * 0.9 * sp, bb - (s * sp) / 2, 0.13 + i * 0.01);
-  });
+
+    // the clefs, drawn as lines
+    const cx = X0 + 0.025 * W;
+    const treble = [];
+    for (let i = 0; i <= 30; i++) {
+      const a = (i / 30) * Math.PI * 1.7 + Math.PI * 0.5;
+      const r = sp * (0.25 + (i / 30) * 0.85);
+      treble.push([cx + Math.cos(a) * r, tb - sp + Math.sin(a) * r]);
+    }
+    const last = treble[treble.length - 1];
+    for (let i = 1; i <= 16; i++) {
+      const v = i / 16;
+      // up and over the top of the staff, and down through it
+      const px =
+        (1 - v) ** 3 * last[0] +
+        3 * v * (1 - v) ** 2 * (cx + 1.4 * sp) +
+        3 * v * v * (1 - v) * (cx + 0.6 * sp) +
+        v ** 3 * (cx + 0.1 * sp);
+      const py =
+        (1 - v) ** 3 * last[1] +
+        3 * v * (1 - v) ** 2 * (tb - 4 * sp) +
+        3 * v * v * (1 - v) * (tb - 6.4 * sp) +
+        v ** 3 * (tb - 5.2 * sp);
+      treble.push([px, py]);
+    }
+    treble.push([cx - 0.1 * sp, tb + 1.4 * sp], [cx - 0.6 * sp, tb + 1.7 * sp]);
+    draw(treble, 0.05, 0.16, NOTE, 2.4);
+    const bass = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = Math.PI * 1.1 - (i / 18) * Math.PI * 1.45;
+      bass.push([
+        cx + 0.5 * sp + Math.cos(a) * sp * 0.95,
+        bb - 3 * sp + Math.sin(a) * -sp * 0.95,
+      ]);
+    }
+    bass.push([cx - 0.2 * sp, bb - 0.4 * sp]);
+    draw(bass, 0.07, 0.16, NOTE, 2.6);
+    for (const dy of [-3.5, -2.5]) {
+      const p = new Path2D();
+      p.arc(cx + 1.9 * sp, bb + dy * sp, 1.8 * S, 0, 7);
+      fill(p, 0.16, NOTE);
+    }
+
+    // the key: three flats on each staff
+    const flat = (fx, y, t) =>
+      draw(
+        [
+          [fx, y - 1.7 * sp],
+          [fx, y + 0.35 * sp],
+          [fx + 0.6 * sp, y - 0.25 * sp],
+          [fx + 0.15 * sp, y - 0.5 * sp],
+          [fx, y - 0.2 * sp],
+        ],
+        t,
+        t + 0.03,
+        NOTE,
+        1.6,
+      );
+    [4, 7, 3].forEach((s, i) => {
+      flat(X0 + 0.07 * W + i * 0.9 * sp, tb - (s * sp) / 2, 0.12 + i * 0.01);
+    });
+    [2, 5, 1].forEach((s, i) => {
+      flat(X0 + 0.07 * W + i * 0.9 * sp, bb - (s * sp) / 2, 0.13 + i * 0.01);
+    });
+  }
 
   /** A note head (filled, or hollow for a half note), its stem, at t. */
   const note = (nx, base, step, t, id, hollow, stem = true) => {
     const ny = base - (step * sp) / 2;
+    mark("note", nx - sp * 0.6, ny - sp * 0.45, nx + sp * 0.6, ny + sp * 0.45);
     const p = new Path2D();
     p.ellipse(nx, ny, sp * 0.62, sp * 0.44, -0.35, 0, Math.PI * 2);
     if (hollow) {
@@ -251,39 +271,42 @@ function scoreInk(R, x) {
   };
 
   // your tune, set as the playhead reads each note
-  TUNE.forEach((s, i) => {
-    const nx = atBeat(BEAT[i]);
-    note(nx, tb, s, playAt(nx) + 0.05, NOTE, i >= 8);
+  tune.forEach((s, i) => {
+    const b = BEAT[i];
+    const t = playAt(humX(b)) + 0.05;
+    note(atBeat(b), treble0 + rowAt(b), s, t, NOTE, i >= 8);
   });
   // the harmony under it, in gold
-  CHORDS.forEach((c, i) => {
+  chords.forEach((c, i) => {
     const nx = atBeat(i * 2) + bw * 0.25;
     const t = 1.0 + i * 0.04;
     c.forEach((s, j) => {
-      note(nx, bb, s, t, GOLD, true, j === 1);
+      note(nx, bass0 + rowAt(i * 2), s, t, GOLD, true, j === 1);
     });
   });
 
   // your hum: a line of pitch, wavering, along the foot of the page
-  const hy0 = 0.73 * H,
-    hy1 = 0.89 * H;
+  const hy0 = (up2 ? 0.8 : 0.73) * H,
+    hy1 = (up2 ? 0.93 : 0.89) * H;
   const hum = [];
   for (let i = 0; i <= 360; i++) {
     const px = X0 + ((X1 - X0) * i) / 360;
-    const b = (px - xs) / bw - 0.5;
+    const b = up2
+      ? ((px - X0) / (X1 - X0)) * beats - 0.5
+      : (px - xs) / bw - 0.5;
     const n = clamp(
       BEAT.findLastIndex((v) => v <= b),
       0,
-      TUNE.length - 1,
+      tune.length - 1,
     );
-    const next = Math.min(n + 1, TUNE.length - 1);
+    const next = Math.min(n + 1, tune.length - 1);
     const into = clamp(
       (b - BEAT[n]) / Math.max(1, (BEAT[next] ?? BEAT[n]) - BEAT[n]),
     );
     const glide = ease.inOut(span(into, 0.72, 1));
     const step = TUNE[n] + (TUNE[next] - TUNE[n]) * glide;
     const vib = Math.sin(i * 0.9) * 0.18 + Math.sin(i * 0.23) * 0.12;
-    const fade = px < xs ? span(px, X0, xs) : 1;
+    const fade = !up2 && px < xs ? span(px, X0, xs) : 1;
     hum.push([
       px,
       hy1 - 18 * S - (step + vib) * 0.011 * H * fade - (1 - fade) * 4 * S,
@@ -306,17 +329,25 @@ function scoreInk(R, x) {
   write(String(x.hum ?? ""), X0, hy0 - 4 * S, 0, 0, HUM, serif(18));
 
   // its name, last, in gold
-  write(String(x.title ?? ""), X0, 0.12 * H, 1.02, 1.18, GOLD, serif(46, 600));
+  write(
+    String(x.title ?? ""),
+    X0,
+    titleAt,
+    1.02,
+    1.18,
+    GOLD,
+    serif(up2 ? 40 : 46, 600),
+  );
   write(
     String(x.tempo ?? ""),
     xs,
-    tb - 4 * sp - 22 * S,
+    treble0 - 4 * sp - (up2 ? 26 : 22) * S,
     1.14,
     1.22,
     GOLD,
     serif(22, 600),
   );
-  return { tex: texture(), hum: [X0, X1, hy0, hy1] };
+  return { tex: texture(), hum: [X0, X1, hy0, hy1], marks };
 }
 
 export function scoreScene({ id, cat, beats, hue, face, flash }) {
@@ -358,7 +389,8 @@ export function scoreScene({ id, cat, beats, hue, face, flash }) {
         .catch(() => null),
     ]);
     st.U.tInk.value?.dispose();
-    const { tex, hum } = scoreInk(R, text ?? {});
+    const { tex, hum, marks } = scoreInk(R, text ?? {});
+    S.marks = marks;
     st.U.tInk.value = tex;
     st.U.uHum.value.set(...hum);
     R.renderer.initTexture(tex);
