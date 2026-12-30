@@ -1343,17 +1343,25 @@ export function renderTerminal(root, state, view) {
     const drawerMotion = root.ownerDocument.documentElement.dataset.autoMotion;
     if (drawerMotion)
       delete root.ownerDocument.documentElement.dataset.autoMotion;
-    if (!autoOn && drawerMotion === "off") {
-      state.autoDrawerExit = true;
-      clearTimeout(state.autoDrawerTimer);
-      state.autoDrawerTimer = setTimeout(() => {
-        state.autoDrawerExit = false;
-        if (!("document" in globalThis)) return;
+    if (autoOn || drawerMotion === "off") {
+      state.cancelAutoDrawerExit?.();
+      state.cancelAutoDrawerExit = undefined;
+    }
+    const win = root.ownerDocument.defaultView;
+    if (!autoOn && drawerMotion === "off" && win) {
+      const timer = win.setTimeout(() => {
+        state.cancelAutoDrawerExit = undefined;
+        if (
+          !root.isConnected ||
+          root.ownerDocument.defaultView !== win ||
+          root.ownerDocument !== globalThis.document
+        )
+          return;
         renderTerminal(root, state, view);
       }, 220);
+      state.cancelAutoDrawerExit = () => win.clearTimeout(timer);
     }
-    if (autoOn) state.autoDrawerExit = false;
-    if (autoOn || state.autoDrawerExit) {
+    if (autoOn || state.cancelAutoDrawerExit) {
       const pill = node("div", "auto-pill");
       pill.dataset.control = "auto-pill";
       pill.setAttribute("role", "status");
@@ -1361,8 +1369,10 @@ export function renderTerminal(root, state, view) {
       pill.append(node("span", "dot"), node("span", "", label.main));
       if (label.sub) pill.append(node("span", "sub", label.sub));
       if (drawerMotion === "on") pill.classList.add("slide-out");
-      if (!autoOn && state.autoDrawerExit) pill.classList.add("slide-in");
-      if (!autoOn) pill.setAttribute("aria-hidden", "true");
+      if (!autoOn) {
+        pill.classList.add("slide-in");
+        pill.setAttribute("aria-hidden", "true");
+      }
       forkDock.append(pill);
     }
     forkDock.append(autoButton, forkButton);
