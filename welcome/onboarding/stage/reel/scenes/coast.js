@@ -22,6 +22,9 @@ import {
   lerp,
   rng,
   span,
+  tall,
+  tallFov,
+  toScreen,
 } from "../kit.js";
 
 // three.js names its 2D outline (a path that can hold holes) and the
@@ -137,6 +140,15 @@ const KEYS = [
   { t: 2.3, tgt: at(38.66, -9.2), hd: 214, pt: -12.5, d: 34 },
   { t: 3.15, tgt: at(38.69, -9.17), hd: 224, pt: -9, d: 13 },
   { t: 4.8, tgt: at(38.672, -9.205), hd: 240, pt: -3.6, d: 12 },
+];
+// On a phone: looking further down, so the coast runs up the screen, and
+// ending with the last two stops side by side under the sun.
+const TALL_KEYS = [
+  { t: 0, tgt: at(40.86, -8.8), hd: 200, pt: -19, d: 100 },
+  { t: 1.15, tgt: at(40.72, -8.8), hd: 201, pt: -19, d: 92 },
+  { t: 2.3, tgt: at(38.722, -9.148), hd: 216, pt: -14, d: 30 },
+  { t: 3.15, tgt: at(38.705, -9.154), hd: 232, pt: -13, d: 13 },
+  { t: 4.8, tgt: at(38.7095, -9.154), hd: 245, pt: -10, d: 9.6 },
 ];
 
 // ─── Shaders ───
@@ -787,6 +799,7 @@ export function coastScene() {
   S.resize = (w, h) => {
     if (!S.camera) return;
     S.camera.aspect = w / h;
+    S.camera.fov = tall() ? tallFov(54, w / h) : 38;
     S.camera.updateProjectionMatrix();
     const dpr = devicePixelRatio || 1;
     for (const m of lines) m.resolution.set(w * dpr, h * dpr);
@@ -796,19 +809,20 @@ export function coastScene() {
   const tmp = new THREE.Vector3();
   // While the blob hops the trip, the camera keeps it in frame: its aim
   // leans this much towards the blob, so it never flies out of shot between
-  // the stops.
-  const FOLLOW = 0.7;
-  const follows = (t) => FOLLOW * k(t, 0.2, 0.6) * (1 - k(t, 3.0, 3.4));
+  // the stops (more on a phone, which has less at its sides).
+  const follows = (t) =>
+    (tall() ? 0.92 : 0.7) * k(t, 0.2, 0.6) * (1 - k(t, 3.0, 3.4));
   function cameraAt(t, blobAt) {
+    const keys = tall() ? TALL_KEYS : KEYS;
     let i = 0;
-    while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
-    const a = KEYS[i],
-      b = KEYS[i + 1];
+    while (i < keys.length - 2 && t > keys[i + 1].t) i++;
+    const a = keys[i],
+      b = keys[i + 1];
     const u = ease.inOut(span(t, a.t, b.t));
     // the target along a curve through all the keys' targets
-    const kt = (i + u) / (KEYS.length - 1);
+    const kt = (i + u) / (keys.length - 1);
     curve(
-      KEYS.map((K) => K.tgt),
+      keys.map((K) => K.tgt),
       kt,
       camTgt,
     );
@@ -850,13 +864,22 @@ export function coastScene() {
     // the map's names
     const cam = () => S.camera;
     const name = (id) => esc(seg.text?.places?.[id] ?? "");
+    // on a phone, one that would be cut by the screen's side fades out first
+    const inside = (l, p) => {
+      if (!tall()) return 1;
+      const { x } = toScreen(p, S.camera, R.W, R.H);
+      const side = Math.min(x, R.W - x) - l.it.w / 2;
+      return k(side, 2, 22);
+    };
     labels = PLACES.map(([id, lat, lon, near, far]) => {
       const p = at(lat, lon);
-      return R.label(name(id), p, cam, {
+      const l = R.label(name(id), p, cam, {
         cls: "place",
         dy: -14,
-        show: (z) => k(z, near * 0.7, near) * (1 - k(z, far * 0.8, far)),
+        show: (z) =>
+          k(z, near * 0.7, near) * (1 - k(z, far * 0.8, far)) * inside(l, p),
       });
+      return l;
     });
     labels.push(
       R.label(name("porto"), STOPS[0].p, cam, {
@@ -866,25 +889,25 @@ export function coastScene() {
         show: (z) => 1 - k(z, 220, 300),
       }),
     );
-    labels.push(
-      R.label(name("lisbon"), STOPS[1].p, cam, {
-        cls: "place big",
-        dy: -18,
-        show: (z) => k(z, 50, 80) * (1 - k(z, 380, 460)),
-      }),
-    );
-    labels.push(
-      R.label(name("ocean"), at(39.6, -10.0), cam, {
-        cls: "water",
-        show: (z) => k(z, 30, 60) * (1 - k(z, 300, 420)),
-      }),
-    );
-    labels.push(
-      R.label(name("tagus"), at(38.76, -9.03), cam, {
-        cls: "river",
-        show: (z) => k(z, 3, 6) * (1 - k(z, 40, 70)),
-      }),
-    );
+    const lisbon = R.label(name("lisbon"), STOPS[1].p, cam, {
+      cls: "place big",
+      dy: -18,
+      show: (z) =>
+        k(z, 50, 80) * (1 - k(z, 380, 460)) * inside(lisbon, STOPS[1].p),
+    });
+    labels.push(lisbon);
+    const sea = at(39.6, tall() ? -9.75 : -10.0);
+    const ocean = R.label(name("ocean"), sea, cam, {
+      cls: "water",
+      show: (z) => k(z, 30, 60) * (1 - k(z, 300, 420)) * inside(ocean, sea),
+    });
+    labels.push(ocean);
+    const mouth = at(38.76, -9.03);
+    const tagus = R.label(name("tagus"), mouth, cam, {
+      cls: "river",
+      show: (z) => k(z, 3, 6) * (1 - k(z, 40, 70)) * inside(tagus, mouth),
+    });
+    labels.push(tagus);
   };
 
   const bp = new THREE.Vector3(),
@@ -944,7 +967,8 @@ export function coastScene() {
         R.tag(st.html(seg.text ?? {}), {
           at: st.p,
           cam: () => S.camera,
-          dy: 48,
+          // (on a phone the two in Lisbon are close: one over its pin)
+          dy: tall() && hopped === 1 ? -92 : 48,
           hue: 28,
           from: { x: R.blobScreen.x, y: R.blobScreen.y },
         }),
