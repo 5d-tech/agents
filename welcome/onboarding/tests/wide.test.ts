@@ -22,7 +22,7 @@ import {
 } from "../../engine/harness/tests/browser.ts";
 import { openOps } from "../beat/part.ts";
 import type { Outcome } from "../part.ts";
-import { ARRIVAL } from "../parts/2-scene/lines.ts";
+import { ARRIVAL, REEL } from "../parts/2-scene/lines.ts";
 import { globeOpen } from "../parts/2-scene/pushes.ts";
 import { toJsonObject } from "./json.ts";
 import "./scene.ts";
@@ -41,9 +41,9 @@ const SIZES = [
 
 /** Places in a moment, by name: numbers in CSS px. */
 type Places = Record<string, number[]>;
-const recorded: Record<string, Places> = RECORD
-  ? {}
-  : JSON.parse(await readFile(FILE, "utf8"));
+const recorded: Record<string, Places> = JSON.parse(
+  await readFile(FILE, "utf8"),
+);
 
 let browser: Browser | null = null;
 beforeAll(async () => {
@@ -205,13 +205,83 @@ const MOMENTS = {
   },
 } satisfies Record<string, (page: Page) => Promise<Places>>;
 
+/** Seconds into the reel at which it's held and looked at. */
+const REEL_AT = [
+  4.7, 7, 9.8, 11.7, 14, 15.6, 17.9, 19.6, 21, 24.6, 25.5, 27.8, 29.1, 30.6,
+  32.7, 35.3, 37.7, 39.6, 41.4, 42.8,
+];
+/** The reel, held at moments: each scene's camera, and its panels and
+ * labels as they show. */
+async function reel(page: Page): Promise<Places> {
+  await ops(page, [
+    { op: "arrive", skip: true },
+    toJsonObject({ op: "reel", ...REEL }),
+  ]);
+  await page.waitForFunction(() => window.Reel.engine.now > 0);
+  const places: Places = {};
+  for (const at of REEL_AT) {
+    await page.evaluate((t) => {
+      const R = window.Reel.engine;
+      if (R.held) R.resume();
+      R.rate = 2;
+      R.holdAt = t;
+    }, at);
+    await page.waitForFunction(
+      (t) => {
+        const R = window.Reel.engine;
+        return R.held && Math.abs(R.now - t) < 0.01;
+      },
+      at,
+      { timeout: 60_000 },
+    );
+    await page.waitForTimeout(600); // what left fades on the page's clock
+    const seen = await page.evaluate(
+      ({ t, words }) => {
+        const seg = window.Reel.program(JSON.parse(words)).findLast(
+          (s) => s.start <= t,
+        );
+        const c = seg?.scene.camera;
+        const out: [string, number[]][] = [];
+        if (c)
+          out.push([
+            `${seg?.scene.id} camera`,
+            [c.fov, c.position.x, c.position.y, c.position.z].map(
+              (n) => n * 100,
+            ),
+          ]);
+        for (const el of document.querySelectorAll<HTMLElement>(
+          ".reel-tag, .reel-label",
+        )) {
+          if (Number(getComputedStyle(el).opacity) < 0.5) continue;
+          const r = el.getBoundingClientRect();
+          out.push([
+            `${seg?.scene.id} ${el.innerText.replace(/\s+/g, " ").trim().slice(0, 40)}`,
+            [r.left, r.top, r.width, r.height],
+          ]);
+        }
+        return out;
+      },
+      { t: at, words: JSON.stringify(REEL) },
+    );
+    for (const [what, box] of seen) places[`${at} ${what}`] = box;
+  }
+  return places;
+}
+
+/** Every moment at every size, and the reel at one: its scenes take their
+ * places from the same few numbers at any size. */
+const momentsAt = (w: number): [string, (page: Page) => Promise<Places>][] =>
+  w === 1280
+    ? [...Object.entries(MOMENTS), ["reel", reel]]
+    : Object.entries(MOMENTS);
+
 for (const [w, h] of SIZES)
   test(`at ${w}×${h}, everything is where it was`, async () => {
     if (!browser) return;
     const b = browser;
     const html = await sceneHtml(ROOT);
     await Promise.all(
-      Object.entries(MOMENTS).map(async ([name, measure]) => {
+      momentsAt(w).map(async ([name, measure]) => {
         const page = await openScene(
           b,
           html,

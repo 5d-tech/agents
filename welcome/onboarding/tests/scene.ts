@@ -22,6 +22,11 @@ export type ReelEngine = {
  * contract"), as far as a tool reaches into it. */
 export type ReelScene = {
   id: string;
+  /** null for a scene that only speaks. */
+  camera?: {
+    fov: number;
+    position: { x: number; y: number; z: number };
+  } | null;
   prime?(R: ReelEngine, text: JsonObject | undefined): Promise<void>;
 };
 /** A segment of the reel: a scene, its words, and when it plays. */
