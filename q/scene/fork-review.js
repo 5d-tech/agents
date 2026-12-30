@@ -319,7 +319,6 @@ export function pageErrorText(e) {
 
 /** The outcome as a state, a label and one honest sentence. Stopped is neither a pass nor a fail. */
 export function forkTestView(test) {
-  const cap = Number.isFinite(test.budgetUsd) ? budget(test.budgetUsd) : "the";
   switch (test.outcome) {
     case "running":
       return {
@@ -347,12 +346,16 @@ export function forkTestView(test) {
         label: "Failed",
         note: "A prompt ended with an error or an unexpected stop.",
       };
-    case "stopped_at_budget":
+    case "stopped_at_budget": {
+      const budgetLabel = Number.isFinite(test.budgetUsd)
+        ? `${budget(test.budgetUsd)} budget`
+        : "budget";
       return {
         state: "stopped",
         label: "Stopped · budget",
-        note: `Reached the ${cap} budget before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget.`,
+        note: `Reached the ${budgetLabel} before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget.`,
       };
+    }
     case "stopped_at_deadline":
       return {
         state: "stopped",

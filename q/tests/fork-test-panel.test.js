@@ -590,6 +590,19 @@ test("each stopped outcome says what to do next", () => {
     expect(note(o)).toContain("Neither a pass nor a fail");
 });
 
+test("a test stopped at its budget names the budget when the amount is unavailable", () => {
+  // A missing budget amount used to produce "Reached the the budget".
+  const note =
+    "Reached the budget before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget.";
+  expect(
+    forkTestView({
+      ...done,
+      outcome: "stopped_at_budget",
+      budgetUsd: undefined,
+    }).note,
+  ).toBe(note);
+});
+
 test("skipped reasons are plain words, and an unknown reason is the fallback", () => {
   expect(
     skipReason(

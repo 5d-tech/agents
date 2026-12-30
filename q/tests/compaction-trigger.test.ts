@@ -116,7 +116,7 @@ test("the fit check stays at one byte per token, so no request overflows the win
 // Regression (0.2.65 end-to-end run): with one work batch (16,384 chars) of room, a 128K model reached the fit limit at ~26K tokens, long
 // before its 64K share, and one ~60,000-char turn then pushed the request over it; the over-budget path covered the turn that held a
 // planted fact with a pointer, so the fact left the request.
-test("on 128K, 200K and 100K windows compaction starts at 60,000 chars, well under the fit limit and before the token share", () => {
+test("on 128K, 200K and 100K windows headroom triggers compaction above 60,000 chars before the token share", () => {
   for (const [contextWindow, headroom] of [
     [128_000, 60_000],
     [131_072, 60_000],

@@ -1,5 +1,6 @@
-// Experimental ceiling contract: real serialized requests, no model calls. Metadata
-// permits expansion; missing/small metadata, UTF-8 and schemas must restrict it.
+// Request budget contract: real budget calculation and serialized requests, no model calls.
+// Metadata permits expansion; missing/small metadata, UTF-8 and schemas restrict it.
+// The known-window headroom retains the boundary described in ARCHITECTURE.md.
 import { expect, test } from "bun:test";
 import { checkRequest, contextBudget } from "../src/context-budget.ts";
 
@@ -22,6 +23,17 @@ test("an experimental ceiling expands only with known capacity and triggers well
   ).toBe(false);
   expect(contextBudget(500000, { contextWindow: NaN }).known).toBe(false);
 });
+test("100K, 128K and 200K windows leave a 60,000-character compaction boundary", () => {
+  for (const contextWindow of [100_000, 128_000, 200_000]) {
+    const { maxChars, compactHeadroom } = contextBudget(
+      "window",
+      { contextWindow },
+      32_768,
+    );
+    expect(maxChars - compactHeadroom).toBe(60_000);
+  }
+});
+
 test("the complete serialized request includes schemas and multi-byte text", () => {
   const b = contextBudget(120000, { contextWindow: 40000, maxTokens: 4096 });
   expect(
