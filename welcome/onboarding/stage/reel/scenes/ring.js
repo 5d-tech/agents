@@ -29,6 +29,7 @@ const T0 = 0.8; // the drop lands on the first beat
 const RING = { c: new THREE.Vector3(0, 0.42, 0), r: 1.34, tube: 0.072 };
 const BASE = -0.96; // the trace's baseline
 const TOP = 0.9; // the top of a bounce
+const TALL_TOP = 0.42; // on a phone, under the words, which are in the ring
 const SPEED = 3.1; // how fast the trace runs (units a second)
 const AMP = 0.82; // units per millivolt
 const PEN = 0; // the pen's x
@@ -407,6 +408,8 @@ export function ringScene() {
       lead: seg.lead,
       side: "right",
       y: top.y - 96,
+      phone: { x: R.W / 2, y: top.y + R.W * 0.11 },
+      cls: "f-ring",
       hold: 4300,
     });
     tags = {};
@@ -445,7 +448,8 @@ export function ringScene() {
       const u = (t - T0) / BOUNCE,
         n = Math.floor(u);
       const ph = n >= REPS ? 0 : u - n;
-      bp.set(0, bot + (TOP - bot) * 4 * ph * (1 - ph), 0);
+      const peak = tall() ? TALL_TOP : TOP;
+      bp.set(0, bot + (peak - bot) * 4 * ph * (1 - ph), 0);
     }
     B.group.position.copy(bp);
     B.radius = lerp(fromR, radius, ease.inOut(span(t, 0, 0.7)));

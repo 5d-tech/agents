@@ -29,11 +29,13 @@
     0 0 36px rgba(0, 0, 0, 0.45);
   transition: opacity 0.4s ease;
 }
-/* the reel's, on a phone: centred at the top (words.js) */
-.mline.top {
+/* the reel's, on a phone: centred over the blob, and bigger (words.js) */
+.mline.over {
   text-align: center;
+  font-size: clamp(30px, 8.6vw, 37px);
 }
-.mline.top span.lead {
+.mline.over span.lead {
+  font-size: 16px;
   width: max-content;
   margin-inline: auto;
 }

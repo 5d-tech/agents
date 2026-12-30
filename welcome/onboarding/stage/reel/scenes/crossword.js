@@ -721,6 +721,7 @@ export function crosswordScene() {
       lead: seg.lead,
       side: "right",
       y: (-ts.y * 0.5 + 0.5) * R.H - 120,
+      phone: { y: (-ts.y * 0.5 + 0.5) * R.H - 84 }, // over the grid
       hold: 3700,
     });
     clue = null;

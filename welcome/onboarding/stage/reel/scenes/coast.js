@@ -967,8 +967,8 @@ export function coastScene() {
         R.tag(st.html(seg.text ?? {}), {
           at: st.p,
           cam: () => S.camera,
-          // (on a phone the two in Lisbon are close: one over its pin)
-          dy: tall() && hopped === 1 ? -92 : 48,
+          // (on a phone the two in Lisbon are close: one under the other)
+          dy: tall() && hopped === 2 ? 102 : 48,
           hue: 28,
           from: { x: R.blobScreen.x, y: R.blobScreen.y },
         }),

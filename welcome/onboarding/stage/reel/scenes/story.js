@@ -1152,6 +1152,7 @@ export function storyScene() {
       ink: true,
       side: "right",
       y: R.H * 0.075,
+      phone: { x: R.W / 2, y: 46 }, // over the picture, where the drop falls from
       hold: 3300,
     });
     // the story, for reading

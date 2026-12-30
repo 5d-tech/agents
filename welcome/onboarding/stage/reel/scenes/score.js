@@ -12,7 +12,7 @@
 // into a texture with its time and its ink (flat.js, inkCanvas), and the
 // notation is drawn, not set in a music font.
 import * as THREE from "three";
-import { clamp, ease, idle, k, span, tall } from "../kit.js";
+import { clamp, ease, headline, idle, k, span, tall } from "../kit.js";
 import { flatStage, HEAD, inkCanvas } from "./flat.js";
 
 const LEN = 1.6;
@@ -406,6 +406,7 @@ export function scoreScene({ id, cat, beats, hue, face, flash }) {
       cls: face,
       hold: beats * 800,
       side: "right",
+      ...headline(R),
     });
   };
 

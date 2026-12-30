@@ -1,4 +1,4 @@
-import { clamp, ease, idle, k, rng, tall } from "../kit.js";
+import { clamp, ease, headline, idle, k, rng, tall } from "../kit.js";
 import { flatStage, HEAD, inkCanvas } from "./flat.js";
 
 const LEN = 1.6; // the choreography's seconds (the flash is 2 beats)
@@ -426,6 +426,7 @@ export function chalkScene({ id, cat, beats, hue, face, flash }) {
       cls: face,
       hold: beats * 800,
       side: "right",
+      ...headline(R),
     });
   };
 

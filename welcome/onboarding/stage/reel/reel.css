@@ -484,6 +484,23 @@
   text-transform: uppercase;
 }
 
+/* on a phone (words.css has the first six scenes') */
+/* (in the ring, whose sides it must clear) */
+.mline.over.f-ring {
+  font-size: 7.6vw;
+}
+.mline.over.f-chalk {
+  font-size: 40px;
+}
+.mline.over.f-paint,
+.mline.over.f-music,
+.mline.over.f-dreams {
+  font-size: 38px;
+}
+[data-layout="phone"] .mline.over span.lead {
+  font-size: 16px;
+}
+
 /* Scene 2: the numbers, in a variable face that pulses on the beat */
 .reel-tag.fit {
   padding: 12px 18px 12px;

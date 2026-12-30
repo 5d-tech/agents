@@ -677,7 +677,9 @@ export function chamberScene({ id, cat, beats, hue, face, flash }) {
     R.say(seg.words, {
       lead: seg.lead,
       cls: face,
-      ink: tall(), // (at the top it's on the window)
+      ink: tall(), // (on the pale stone)
+      // still, over the blob's lunges, which are too quick to follow
+      phone: { x: R.W * 0.52, y: R.H * 0.53 - 112 },
       hold: beats * 800,
       side: "right",
     });

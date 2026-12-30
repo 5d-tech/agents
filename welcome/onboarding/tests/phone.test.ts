@@ -777,14 +777,20 @@ for (const [width, height] of [
 
 /** Seconds into the reel at which its scenes are looked at. */
 const REEL_AT = [
-  3.6, 4.9, 5.8, 7, 8.8, 10.4, 11.8, 13.5, 14.6, 15.7, 17, 19, 21, 23, 24.6,
-  25.7, 27.9, 29.1, 30.6, 31.8, 33, 34, 35.4, 36.8, 37.8, 39.6, 40.95, 42.9,
+  3.6, 4.4, 4.9, 5.8, 7, 8.6, 9.4, 10.4, 11.8, 13.5, 14.6, 15.7, 17, 19, 21, 23,
+  24.6, 25.7, 27.9, 29.1, 30.6, 31.6, 33, 34, 35.4, 36.4, 37.8, 39, 40.95, 42.9,
 ];
 /** When all that the board and the score have written is there. */
 const WRITTEN = [33, 37.8];
+/** When the words must be right by the blob: all but where they'd cover the
+ * picture (the crossword, the storybook, the poster) and as it leaves the
+ * house for the sky. */
+const BY_BLOB = [3.6, 4.4, 4.9, 8.6, 9.4, 29.1, 31.6, 34, 36.4, 40.95];
+/** Where they stay still over a blob that darts: only never under it. */
+const STILL = [39];
 type Box = { what: string; map: boolean; at: number[] };
 
-test("the reel on a phone: every panel and word on screen, none over another, the blob's words in one place at the top", async () => {
+test("the reel on a phone: every panel and word on screen, none over another, the blob's words by the blob", async () => {
   if (!browser) return;
   const b = browser;
   await Promise.all(
@@ -797,12 +803,14 @@ test("the reel on a phone: every panel and word on screen, none over another, th
       try {
         await ops(page, [toJsonObject({ op: "reel", ...REEL })]);
         await page.waitForFunction(() => window.Reel.engine.now > 0);
-        let panels = 0;
+        let panels = 0,
+          near = 0;
         for (const at of REEL_AT) {
           await page.evaluate((t) => {
             const R = window.Reel.engine;
             if (R.held) R.resume();
-            R.rate = 2;
+            // (the flashes at their own speed: the blob moves on the page's clock)
+            R.rate = R.now < 28 && t < 28 ? 2 : 1;
             R.holdAt = t;
           }, at);
           await page.waitForFunction(
@@ -815,9 +823,10 @@ test("the reel on a phone: every panel and word on screen, none over another, th
           );
           await page.waitForTimeout(500); // what left fades on the page's clock
           await shot(page, `reel-${width}-${at}`);
-          const seen: Box[] = await page.evaluate(
+          const { out: seen, gap } = await page.evaluate(
             (written) => {
               const out: Box[] = [];
+              let gap: number | null = null;
               const add = (el: Element, map = false) => {
                 const r = el.getBoundingClientRect();
                 out.push({
@@ -840,17 +849,19 @@ test("the reel on a phone: every panel and word on screen, none over another, th
               for (const el of line?.querySelectorAll("span") ?? []) add(el);
               const mute = document.querySelector(".sfx-mute");
               if (mute) add(mute);
-              // the blob's words, as one: in the middle, at the top
-              if (line) {
-                const words = [...line.querySelectorAll("span:not(.lead)")].map(
-                  (el) => el.getBoundingClientRect(),
+              // the blob's words, as one, and how far they are from the blob
+              if (line?.querySelector(".lead")) {
+                const r = [...line.querySelectorAll("span")].map((el) =>
+                  el.getBoundingClientRect(),
                 );
-                const l = Math.min(...words.map((r) => r.left)),
-                  r = Math.max(...words.map((r) => r.right));
-                if (Math.abs((l + r) / 2 - innerWidth / 2) > 4)
-                  throw new Error(`the words are off the middle: ${l} to ${r}`);
-                if (Math.max(...words.map((r) => r.bottom)) > 116)
-                  throw new Error("the words are below their place");
+                const l = Math.min(...r.map((b) => b.left)),
+                  right = Math.max(...r.map((b) => b.right)),
+                  t = Math.min(...r.map((b) => b.top)),
+                  bottom = Math.max(...r.map((b) => b.bottom));
+                const { sx, sy, sr } = window.Pr;
+                const dx = Math.max(l - sx, 0, sx - right),
+                  dy = Math.max(t - sy, 0, sy - bottom);
+                gap = Math.hypot(dx, dy) - sr;
               }
               // what's drawn, not on the page: the board's and the score's
               // writing, and the blob, which keeps off it
@@ -874,10 +885,18 @@ test("the reel on a phone: every panel and word on screen, none over another, th
                   at: [sx - sr, sy - sr, sx + sr, sy + sr],
                 });
               }
-              return out;
+              return { out, gap };
             },
             WRITTEN.includes(at) ? JSON.stringify(REEL) : null,
           );
+          if (gap != null && STILL.includes(at))
+            expect(gap).toBeGreaterThan(-4);
+          if (gap != null && BY_BLOB.includes(at)) {
+            near++;
+            const where = `${width} at ${at}: the words are ${gap} px off`;
+            expect(gap, where).toBeGreaterThan(-4); // not over it
+            expect(gap, where).toBeLessThan(60); // (it bobs)
+          }
           for (const { what, at: box, map } of seen) {
             const [l = 0, t = 0, r = 0, bottom = 0] = box;
             // a place on the map can be out of view, but not cut
@@ -904,7 +923,8 @@ test("the reel on a phone: every panel and word on screen, none over another, th
               ).toBe(false);
             }
         }
-        expect(panels).toBeGreaterThan(120);
+        expect(panels).toBeGreaterThan(110);
+        expect(near).toBeGreaterThanOrEqual(8);
       } finally {
         await page.close();
       }

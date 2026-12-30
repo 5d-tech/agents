@@ -59,7 +59,8 @@ whose scene runs inside the host's web app.
   Make effects cheap rather than lowering the resolution.
 - **The blob's words sit beside the blob** and move with it. The bottom
   caption is for the chat and for other voices, such as the globe's. On a
-  phone the reel's lines stay at the top centre instead, clear of its scenes.
+  phone there's no room beside it: the reel's lines go centred over the blob,
+  or where their scene puts them (`phone` in `words.js`).
 - **Every reel line says it's an agent** ("an agent that … with you").
 - **The break stays calm:** no flashing or bright colours in the wormhole.
   The cheers after a tap on the crack never say "Harder", because people

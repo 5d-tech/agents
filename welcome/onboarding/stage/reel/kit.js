@@ -239,8 +239,15 @@ export const FLURRY_MOVES = [
     [0.97, 0.6, 0.34, "glide"],
   ],
 ];
+/** Where the blob is beside its word, on a phone, in a flash whose picture is
+ * full of writing: how far across the screen. */
+const FLURRY_HEAD = 0.28;
+/** Such a flash's say(): the word beside the blob at the top, gone as the
+ * blob leaves it for the picture. */
+export const headline = (R) =>
+  tall() ? { hold: 1300, phone: { x: R.W * FLURRY_HEAD + 122, y: 46 } } : null;
 /** The same on a phone, laid out for each flash's tall picture: off its
- * writing, and under the words at the top. */
+ * writing, with room over it for its words. */
 const TALL_MOVES = [
   // cooks.: beside the open fridge, then over the pan
   [
@@ -250,27 +257,27 @@ const TALL_MOVES = [
     [0.8, 0.76, 0.47],
     [0.96, 0.74, 0.45],
   ],
-  // teaches.: down the board's right side, past the mistake and the fix
+  // teaches.: at the top, beside its word; then down the board's right side,
+  // past the mistake and the fix
   [
-    [0, 0.82, 0.42],
-    [0.12, 0.82, 0.35],
-    [0.45, 0.83, 0.42],
-    [0.66, 0.79, 0.565],
+    [0, 0.6, 0.3],
+    [0.14, FLURRY_HEAD, 0.115],
+    [0.6, 0.79, 0.565],
     [0.97, 0.76, 0.56],
   ],
   // paints.: back for the stroke, the long sweep, a flourish
   [
     [0, 0.6, 0.5],
-    [0.14, 0.3, 0.52],
-    [0.66, 0.74, 0.42, "glide"],
-    [0.8, 0.7, 0.49],
-    [0.97, 0.72, 0.47],
+    [0.14, 0.3, 0.57],
+    [0.66, 0.74, 0.5, "glide"],
+    [0.8, 0.7, 0.55],
+    [0.97, 0.72, 0.53],
   ],
-  // composes.: along the hum, with the playhead, never on the notes
+  // composes.: at the top, beside its word; then down to the hum
   [
-    [0, 0.6, 0.86],
-    [0.12, 0.16, 0.89],
-    [0.62, 0.8, 0.89, "glide"],
+    [0, 0.6, 0.3],
+    [0.14, FLURRY_HEAD, 0.115],
+    [0.6, 0.8, 0.89],
     [0.97, 0.79, 0.88],
   ],
   // argues.: the same lunges, down the middle

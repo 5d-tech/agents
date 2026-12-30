@@ -553,7 +553,19 @@ export function posterScene() {
     );
     ask = null;
     window.Mood?.set({ energy: 0.75, hue: 4, ease: 0.6 });
-    R.say(seg.words, { lead: seg.lead, side: "right", y: H * 0.3, hold: 3000 });
+    const { circle } = lay;
+    R.say(seg.words, {
+      lead: seg.lead,
+      side: "right",
+      y: H * 0.3,
+      // (on a phone, in the circle, and gone before the blob comes there)
+      hold: tall() ? 2050 : 3000,
+      phone: {
+        x: circle.x,
+        y: circle.y - circle.r * 0.84,
+        w: circle.r * 1.75,
+      },
+    });
   };
 
   const bp = new THREE.Vector3();

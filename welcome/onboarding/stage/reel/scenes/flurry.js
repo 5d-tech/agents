@@ -146,7 +146,8 @@ function alive(S, flash) {
       tall() ? TALL_SIZE : SIZE,
       {
         stiff: glide ? 30 : 48,
-        damp: glide ? 9 : 8,
+        // (on a phone it overshoots less: its words are right over it)
+        damp: glide ? 9 : tall() ? 11 : 8,
       },
     );
   };
