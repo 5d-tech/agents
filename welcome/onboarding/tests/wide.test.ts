@@ -207,7 +207,7 @@ const MOMENTS = {
 
 /** Seconds into the reel at which it's held and looked at. */
 const REEL_AT = [
-  4.7, 7, 9.8, 11.7, 14, 15.6, 17.9, 19.6, 21, 24.6, 25.5, 27.8, 29.1, 30.6,
+  4.7, 7, 9.8, 11.7, 14, 15.6, 17.9, 19.6, 21, 24.6, 25.9, 27.8, 29.1, 30.6,
   32.7, 35.3, 37.7, 39.6, 41.4, 42.8,
 ];
 /** The reel, held at moments: each scene's camera, and its panels and
