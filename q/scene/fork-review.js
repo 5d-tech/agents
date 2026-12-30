@@ -319,7 +319,6 @@ export function pageErrorText(e) {
 
 /** The outcome as a state, a label and one honest sentence. Stopped is neither a pass nor a fail. */
 export function forkTestView(test) {
-  const cap = Number.isFinite(test.budgetUsd) ? budget(test.budgetUsd) : "the";
   switch (test.outcome) {
     case "running":
       return {
@@ -347,12 +346,16 @@ export function forkTestView(test) {
         label: "Failed",
         note: "A prompt ended with an error or an unexpected stop.",
       };
-    case "stopped_at_budget":
+    case "stopped_at_budget": {
+      const budgetLabel = Number.isFinite(test.budgetUsd)
+        ? `${budget(test.budgetUsd)} budget`
+        : "budget";
       return {
         state: "stopped",
         label: "Stopped · budget",
-        note: `Reached the ${cap} budget before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget (up to $2).`,
+        note: `Reached the ${budgetLabel} before finishing. Neither a pass nor a fail. Ask Q to run the test again with a higher budget.`,
       };
+    }
     case "stopped_at_deadline":
       return {
         state: "stopped",
@@ -448,7 +451,6 @@ export function forkTestTotals(test) {
   return parts.join(" · ");
 }
 
-/** The nested test panel: outcome, prompts, totals, then the fork's own page in a sandboxed frame. `tests` = {hub, frames, support, state(testId), entry(testId)}. */
 const disclosureSummary = (label) => {
   const s = document.createElement("summary");
   for (const [c, t] of [
@@ -462,6 +464,7 @@ const disclosureSummary = (label) => {
   }
   return s;
 };
+/** The nested test panel: outcome, prompts, totals, then the fork's own page in a sandboxed frame. `tests` = {hub, frames, support, state(testId), entry(testId)}. */
 export function renderForkTest(entry, tests, where = "turn") {
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);

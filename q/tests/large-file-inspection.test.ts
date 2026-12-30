@@ -1,13 +1,6 @@
-// Large-file inspection in a fork (chat 8b100bb4: 56 overlapping slices of a 17,280-line dist/agent.js and no edit), and the q.state limit hint.
-// Real: the fork edit helpers on a temporary folder, the real result offload (`modelResult`) at the real inline limit, and CellState with an
-// in-memory turn. Nothing is faked beyond the turn's toolCall card.
-// Accepts: a bundle read that reaches the model whole; search with line numbers, context and a snippet centred on a deep match; a
-// large-file note on paged reads. Rejects: the note on a focused read around an anchor, a bundle past the scan limit (reported, not
-// silently skipped), and a state hint that sends "larger data" to a store smaller than q.state.
-// Patching (live Evil Croaker test: 16 saved slices per turn built one brittle exact-match patch that never applied): the find/replace tier
-// cascade (exact, indentationFlexible, lineTrimmed, whitespaceNormalized, escapeNormalized), line ranges and the single-edit shorthand.
-// Accepts each tier, all:true, ranges and deletions. Rejects ambiguous fuzzy matches, disproportionate spans, identical find/replace, blank
-// fuzzy finds, bad ranges and non-edits, and a miss, which names the real nearby lines.
+// Bounded paging and literal search in a generated bundle with real temporary files.
+// Covers byte and line limits, escaping, Unicode, exact continuation, line anchors and search context.
+// Also covers the patch match tiers, invalid edits, and the state-limit guidance.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,7 +16,7 @@ import { readJsonRecords, readJsonTexts } from "./wire-fixture.ts";
 const LINES = 17_280;
 let dir = "";
 
-/** A deterministic bundle shaped like croaker's dist/agent.js: short code lines, some quoted strings, and one 900-char minified line. */
+/** A deterministic bundle with the structure of a bundled agent: short code lines, some quoted strings, and one 900-char minified line. */
 function bundle(): string {
   const out: string[] = [];
   for (let i = 1; i <= LINES; i++) {
@@ -58,26 +51,67 @@ afterAll(async () => {
 });
 
 describe("reading a bundle", () => {
-  test("a full 300-line read of the bundle reaches the model whole, not as a head-and-tail preview", async () => {
-    // Regression: at 16,000 chars a read was offloaded and the model saw 1,200 + 800 chars of it, then paged in overlapping slices.
-    const r = await read(dir, "dist-agent.js", 1, 300);
-    const text = JSON.stringify(r);
-    expect(text.length).toBeLessThan(limits.resultInlineChars);
-    expect(modelResult(text, savedRef(text.length))).not.toContain(
-      '"resultOffloaded":true',
-    );
+  test("a byte-limited read returns complete lines and resumes the partial line at its precise offset", async () => {
+    const source = bundle();
+    const r = await read(dir, "dist-agent.js", 1, 2_000);
+    expect(Buffer.byteLength(String(r.text))).toBe(50_000);
     expect(r.from).toBe(1);
-    expect(r.nextFrom).toBe(Number(r.to) + 1);
+    expect(r.nextFrom).toBe(r.to);
+    const rest = await read(
+      dir,
+      "dist-agent.js",
+      r.nextFrom,
+      2_000,
+      r.nextOffset,
+    );
+    const render = (page: typeof r) =>
+      String(page.text).replace(/^\d+: /gm, "");
+    expect(render(r) + render(rest)).toBe(
+      source.split("\n").slice(0, 2_000).join("\n"),
+    );
   });
 
-  test("a range whose lines need JSON escaping still stays under the inline limit", async () => {
-    const quoted = Array.from(
-      { length: 300 },
-      (_, i) => `  s${i} = "\\"${'"'.repeat(30)}\\n";`,
-    ).join("\n");
-    await writeFile(join(dir, "quoted.js"), quoted);
-    const text = JSON.stringify(await read(dir, "quoted.js", 1, 300));
-    expect(text.length).toBeLessThan(limits.resultInlineChars);
+  test("a quoted multibyte line pages below the bridge byte cap without splitting Unicode or losing text", async () => {
+    const source = ["😀", '"', String.fromCharCode(92, 13, 9), "X"]
+      .join("")
+      .repeat(18_000);
+    await writeFile(join(dir, "quoted.js"), `${source}\nlast`);
+    const pages: string[] = [];
+    let offset: number | undefined;
+    let nextFrom = 1;
+    for (let i = 0; i < 10; i++) {
+      const page = await read(dir, "quoted.js", nextFrom, 2, offset, {
+        directory: "/temporary/fork",
+        next: "Continue using the cursor.",
+      });
+      expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(
+        limits.resultBytes,
+      );
+      expect(Buffer.byteLength(String(page.text))).toBeLessThanOrEqual(50_000);
+      expect(String(page.text).isWellFormed()).toBe(true);
+      pages.push(String(page.text).replace(/^\d+: /gm, ""));
+      if (page.nextFrom === undefined) break;
+      nextFrom = Number(page.nextFrom);
+      offset =
+        page.nextOffset === undefined ? undefined : Number(page.nextOffset);
+    }
+    expect(pages.join("") === `${source}\nlast`).toBe(true);
+    await expect(read(dir, "quoted.js", 1, 1, 1)).rejects.toThrow(
+      "character boundary",
+    );
+  });
+
+  test("a short-lined read stops at 2,000 lines and continues on the next line", async () => {
+    await writeFile(join(dir, "short.txt"), "a\n".repeat(2_005) + "tail");
+    const first = await read(dir, "short.txt");
+    expect(first.to).toBe(2_000);
+    expect(first.nextFrom).toBe(2_001);
+    expect(first.nextOffset).toBeUndefined();
+    const last = await read(dir, "short.txt", first.nextFrom);
+    expect(last.text).toBe(
+      "2001: a\n2002: a\n2003: a\n2004: a\n2005: a\n2006: tail",
+    );
+    expect(last.nextFrom).toBeUndefined();
   });
 
   test("an open-ended read of a large file says to search, read the anchor and patch", async () => {

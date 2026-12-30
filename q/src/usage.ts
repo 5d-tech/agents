@@ -4,8 +4,37 @@
 // notice a replay that started mid-turn and hide the total instead of understating it. A turn with some unknown requests reports the known
 // sums with `incomplete:true`; `inputTokens`/`outputTokens` stay absent then, so nothing reads the partial sum as a total.
 
-import type { JsonObject, Usage } from "@portal-protocol/core/v1";
-import { isObjectValue, isString } from "./runtime-value.ts";
+import {
+  type AgentEvent,
+  isJsonObject,
+  type JsonObject,
+  type Usage,
+} from "@portal-protocol/core/v1";
+import { isNumber, isObjectValue, isString } from "./runtime-value.ts";
+/** The provider's prompt tokens for this chat's latest settled main-model request, read from its q.usage events, with `requestChars`, the
+ * measured size of the request that produced them (absent on records written before 0.2.65); undefined when that request reported no count,
+ * or there is none (no scene, or a version 1 chat). Memory-model requests are skipped: their prompt is the summarizer's, not the chat's. */
+export function lastReportedInput(history: readonly AgentEvent[]) {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const p = history[i]?.payload;
+    if (p?.type !== "custom" || p.name !== "q.usage") continue;
+    const record = isJsonObject(p.data) ? p.data.record : undefined;
+    if (
+      !isJsonObject(record) ||
+      record.phase === "memory" ||
+      record.status === "pending"
+    )
+      continue;
+    const tokens = record.inputTokens ?? record.retryInputTokens;
+    if (!(isNumber(tokens) && Number.isSafeInteger(tokens) && tokens >= 0))
+      return undefined;
+    const chars = record.requestChars;
+    return isNumber(chars) && Number.isSafeInteger(chars) && chars > 0
+      ? { tokens, requestChars: chars }
+      : { tokens };
+  }
+  return undefined;
+}
 export class ModelUsage {
   private entries: (Usage | null)[] = [];
   constructor(private publish: (snapshot: JsonObject) => void) {}
@@ -39,48 +68,49 @@ export class ModelUsage {
     const total = this.total();
     const partial =
       !total && this.entries.some(Boolean) ? this.known() : undefined;
-    this.publish(
-      (() => {
-        const record1 = {
-          version: 2,
-          requests: this.count,
-          complete: !!total,
-          record: { ...record },
-          ...total,
-        };
-        if (
-          partial &&
-          Number.isSafeInteger(partial.inputTokens) &&
-          Number.isSafeInteger(partial.outputTokens)
-        )
-          return {
-            ...record1,
-            incomplete: true,
-            knownInputTokens: partial.inputTokens,
-            knownOutputTokens: partial.outputTokens,
-            unknownRequests: partial.unknownRequests,
-          };
-        return record1;
-      })(),
-    );
+    this.publish({
+      version: 2,
+      requests: this.count,
+      complete: !!total,
+      record: { ...record },
+      ...total,
+      ...(partial &&
+        Number.isSafeInteger(partial.inputTokens) &&
+        Number.isSafeInteger(partial.outputTokens) && {
+          incomplete: true,
+          knownInputTokens: partial.inputTokens,
+          knownOutputTokens: partial.outputTokens,
+          unknownRequests: partial.unknownRequests,
+        }),
+    });
   }
+  /** `requestChars`: the request's measured size (as the compaction trigger measures it), recorded on the request's usage records so the next
+   * turn can scale the reported count by how much the request has grown since. */
   async request(
     send: () => Promise<string>,
-    attribution: { phase?: string; model?: string; signal?: AbortSignal } = {},
+    attribution: {
+      phase?: string;
+      model?: string;
+      signal?: AbortSignal;
+      requestChars?: number;
+    } = {},
   ) {
     const started = performance.now();
     const index = this.entries.length;
     this.entries.push(null);
-    const record: JsonObject = (() => {
-      const record = {
-        request: index + 1,
-        kind: "response",
-        status: "pending",
-        phase: attribution.phase ?? "default",
-      };
-      if (attribution.model) return { ...record, model: attribution.model };
-      return record;
-    })();
+    const record: JsonObject = {
+      request: index + 1,
+      kind: "response",
+      status: "pending",
+      phase: attribution.phase ?? "default",
+    };
+    if (attribution.model) record.model = attribution.model;
+    if (
+      attribution.requestChars !== undefined &&
+      Number.isSafeInteger(attribution.requestChars) &&
+      attribution.requestChars >= 0
+    )
+      record.requestChars = attribution.requestChars;
     this.emit(record);
     try {
       // Race only the transport, not accounting: a late transport result cannot mutate

@@ -95,7 +95,8 @@ export interface NewChunk {
 export interface Bounded {
   brief: WorkingBrief;
   chunks: NewChunk[];
-  evicted: number /** Refs now reachable only through an archive: lets `keepsConstraints` accept the pointer. */;
+  evicted: number;
+  /** Refs now reachable only through an archive: lets `keepsConstraints` accept the pointer. */
   reachable: Set<string>;
 }
 

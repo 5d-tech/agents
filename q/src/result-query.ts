@@ -88,7 +88,7 @@ export function findResults(
     untrusted: true,
   };
 }
-const SAFE_KEYS = ["__proto__", "constructor", "prototype"];
+const UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
 /** Field names for pick/where/countBy: own, ordinary properties only. */
 function fieldList(
   name: string,
@@ -101,7 +101,10 @@ function fieldList(
     value.length > max ||
     !value.every(
       (f): f is string =>
-        isString(f) && f.length > 0 && f.length <= 64 && !SAFE_KEYS.includes(f),
+        isString(f) &&
+        f.length > 0 &&
+        f.length <= 64 &&
+        !UNSAFE_KEYS.includes(f),
     )
   )
     throw Error(`${name} must be an array of 1 to ${max} property names`);
@@ -176,7 +179,7 @@ export function selectResult(entry: QueryEntry, args: JsonObject): JsonObject {
   // data:true selects inside the decoded payload (what results.data returns), not the stored envelope.
   if (args.data === true) value = resultData(value);
   for (const key of path) {
-    if (SAFE_KEYS.includes(String(key))) throw Error("Unsafe property");
+    if (UNSAFE_KEYS.includes(String(key))) throw Error("Unsafe property");
     if (
       value === null ||
       !isObjectValue(value) ||

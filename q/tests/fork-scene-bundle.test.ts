@@ -4,8 +4,10 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
+  closeSync,
   mkdirSync,
   mkdtempSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -22,6 +24,7 @@ import {
 import {
   type ForkHost,
   MAX_SCENE_FILE_BYTES,
+  openSessionFilesRoot,
   readSessionFileFrom,
 } from "../src/fork-test.ts";
 import { isObjectValue, isString } from "../src/runtime-value.ts";
@@ -247,52 +250,85 @@ test("a nested agent that installs a bundle scene later, in a turn, shows it too
 test("session files fold from FILES_ROOT, and symlinks, FIFOs, and oversized files are refused", () => {
   const root = mkdtempSync(join(tmpdir(), "q-scene-root-"));
   const outside = mkdtempSync(join(tmpdir(), "q-scene-out-"));
+  const files = openSessionFilesRoot(root);
   try {
     mkdirSync(join(root, "scene"));
     const body = "console.log('ok')\n";
     writeFileSync(join(root, "scene", "lib.js"), body);
     const sha = createHash("sha256").update(body).digest("hex");
-    const plain = readSessionFileFrom(root, "scene/lib.js", undefined);
+    const plain = readSessionFileFrom(files, "scene/lib.js", undefined);
     expect(plain && new TextDecoder().decode(plain)).toBe(body);
-    const pinned = readSessionFileFrom(root, "scene/lib.js", sha);
+    const pinned = readSessionFileFrom(files, "scene/lib.js", sha);
     expect(pinned && new TextDecoder().decode(pinned)).toBe(body);
     expect(
-      readSessionFileFrom(root, "scene/lib.js", "0".repeat(64)),
+      readSessionFileFrom(files, "scene/lib.js", "0".repeat(64)),
     ).toBeUndefined();
 
     writeFileSync(join(outside, "secret.txt"), "host secret");
     symlinkSync(join(outside, "secret.txt"), join(root, "scene", "leak.txt"));
     expect(
-      readSessionFileFrom(root, "scene/leak.txt", undefined),
+      readSessionFileFrom(files, "scene/leak.txt", undefined),
     ).toBeUndefined();
 
     symlinkSync(outside, join(root, "escape"));
     expect(
-      readSessionFileFrom(root, "escape/secret.txt", undefined),
+      readSessionFileFrom(files, "escape/secret.txt", undefined),
     ).toBeUndefined();
 
     const fifo = join(root, "scene", "pipe");
     const made = Bun.spawnSync(["mkfifo", fifo]);
     expect(made.exitCode).toBe(0);
     const started = Date.now();
-    expect(readSessionFileFrom(root, "scene/pipe", undefined)).toBeUndefined();
+    expect(readSessionFileFrom(files, "scene/pipe", undefined)).toBeUndefined();
     expect(Date.now() - started).toBeLessThan(1000);
 
     writeFileSync(join(root, "scene", "big.bin"), Buffer.alloc(64, 1));
     expect(
-      readSessionFileFrom(root, "scene/big.bin", undefined, 32),
+      readSessionFileFrom(files, "scene/big.bin", undefined, 32),
     ).toBeUndefined();
     expect(
-      readSessionFileFrom(root, "scene/big.bin", undefined, 64)?.byteLength,
+      readSessionFileFrom(files, "scene/big.bin", undefined, 64)?.byteLength,
     ).toBe(64);
     expect(MAX_SCENE_FILE_BYTES).toBe(16 * 1024 * 1024);
 
     expect(
-      readSessionFileFrom(root, "../secret.txt", undefined),
+      readSessionFileFrom(files, "../secret.txt", undefined),
     ).toBeUndefined();
-    expect(readSessionFileFrom(root, "/etc/passwd", undefined)).toBeUndefined();
+    expect(
+      readSessionFileFrom(files, "/etc/passwd", undefined),
+    ).toBeUndefined();
   } finally {
+    closeSync(files.fd);
     rmSync(root, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+// A scene uses the files directory that the host opened at creation, even if the same name is reused.
+test("a replaced scene files root is refused even when the file matches its hash", () => {
+  const dir = mkdtempSync(join(tmpdir(), "q-scene-root-"));
+  const root = join(dir, "files");
+  const moved = join(dir, "moved");
+  mkdirSync(root);
+  const files = openSessionFilesRoot(root);
+  try {
+    const body = "original file";
+    const sha = createHash("sha256").update(body).digest("hex");
+    writeFileSync(join(root, "sample.txt"), body);
+    expect(readSessionFileFrom(files, "sample.txt", sha)).toEqual(
+      new TextEncoder().encode(body),
+    );
+
+    renameSync(root, moved);
+    symlinkSync(moved, root);
+    expect(readSessionFileFrom(files, "sample.txt", sha)).toBeUndefined();
+
+    rmSync(root);
+    mkdirSync(root);
+    writeFileSync(join(root, "sample.txt"), body);
+    expect(readSessionFileFrom(files, "sample.txt", sha)).toBeUndefined();
+  } finally {
+    closeSync(files.fd);
+    rmSync(dir, { recursive: true, force: true });
   }
 });

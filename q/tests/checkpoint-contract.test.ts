@@ -1,5 +1,5 @@
 // Checkpoint contract (audit rows 6 and 15). Real Portal HTTP and Bun worker via the workspace fixture; no model.
-// Accept: save with the revision `tasks.load` reports under `checkpoint.revision`, and with the one `tasks.save` returned.
+// Accept: a missing name returns {found:false}. Save with the revision `tasks.load` reports under `checkpoint.revision`, and with the one `tasks.save` returned.
 // Reject: a missing/undefined or stale revision, with an error that NAMES the current revision. Revision checking is not loosened.
 // Also pins that the model-facing prompt and HELPERS.md describe the `{checkpoint:{revision}}` load shape.
 import { expect, test } from "bun:test";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { AgentClient } from "@portal-protocol/core/v1";
 import system from "../prompts/system.md" with { type: "text" };
 
-test("a stale or missing checkpoint revision is rejected with the current revision named", async () => {
+test("a missing checkpoint returns found:false, while invalid names and revisions still throw", async () => {
   const dir = await mkdtemp(join(tmpdir(), "q-checkpoint-"));
   const proc = Bun.spawn(
     [
@@ -30,7 +30,8 @@ test("a stale or missing checkpoint revision is rejected with the current revisi
     const run = async (code: string) =>
       JSON.parse((await chat.promptAndWait(code)).text).value;
     const out = await run(`
-   const r={};
+   const r={missing:await tasks.load({name:"audit"})};
+   try{await tasks.load({name:" "});r.invalid="accepted"}catch(e){r.invalid=e.message}
    r.first=await tasks.save({name:"audit",revision:0,objective:"Audit",pending:["a"]});
    const loaded=await tasks.load({name:"audit"});
    r.shape={top:Object.keys(loaded).sort(),topRevision:loaded.revision??null,nested:loaded.checkpoint.revision};
@@ -38,6 +39,8 @@ test("a stale or missing checkpoint revision is rejected with the current revisi
    for(const [k,rev] of [["undefined",loaded.revision],["stale",loaded.checkpoint.revision],["zero",0]]){try{await tasks.save({name:"audit",revision:rev,objective:"x"});r[k]="accepted"}catch(e){r[k]=e.message}}
    r.third=await tasks.save({name:"audit",revision:r.second.revision,objective:"Audit",status:"complete"});
    return r;`);
+    expect(out.missing).toEqual({ found: false });
+    expect(out.invalid).toContain("name must contain 1–120 characters");
     expect(out.first).toEqual({ name: "audit", revision: 1, status: "active" });
     expect(out["shape"]).toEqual({
       top: ["checkpoint", "untrusted", "warning"],

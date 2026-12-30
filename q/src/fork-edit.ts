@@ -1,4 +1,3 @@
-import { object } from "./wire.ts";
 // One-call helpers over a fork's unpacked folder: outline or list, search, read a line range, and apply an atomic patch.
 // Every output is bounded, so a typical edit is one lookup and one patch instead of many small reads.
 
@@ -6,16 +5,17 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
-import { isNumber, isString } from "./runtime-value.ts";
+import { limits } from "./config.ts";
+import { isNumber, isString, runtimeKind } from "./runtime-value.ts";
+import { object } from "./wire.ts";
 
 export const EDIT_LIMITS = {
   files: 150,
   matches: 30,
   outline: 80,
-  readLines: 300,
-  /** JSON-encoded characters of one read's text. Kept under `limits.resultInlineChars` (8,000) with room for the envelope, so a returned range reaches
-   * the model whole: at 16,000 a 300-line slice of a bundle was offloaded and the model saw a 1,200-char head and 800-char tail of it (chat 8b100bb4). */
-  readChars: 6_000,
+  readLines: 2_000,
+  /** UTF-8 bytes of numbered text before JSON escaping. */
+  readBytes: 50_000,
   lineChars: 200,
   /** Lines of context a search may ask for on each side of a match. */
   contextLines: 5,
@@ -25,6 +25,129 @@ export const EDIT_LIMITS = {
   fileBytes: 1_000_000,
   scanBytes: 1_000_000,
 };
+
+const editOptions = {
+  outline: {},
+  search: { path: "string", ignoreCase: "boolean", context: "number" },
+  read: { from: "number", to: "number", offset: "number" },
+  patch: {},
+};
+const editExamples =
+  'Use q.fork({action:"edit", read:"file", from:1, to:10, offset:0}), q.fork({action:"edit", search:"text", path:"folder", context:2, ignoreCase:false}), q.fork({action:"edit", outline:true}) (or outline:"file"), or q.fork({action:"edit", patch:{path:"file", find:"before", replace:"after"}}).';
+
+function listPreview(items: string[], limit: number) {
+  return (
+    items.slice(0, limit).join(", ") +
+    (items.length > limit ? `, … (${items.length - limit} more)` : "")
+  );
+}
+
+/** A rejected argument can include repair guidance. File and I/O errors pass through unchanged. */
+class InvalidLookupValue extends Error {
+  constructor(
+    readonly field: "path" | "offset",
+    readonly reason: string,
+  ) {
+    super(`${field} ${reason}`);
+  }
+}
+
+/** Summarize the supplied shape without echoing filenames, queries, patch contents or arbitrary nested data. */
+function editArgumentPreview(key: string, value: JsonValue | undefined) {
+  if (Array.isArray(value)) return `array[${value.length}]`;
+  if (value === null) return "null";
+  if (isString(value)) return "string [redacted]";
+  if (["from", "to", "offset", "context"].includes(key) && isNumber(value))
+    return String(value);
+  const kind = runtimeKind(value);
+  return kind === "boolean" ? String(value) : kind;
+}
+
+/** Convert edit aliases to one operation before any directory access. Mixing lookup and patch fields is an error. */
+export function editArguments(args: JsonObject) {
+  const modes = Object.entries(editOptions).filter(
+    ([key]) => args[key] !== undefined,
+  );
+  const shorthand = !modes.length && args.path !== undefined;
+  const [mode, fields] = modes[0] ?? ["read", editOptions.read];
+  const value = args[mode];
+  const options = new Map(Object.entries(fields));
+  const nested =
+    (mode === "read" || mode === "search") && object(value) ? value : undefined;
+  const primaryKey = mode === "read" ? "path" : "text";
+  const primary = nested ? nested[primaryKey] : shorthand ? args.path : value;
+  const issues: string[] = [];
+  const supplied: string[] = ["action: edit"];
+  const primaryField = nested
+    ? `${mode}.${primaryKey}`
+    : shorthand
+      ? "path"
+      : mode;
+  const normalized: JsonObject = { [mode]: primary };
+  if (modes.length !== 1 && !shorthand)
+    issues.push(
+      `edit takes exactly one of outline, search, read or patch (got ${modes.map(([key]) => key).join(", ") || "none"})`,
+    );
+  if (mode === "read" && !isString(primary))
+    issues.push(`${primaryField} must be a file path string`);
+  if (
+    mode === "search" &&
+    (!isString(primary) || !primary || primary.length > 200)
+  )
+    issues.push(`${primaryField} must contain 1–200 characters`);
+  if (mode === "outline" && primary !== true && !isString(primary))
+    issues.push("outline must be true or a file path string");
+  if (mode === "patch" && !object(primary) && !Array.isArray(primary))
+    issues.push("patch must be an edit object or an array of edit objects");
+
+  for (const [source, prefix] of [
+    [args, ""],
+    [nested ?? {}, `${mode}.`],
+  ] as const) {
+    for (const [index, [key, fieldValue]] of Object.entries(source).entries()) {
+      if (!prefix && key === "action") continue;
+      const field =
+        prefix +
+        (/^[a-zA-Z][a-zA-Z0-9_-]{0,23}$/.test(key)
+          ? key
+          : `[redacted field ${index + 1}]`);
+      supplied.push(`${field}: ${editArgumentPreview(key, fieldValue)}`);
+      if (
+        prefix
+          ? key === primaryKey
+          : Object.hasOwn(editOptions, key) || (shorthand && key === "path")
+      )
+        continue;
+      const expected = options.get(key);
+      if (expected === undefined) {
+        issues.push(`${field} is not an option for ${mode}`);
+        continue;
+      }
+      if (runtimeKind(fieldValue) !== expected)
+        issues.push(`${field} must be a ${expected}`);
+      if (prefix && Object.hasOwn(args, key))
+        issues.push(`${field} conflicts with ${key}`);
+      normalized[key] = fieldValue;
+    }
+  }
+  const diagnostic = (problems: string[]) =>
+    Error(
+      `${listPreview(problems, 12)}. Arguments supplied: ${listPreview(supplied, 16)}. ${editExamples}`,
+    );
+  if (issues.length) throw diagnostic(issues);
+  function explainLookupError(error: Error): never {
+    if (!(error instanceof InvalidLookupValue)) throw error;
+    const field =
+      error.field === "path"
+        ? primaryField
+        : nested && Object.hasOwn(nested, "offset")
+          ? "read.offset"
+          : "offset";
+    throw diagnostic([`${field} ${error.reason}`]);
+  }
+  return { mode, args: normalized, explainLookupError };
+}
+
 const SKIP = /^(?:node_modules|\.git)(?:\/|$)/;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const isText = (b: Uint8Array) => !b.subarray(0, 4096).includes(0);
@@ -32,17 +155,18 @@ const isText = (b: Uint8Array) => !b.subarray(0, 4096).includes(0);
 /** A path inside the folder: relative, no `..`, not under node_modules or .git, and not leaving the folder through a symlink. */
 export function safePath(dir: string, rel: JsonValue | undefined): string {
   if (!isString(rel) || !rel || rel.length > 300 || rel.includes("\0"))
-    throw Error("path must be a relative file path");
+    throw new InvalidLookupValue("path", "must be a relative file path");
   const norm = rel.replace(/\\/g, "/");
   if (
     norm.startsWith("/") ||
     /^[a-zA-Z]:/.test(norm) ||
     norm.split("/").some((s) => s === "..")
   )
-    throw Error(`path "${clip(rel, 80)}" must stay inside the fork folder`);
+    throw new InvalidLookupValue("path", "must stay inside the fork folder");
   if (SKIP.test(norm.replace(/^\.\//, "")))
-    throw Error(
-      `path "${clip(rel, 80)}" is under node_modules or .git, which are not edited`,
+    throw new InvalidLookupValue(
+      "path",
+      "is under node_modules or .git, which are not edited",
     );
   const abs = resolve(dir, norm);
   const root = realpathSync(dir);
@@ -242,49 +366,117 @@ export async function search(
     };
   return record;
 }
-/** A line range of one text file (at most 300 lines and 6,000 JSON-encoded characters per call). */
+const splitsCodePoint = (line: string, at: number) =>
+  line.charCodeAt(at - 1) >= 0xd800 &&
+  line.charCodeAt(at - 1) <= 0xdbff &&
+  line.charCodeAt(at) >= 0xdc00 &&
+  line.charCodeAt(at) <= 0xdfff;
+
+/** A numbered range of up to 2,000 lines and 50 KB of UTF-8 text. Its serialized reply also fits under the bridge limit. */
 export async function read(
   dir: string,
   path: JsonValue | undefined,
   from?: JsonValue | undefined,
   to?: JsonValue | undefined,
+  offset?: JsonValue | undefined,
+  envelope: JsonObject = {},
 ): Promise<JsonObject> {
   const abs = safePath(dir, path);
   if (!existsSync(abs)) throw Error(`No file ${String(path)} in the fork`);
-  const lines = (await readText(abs, String(path))).split("\n");
+  const bytes = await readFile(abs);
+  if (!isText(bytes)) throw Error(`${String(path)} is a binary file`);
+  const lines = new TextDecoder("utf-8", { ignoreBOM: true })
+    .decode(bytes)
+    .split("\n");
   const a = isNumber(from) && from >= 1 ? Math.floor(from) : 1;
-  let b =
-    isNumber(to) && to >= a ? Math.floor(to) : a + EDIT_LIMITS.readLines - 1;
-  b = Math.min(b, a + EDIT_LIMITS.readLines - 1, lines.length);
-  const out: string[] = [];
-  let chars = 0,
-    last = a - 1;
-  for (let i = a; i <= b; i++) {
-    const l = `${i}: ${lines[i - 1]}`;
-    // Count the line as the result carries it: JSON-escaped, plus its escaped "\n" (2 chars) in place of the quotes.
-    const size = JSON.stringify(l).length;
-    if (chars + size > EDIT_LIMITS.readChars && out.length > 0) break;
-    out.push(l);
-    chars += size;
-    last = i;
-  }
-  const record = {
+  const requestedTo = isNumber(to) && to >= a ? Math.floor(to) : undefined;
+  const b = Math.min(
+    requestedTo ?? Infinity,
+    a + EDIT_LIMITS.readLines - 1,
+    lines.length,
+  );
+  const start = offset === undefined ? 0 : offset;
+  const first = lines[a - 1] ?? "";
+  if (
+    !isNumber(start) ||
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    start > first.length ||
+    splitsCodePoint(first, start)
+  )
+    throw new InvalidLookupValue(
+      "offset",
+      "must be a UTF-16 offset at a character boundary on the from line",
+    );
+  const note =
+    lines.length > EDIT_LIMITS.largeFileLines
+      ? `${String(path)} has ${lines.length} lines: use search to find distinctive anchors before paging; read around the hit (from/to), then patch with find/replace.`
+      : undefined;
+  const base = {
     path: String(path),
     from: a,
-    to: last,
+    ...(start > 0 && { offset: start }),
     totalLines: lines.length,
-    text: out.join("\n"),
+    ...envelope,
   };
-  if (last >= lines.length) return record;
-  // Paging (no `to`, or a range cut by the caps), not a focused read around an anchor, gets the note.
-  const paging = !isNumber(to) || last < Math.floor(to);
-  if (paging && lines.length > EDIT_LIMITS.largeFileLines)
-    return {
-      ...record,
-      nextFrom: last + 1,
-      note: `${String(path)} has ${lines.length} lines: do not page through it. search for a distinctive literal (context:3 shows nearby lines), read only around that line (from/to), then patch with find/replace.`,
-    };
-  return { ...record, nextFrom: last + 1 };
+  // Reserve the largest metadata for this page before counting the text: a paging note and both cursor coordinates may be needed.
+  const overhead = Buffer.byteLength(
+    JSON.stringify({
+      ...base,
+      to: lines.length,
+      text: "",
+      nextFrom: lines.length,
+      nextOffset: bytes.length,
+      note,
+    }),
+  );
+  const out: string[] = [];
+  let textBytes = 0,
+    jsonBytes = overhead,
+    last = a - 1,
+    nextOffset = 0;
+  for (let i = a; i <= b; i++) {
+    const line = lines[i - 1];
+    const at = i === a ? start : 0;
+    const prefix = `${out.length ? "\n" : ""}${i}: `;
+    const fits = (chunk: string) =>
+      textBytes + Buffer.byteLength(chunk) <= EDIT_LIMITS.readBytes &&
+      jsonBytes + Buffer.byteLength(JSON.stringify(chunk)) - 2 <=
+        limits.resultBytes;
+    let end = line.length;
+    let chunk = prefix + line.slice(at);
+    if (!fits(chunk)) {
+      let low = at,
+        high = end;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (fits(prefix + line.slice(at, middle))) low = middle;
+        else high = middle - 1;
+      }
+      end = splitsCodePoint(line, low) ? low - 1 : low;
+      if (end === at && (end < line.length || !fits(prefix))) break;
+      chunk = prefix + line.slice(at, end);
+    }
+    out.push(chunk);
+    last = i;
+    if (end < line.length) {
+      nextOffset = end;
+      break;
+    }
+    textBytes += Buffer.byteLength(chunk);
+    jsonBytes += Buffer.byteLength(JSON.stringify(chunk)) - 2;
+  }
+  const record = { ...base, to: last, text: out.join("") };
+  if (!nextOffset && last >= lines.length) return record;
+  return {
+    ...record,
+    nextFrom: nextOffset ? last : last + 1,
+    ...(nextOffset > 0 && { nextOffset }),
+    ...(note &&
+      (requestedTo === undefined || last < requestedTo || nextOffset > 0) && {
+        note,
+      }),
+  };
 }
 /** One place a find text matches: character offsets in the file, end exclusive. */
 interface Span {

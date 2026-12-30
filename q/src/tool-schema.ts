@@ -459,7 +459,7 @@ function check(
   return out.length === before;
 }
 
-/** Problems with \`args\` for a tool's inputSchema; empty when acceptable or when the schema cannot be judged. */
+/** Problems with `args` for a tool's inputSchema; empty when acceptable or when the schema cannot be judged. */
 export function validateArgs(
   schema: JsonValue | undefined,
   args: JsonValue | undefined,

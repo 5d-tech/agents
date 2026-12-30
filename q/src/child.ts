@@ -227,21 +227,11 @@ function toolBindings() {
     const o = object(options) ? options : {};
     return call(
       "tool_search",
-      (() => {
-        type RecordFields = {
-          detail?: JsonValue | undefined;
-          limit?: JsonValue | undefined;
-          query: string;
-        };
-        const record: RecordFields = { query };
-        if (o.limit !== undefined) {
-          record.limit = o.limit;
-        }
-        if (o.detail !== undefined) {
-          record.detail = o.detail;
-        }
-        return record;
-      })(),
+      {
+        query,
+        ...(o.limit !== undefined && { limit: o.limit }),
+        ...(o.detail !== undefined && { detail: o.detail }),
+      },
       "saved_result",
     );
   };

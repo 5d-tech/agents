@@ -3,6 +3,7 @@ import type { FixtureValue } from "./wire-fixture.ts";
 
 // The fork edit workflow: the unpacked folder lives for the chat (not the turn), one `edit` call looks things up or patches, and a plain save
 // publishes no .axe (only review, snapshot:true or a save above the audit limit do) yet stays restorable after a restart. Real Portal, pack/unpack and files.
+// FORKING.md edit and inspection contracts: shorthand and nested lookups work; unsafe paths, conflicting modes and missing inspection targets fail.
 
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
@@ -284,6 +285,120 @@ test("edit: one call outlines, searches, reads a range and applies a patch, and 
     await f.close();
   }
 }, 60000);
+
+test("fork lookup aliases respect search options and reject ambiguous edits with bounded diagnostics", async () => {
+  const f = await fixture();
+  try {
+    const inspect = await f.run(act({ action: "inspect" }));
+    expect(inspect.error).toContain('q.fork({action:"inspect", agent:');
+    expect(inspect.error).toContain('q.fork({action:"review"})');
+    expect(
+      (await f.run(act({ action: "edit", path: "app.ts" }))).error,
+    ).toContain("Start a separate fork first");
+    await f.run(act({ action: "start", name: "Aliases" }));
+    const lookup = await f.run(
+      act({
+        action: "edit",
+        search: { text: "Be brief", path: "prompts/", context: 1 },
+        ignoreCase: false,
+      }),
+    );
+    expect(lookup.result.matches).toEqual([
+      {
+        path: "prompts/system.md",
+        line: 2,
+        text: "Be brief.",
+        before: ["# Role"],
+        after: ["## Rules"],
+      },
+      {
+        path: "prompts/system.md",
+        line: 5,
+        text: "Be brief.",
+        before: ["Never guess."],
+        after: [""],
+      },
+    ]);
+    const pathOnly = await f.run(act({ action: "edit", path: "app.ts" }));
+    expect(pathOnly.result.text).toContain("1: export const x = 1;");
+    const outside = await f.run(
+      act({ action: "edit", read: { path: "../other.txt" } }),
+    );
+    expect(outside.error).toContain("must stay inside the fork folder");
+    const sensitive = "private text/".repeat(1_000);
+    const malformed = await f.run(
+      act({
+        action: "edit",
+        read: { path: "app.ts", from: "1", to: 2, typo: sensitive },
+        to: 3,
+        offset: false,
+        replace: sensitive,
+      }),
+    );
+    expect(malformed.error).toContain("read.from must be a number");
+    expect(malformed.error).toContain("read.to conflicts with to");
+    expect(malformed.error).toContain("read.typo");
+    expect(malformed.error).toContain("offset must be a number");
+    expect(malformed.error).toContain("replace");
+    expect(malformed.error).toContain("supplied");
+    expect(malformed.error).toContain("to: 3");
+    expect(malformed.error).toContain('read:"file"');
+    expect(malformed.error).not.toContain("app.ts");
+    expect(malformed.error).not.toContain("private text");
+    expect(malformed.error.length).toBeLessThan(1600);
+    const invalid: JsonObject[] = [
+      { path: "app.ts", from: 1, to: 1, replace: "unexpected write" },
+      { path: "app.ts", content: "unexpected write" },
+      { path: "app.ts", delete: true },
+      {
+        read: "app.ts",
+        patch: { path: "app.ts", content: "unexpected write" },
+      },
+      { search: { text: "x", path: "app.ts" }, path: "prompts/" },
+    ];
+    for (const args of invalid) {
+      const out = await f.run(act({ action: "edit", ...args }));
+      expect(out.error).toContain('q.fork({action:"edit"');
+    }
+    const unchanged = await f.run(
+      act({ action: "edit", read: "app.ts", from: 1, to: 1 }),
+    );
+    expect(unchanged.result.text).toBe("1: export const x = 1;");
+  } finally {
+    await f.close();
+  }
+}, 30_000);
+
+test("invalid file paths and offsets explain the supplied fields while file failures stay distinct", async () => {
+  const f = await fixture();
+  try {
+    await f.run(act({ action: "start", name: "Lookup errors" }));
+    // Value checks used to lose the nested field name and the safe correction.
+    const invalid: [JsonObject, string][] = [
+      [{ read: { path: "" } }, "read.path must be a relative file path"],
+      [{ path: "../private.txt" }, "path must stay inside the fork folder"],
+      [
+        { outline: ".git/private.txt" },
+        "outline is under node_modules or .git",
+      ],
+      [{ read: { path: "app.ts", offset: -1 } }, "read.offset must be"],
+      [{ read: "app.ts", offset: 999 }, "offset must be"],
+    ];
+    for (const [args, reason] of invalid) {
+      const { error } = await f.run(act({ action: "edit", ...args }));
+      expect(error).toContain(reason);
+      expect(error).toContain("Arguments supplied:");
+      expect(error).toContain('q.fork({action:"edit"');
+      expect(error).not.toContain("private.txt");
+      expect(error).not.toContain("app.ts");
+    }
+    const missing = await f.run(act({ action: "edit", path: "missing.ts" }));
+    expect(missing.error).toContain("No file missing.ts in the fork");
+    expect(missing.error).not.toContain("Arguments supplied:");
+  } finally {
+    await f.close();
+  }
+}, 30_000);
 
 test("edit patches are atomic and refuse ambiguous matches and paths outside the folder", async () => {
   const f = await fixture();

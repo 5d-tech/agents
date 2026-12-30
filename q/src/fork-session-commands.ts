@@ -166,7 +166,12 @@ export async function runForkSessionCommand(
     } else if (piece) {
       // A file piece starts no fork turn. The window learns the stored file's path from the status that follows the last piece.
       try {
-        const out = await sessions.addFilePiece(sessionId, piece, chat);
+        const out = await sessions.addFilePiece(
+          sessionId,
+          piece,
+          chat,
+          ctx.signal,
+        );
         if (out.file)
           sessions.announce(sessionId, chat, {
             upload: { uploadId: piece.uploadId, ...out.file },
@@ -181,7 +186,8 @@ export async function runForkSessionCommand(
         });
       }
     } else if (name === FORK_SESSION_REMOVE_FILE) {
-      if (removeUpload) sessions.cancelUpload(sessionId, removeUpload, chat);
+      if (removeUpload)
+        await sessions.cancelUpload(sessionId, removeUpload, chat);
       else await sessions.removeFile(sessionId, removePath, chat);
     } else if (name === FORK_SESSION_ADD_BUDGET) {
       try {

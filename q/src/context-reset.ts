@@ -1,4 +1,3 @@
-import { object } from "./wire.ts";
 // A user-confirmed context reset. Q proposes it with q.context({action:"reset",plan}); only the user's yes in the very next message applies it, at the
 // start of that turn and with no model call: every earlier turn becomes covered by a pointer brief built here (plan file, latest checkpoint, audit
 // log), committed as an ordinary chained `workingBrief` record (see `commitReset` in turn-memory.ts), so a restart rebuilds it. Original turns, their
@@ -9,6 +8,7 @@ import { promptIsFromUser, turnOrder } from "./fork.ts";
 import { localRecords, recordLocal } from "./local-records.ts";
 import { isNumber, isString } from "./runtime-value.ts";
 import type { MemorySources, WorkingBrief } from "./turn-memory.ts";
+import { object } from "./wire.ts";
 
 export interface ResetInfo {
   plan: string;

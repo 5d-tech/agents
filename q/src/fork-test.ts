@@ -7,6 +7,7 @@ import {
   closeSync,
   constants,
   fstatSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -108,7 +109,10 @@ export interface ModelPrice {
 }
 
 /**
- * Pinned prices, USD per million tokens. Source: the bundled claude-api skill (Dec 1 2026, its "Current Models (cached
+ * Pinned prices, USD per million tokens.
+ * - Gemini 4 Neon: Google's Gemini API pricing page, paid tier (https://ai.google.dev/gemini-api/docs/pricing, read Dec 29 2026):
+ *   $3 in / $15 out (thinking included), cached input $0.15. Its caching is implicit, with no write premium, so writes cost plain input ($3).
+ * Sonnet and Haiku come from the bundled claude-api skill (Dec 1 2026, its "Current Models (cached
  * 2026-11-03)" table and shared/models.md, shared/prompt-caching.md "Economics"):
  * - Sonnet 5.5: $2 in / $10 out, cache reads $0.10 (0.05x), 5-minute cache writes 1.25x = $2.50.
  * - Haiku 5.5: $0.10 in / $0.50 out up to 100K prompt tokens, $0.50 / $2.50 above. The skill gives no cache-read
@@ -117,6 +121,12 @@ export interface ModelPrice {
  * Keys are normalized model ids (see `normalizeModelId`). Whoever bumps Q's model recommendations in agent.json owns this table.
  */
 export const MODEL_PRICES = {
+  "gemini-4-neon": {
+    input: 3,
+    output: 15,
+    cacheRead: 0.15,
+    cacheWrite: 3,
+  },
   "claude-sonnet-5-5": {
     input: 2,
     output: 10,
@@ -135,15 +145,15 @@ export const MODEL_PRICES = {
 
 /** What each agent.json alias is recommended to be (agent.json `runtime.model.*.recommended`). Used only when the response names no priceable model. */
 export const ALIAS_MODELS = {
-  default: "claude-sonnet-5-5",
+  default: "gemini-4-neon",
   memory: "claude-haiku-5-5",
 } satisfies Readonly<Record<string, string>>;
 
-/** `anthropic/claude-sonnet-5.5` and `claude-sonnet-5-5-20261001` both become `claude-sonnet-5-5`. */
+/** `anthropic/claude-sonnet-5.5` and `claude-sonnet-5-5-20261001` both become `claude-sonnet-5-5`; `google/gemini-4-neon` becomes `gemini-4-neon`. */
 export function normalizeModelId(id: string): string {
   return id
     .toLowerCase()
-    .replace(/^anthropic\//u, "")
+    .replace(/^(?:anthropic|google)\//u, "")
     .replace(/\./gu, "-")
     .replace(/-\d{8}$/u, "");
 }
@@ -432,32 +442,26 @@ export async function runForkTest(
     stop.abort();
   };
 
-  const host = ForkHost.create(
-    (() => {
-      let withScratch: { scratch: Scratch } | undefined;
-      if (options.scratch) withScratch = { scratch: options.scratch };
-      return {
-        ...withScratch,
-        forkDir,
-        budgetUsd,
-        model,
-        prices,
-        aliasModels,
-        modelLimits: options.modelLimits,
-        startupTimeoutMs,
-        bun: options.bun,
-        isolation: options.isolation,
-        target: options.target,
-        targetIsolation: options.targetIsolation,
-        detached: options.detached,
-        lifeline: options.lifeline,
-        retain: options.retain,
-        onScene: options.onScene,
-        onEvent: options.onEvent,
-        onHalt: (reason) => halt(reason),
-      };
-    })(),
-  );
+  const host = ForkHost.create({
+    ...(options.scratch && { scratch: options.scratch }),
+    forkDir,
+    budgetUsd,
+    model,
+    prices,
+    aliasModels,
+    modelLimits: options.modelLimits,
+    startupTimeoutMs,
+    bun: options.bun,
+    isolation: options.isolation,
+    target: options.target,
+    targetIsolation: options.targetIsolation,
+    detached: options.detached,
+    lifeline: options.lifeline,
+    retain: options.retain,
+    onScene: options.onScene,
+    onEvent: options.onEvent,
+    onHalt: (reason) => halt(reason),
+  });
   let stats = host.proxy.snapshot();
 
   const promptResults: ForkTestPromptResult[] = prompts.map((p) => ({
@@ -489,7 +493,7 @@ export async function runForkTest(
   else options.signal?.addEventListener("abort", onAbort, { once: true });
 
   try {
-    await host.launch();
+    await host.launch(stop.signal);
     hook(() => options.onLaunch?.(host.pid));
     const driver = (async () => {
       // Readiness, session, opening turn: false when a stop arrived before the fork was ready.
@@ -554,9 +558,10 @@ export async function runForkTest(
       await host.proxy.waitIdle(until - Date.now());
     }
   } catch (error) {
-    errorMessage = (
-      error instanceof Error ? error.message : String(error)
-    ).slice(0, 1000);
+    if (!stop.signal.aborted || error !== stop.signal.reason)
+      errorMessage = (
+        error instanceof Error ? error.message : String(error)
+      ).slice(0, 1000);
   } finally {
     finishing = true;
     clearTimeout(deadline);
@@ -693,31 +698,19 @@ export class ForkHost {
           }),
         )
       : options.modelLimits;
-    const proxy = startModelProxy(
-      (() => {
-        const record = {
-          token,
-          upstreamUrl: options.model.completionsUrl,
-          upstreamBearer: options.model.bearer,
-          budgetUsd: options.budgetUsd,
-          prices: options.prices ?? MODEL_PRICES,
-          aliasModels: models
-            ? models.aliasModels
-            : (options.aliasModels ?? ALIAS_MODELS),
-        };
-        let withUpstreamAliases:
-          | { upstreamAliases: Record<string, string> }
-          | undefined;
-        if (models)
-          withUpstreamAliases = { upstreamAliases: models.upstreamAliases };
-        return {
-          ...record,
-          ...withUpstreamAliases,
-          modelLimits,
-          halt: (reason) => options.onHalt(reason),
-        };
-      })(),
-    );
+    const proxy = startModelProxy({
+      token,
+      upstreamUrl: options.model.completionsUrl,
+      upstreamBearer: options.model.bearer,
+      budgetUsd: options.budgetUsd,
+      prices: options.prices ?? MODEL_PRICES,
+      aliasModels: models
+        ? models.aliasModels
+        : (options.aliasModels ?? ALIAS_MODELS),
+      ...(models && { upstreamAliases: models.upstreamAliases }),
+      modelLimits,
+      halt: (reason) => options.onHalt(reason),
+    });
     const runtime = options.relay
       ? startRuntimeRelay({
           ...options.relay,
@@ -734,19 +727,21 @@ export class ForkHost {
     } catch {}
   }
   /** Spawn the child: isolated when a PID namespace is available, minimal environment, no connector or credential. */
-  async launch(): Promise<void> {
+  async launch(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
     const options = this.options;
-    if (options.target) return this.launchTarget(options.target);
+    if (options.target) return this.launchTarget(options.target, signal);
     this.port = await freePort();
     this.plan = await (options.isolation ?? detectForkIsolation)();
+    signal?.throwIfAborted();
     const argv = [options.bun ?? "bun"];
     if (options.lifeline) {
       writeFileSync(join(options.forkDir, LIFELINE_FILE), LIFELINE_SOURCE);
       argv.push("--preload", `./${LIFELINE_FILE}`);
     }
     const filesRoot = this.makeFilesRoot();
-    this.filesRootDir = filesRoot;
     const tmpDir = await this.lease("q-tmp");
+    signal?.throwIfAborted();
     // The child is long-lived: the shared Bun install cache is held for as long as it runs, so eviction cannot take it from under its installs.
     const cacheHold = (this.options.scratch ?? sharedScratch()).holdShared(
       "bun-install-cache",
@@ -789,12 +784,13 @@ export class ForkHost {
   private makeFilesRoot(): string {
     const dir = mkdtempSync(join(this.options.forkDir, FORK_TEST_FILES_PREFIX));
     this.tempDirs.push(dir);
+    this.filesRoot = openSessionFilesRoot(dir);
     return dir;
   }
   private bridges: Bridge[] = [];
   private tempDirs: string[] = [];
-  /** The child's `FILES_ROOT`: a scene bundle's files sent as `files:` references are read from here. */
-  private filesRootDir = "";
+  /** Pin the original `FILES_ROOT` while the child can modify its directory tree. */
+  private filesRoot?: SessionFilesRoot;
   /** Folders leased from the scratch (control, socket and the child's TMPDIR): released when the host closes, after its child is stopped. */
   private leases: Lease[] = [];
   /** Holds on shared folders (the Bun install cache) kept for the child's life. */
@@ -816,11 +812,15 @@ export class ForkHost {
    * read-only, home is a tmpfs, and a manifest with `network: "none"` gets no network but two forwarded loopback ports and its portal.
    * Refuses (throws `TargetRefused`, spawns nothing) where the sandbox cannot be set up, or the network the manifest asks for is not allowed.
    */
-  private async launchTarget(target: TargetLaunch): Promise<void> {
+  private async launchTarget(
+    target: TargetLaunch,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const options = this.options;
     const plan = await (
       options.targetIsolation ?? detectThirdPartyForkIsolation
     )();
+    signal?.throwIfAborted();
     if (plan.isolation !== "namespace")
       throw new TargetRefused(
         "isolation",
@@ -884,17 +884,14 @@ export class ForkHost {
       if (unshare && !ctlDir) {
         ctlDir = await this.lease("q-ctl");
       }
-      const spec = (() => {
-        const record = {
-          testDir: dir,
-          command,
-          cutNetwork: cut,
-          extraReadOnly,
-          ...extra,
-        };
-        if (ctlDir) return { ...record, ctlDir };
-        return record;
-      })();
+      const spec = {
+        testDir: dir,
+        command,
+        cutNetwork: cut,
+        extraReadOnly,
+        ...extra,
+        ...(ctlDir && { ctlDir }),
+      };
       prepareThirdPartyControl(plan, spec);
       return wrapThirdParty(plan, spec);
     };
@@ -911,8 +908,10 @@ export class ForkHost {
           );
         this.setupReused = true;
       } else {
+        const setup = await wrap(target.setupArgv);
+        signal?.throwIfAborted();
         await this.runSetup(
-          await wrap(target.setupArgv),
+          setup,
           dir,
           { PATH: path, HOME: THIRD_PARTY_HOME },
           target.setupTimeoutMs ?? 120_000,
@@ -920,9 +919,9 @@ export class ForkHost {
         await target.setupCache?.store(dir).catch(() => {});
       }
     }
+    signal?.throwIfAborted();
     // After setup (so a cached setup output never holds it): the child's session-files folder, inside the test directory, the only writable host path.
     filesRoot = this.makeFilesRoot();
-    this.filesRootDir = filesRoot;
     if (unshare && !(await handOver(UNSHARE_UID, filesRoot)))
       throw new TargetRefused(
         "isolation",
@@ -985,6 +984,7 @@ export class ForkHost {
         `http://127.0.0.1:${this.runtime.port}`,
       );
     }
+    signal?.throwIfAborted();
     // `lifeline` is not used: bwrap's --die-with-parent (unshare: --kill-child) ends the sandbox when Q dies.
     const proc = Bun.spawn(argv, {
       cwd: dir,
@@ -1035,15 +1035,53 @@ export class ForkHost {
     path: string,
     sha256: string | undefined,
   ): Uint8Array | undefined {
-    if (!this.filesRootDir) return undefined;
-    return readSessionFileFrom(this.filesRootDir, path, sha256);
+    if (!this.filesRoot) return undefined;
+    return readSessionFileFrom(this.filesRoot, path, sha256);
   }
 
-  /** One version of a file the fork published to its session (`fileAdded`), read through its own Portal file route. */
-  async readFile(path: string, sha256: string): Promise<ArrayBuffer> {
+  /** Read one file through Portal, with a byte budget already checked by the copy queue. */
+  async readFile(
+    path: string,
+    sha256: string,
+    size: number,
+  ): Promise<Uint8Array> {
     if (!this.session) throw new Error("the fork has no open session");
-    const response = await this.session.readFile(path, { sha256 });
-    return response.arrayBuffer();
+    // The SDK builds the versioned URL. Fetch here to abort both the request and the body on timeout.
+    const response = await fetch(this.session.fileUrl(path, sha256), {
+      headers: { authorization: `Bearer ${this.token}` },
+      signal: AbortSignal.timeout(30_000),
+      redirect: "error",
+    });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      throw new Error(`the fork's file route answered HTTP ${response.status}`);
+    }
+
+    const bytes = new Uint8Array(size);
+    const reader = response.body?.getReader();
+    let received = 0;
+    try {
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.byteLength > size - received)
+            throw new Error(`the download exceeded its declared ${size} bytes`);
+          bytes.set(value, received);
+          received += value.byteLength;
+        }
+      }
+    } finally {
+      if (reader) {
+        void reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    }
+    if (received !== size)
+      throw new Error(`the download was ${received} bytes, expected ${size}`);
+    if (createHash("sha256").update(bytes).digest("hex") !== sha256)
+      throw new Error("the download did not match its SHA-256");
+    return bytes;
   }
   /** Wait for the portal, open a session, record events, and let the opening turn finish. False when `stopped()` turned true before the fork was ready. Throws when the fork exits or never answers. */
   async connect(stopped: () => boolean): Promise<boolean> {
@@ -1074,23 +1112,41 @@ export class ForkHost {
         );
       await Bun.sleep(100);
     }
-    const client = new AgentClient({ baseUrl: base, bearerToken: this.token });
+    if (stopped()) return false;
+    // Portal can start the opening turn on the session POST. Its client probes the root first,
+    // so check again at dispatch in case a stop arrived while the probe was in flight.
+    const client = new AgentClient({
+      baseUrl: base,
+      bearerToken: this.token,
+      fetch: Object.assign(
+        async (...args: Parameters<typeof fetch>) => {
+          if (!this.session && stopped())
+            throw new Error("Fork stopped during startup");
+          return fetch(...args);
+        },
+        { preconnect: fetch.preconnect },
+      ),
+    });
     // Every wait below shares the startup deadline, so a fork that answers the probe but never serves a session fails in seconds, naming the step.
     const left = () => Math.max(1, readyBy - Date.now());
     const session = await boundedWait(
       "opening a session with the fork",
       client.createSession(),
       left(),
-    );
+    ).catch((error) => {
+      if (stopped()) return undefined;
+      throw error;
+    });
+    if (!session || stopped()) return false;
     this.session = session;
-    // Subscribe before connecting: the opening turn and its setScene happen on connect.
+    // Subscribe before connecting to receive the opening turn and its scene.
     session.onEvent((event) => this.record(event));
     await boundedWait(
       "connecting to the fork's session",
       session.connect(),
       left(),
     );
-    // The fork starts its own opening turn on connect. Let it finish so the first prompt does not collide with it.
+    // Let the opening turn finish so the first prompt does not collide with it.
     await Bun.sleep(300);
     while (this.turnsOpen > 0 && !stopped()) {
       if (Date.now() > readyBy)
@@ -1180,6 +1236,10 @@ export class ForkHost {
       // Holds and leases first, and no removal may throw past this point: close never throws, and a stuck folder must not leave the holds and leases behind.
       for (const release of this.holds) release();
       await Promise.all(this.leases.map((l) => l.release().catch(() => false)));
+      if (this.filesRoot) {
+        closeFileDescriptor(this.filesRoot.fd);
+        this.filesRoot = undefined;
+      }
       for (const dir of this.tempDirs) {
         try {
           rmSync(dir, { recursive: true, force: true });
@@ -1196,13 +1256,32 @@ export class ForkHost {
 /** Largest session file folded into a nested scene bundle. */
 export const MAX_SCENE_FILE_BYTES = 16 * 1024 * 1024;
 
+type SessionFilesRoot = Readonly<{ path: string; fd: number }>;
+
+/** Open the child's newly created files directory before launch. The caller owns the descriptor. */
+export function openSessionFilesRoot(path: string): SessionFilesRoot {
+  return {
+    path,
+    fd: openSync(
+      path,
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+    ),
+  };
+}
+
+function closeFileDescriptor(fd: number): void {
+  try {
+    closeSync(fd);
+  } catch {}
+}
+
 /**
- * Read one session file under `filesRoot` without following symlinks or blocking on a FIFO.
+ * Read one session file under the original `filesRoot` without following symlinks or blocking on a FIFO.
  * Each folder is opened relative to the folder already opened, so a folder swapped for a symlink mid-read cannot lead outside the root.
- * Returns undefined when the path is unsafe, missing, not a regular file, over the byte cap, or not the pinned hash.
+ * Returns undefined when the root was replaced or the file is unsafe, missing, not regular, over the byte cap, or does not match the pinned hash.
  */
 export function readSessionFileFrom(
-  filesRoot: string,
+  filesRoot: SessionFilesRoot,
   path: string,
   sha256: string | undefined,
   maxBytes = MAX_SCENE_FILE_BYTES,
@@ -1217,30 +1296,28 @@ export function readSessionFileFrom(
     return undefined;
   const dirs: number[] = [];
   let fd: number | undefined;
-  const close = (d: number) => {
-    try {
-      closeSync(d);
-    } catch {}
-  };
   try {
+    const current = lstatSync(filesRoot.path, { bigint: true });
+    const original = fstatSync(filesRoot.fd, { bigint: true });
+    if (
+      !current.isDirectory() ||
+      current.dev !== original.dev ||
+      current.ino !== original.ino
+    )
+      return undefined;
     const segments = path.split("/");
-    dirs.push(
-      openSync(
-        realpathSync(filesRoot),
-        constants.O_RDONLY | constants.O_DIRECTORY,
-      ),
-    );
-    for (const seg of segments.slice(0, -1))
-      dirs.push(
-        openSync(
-          `/proc/self/fd/${dirs.at(-1)}/${seg}`,
-          constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-        ),
+    let dir = filesRoot.fd;
+    for (const seg of segments.slice(0, -1)) {
+      dir = openSync(
+        `/proc/self/fd/${dir}/${seg}`,
+        constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
       );
+      dirs.push(dir);
+    }
     const name = segments.at(-1);
     if (!name) return undefined;
     fd = openSync(
-      `/proc/self/fd/${dirs.at(-1)}/${name}`,
+      `/proc/self/fd/${dir}/${name}`,
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
     const stat = fstatSync(fd);
@@ -1265,8 +1342,8 @@ export function readSessionFileFrom(
   } catch {
     return undefined;
   } finally {
-    if (fd !== undefined) close(fd);
-    for (const d of dirs) close(d);
+    if (fd !== undefined) closeFileDescriptor(fd);
+    for (const d of dirs) closeFileDescriptor(d);
   }
 }
 
@@ -1377,25 +1454,18 @@ function collectTurn(
   for (const p of records) {
     if (p.turnId !== turnId) continue;
     if (p.type === "toolCall" && p.toolCallId)
-      calls.set(
-        p.toolCallId,
-        (() => {
-          const record = {
-            toolCallId: p.toolCallId,
-            toolName: String(p.toolName),
-            status: String(p.status),
-          };
-          if (p.isError !== undefined) return { ...record, isError: p.isError };
-          return record;
-        })(),
-      );
+      calls.set(p.toolCallId, {
+        toolCallId: p.toolCallId,
+        toolName: String(p.toolName),
+        status: String(p.status),
+        ...(p.isError !== undefined && { isError: p.isError }),
+      });
     if (p.type === "errorEvent")
       result.errors.push(`${p.code}: ${String(p.message).slice(0, 300)}`);
   }
   result.toolCalls = [...calls.values()];
 }
 
-/** Wait for `work` at most `ms`, then fail naming what was awaited (the work itself keeps running; callers close the session after). */
 /**
  * Agency's guest gives an agent `agrt`, and an agent's file store runs `agrt files publish <path>` so the host has the bytes before its
  * `fileAdded` (axe-kit files-store.ts; Q's own `src/agency-files.ts`; Studio Session's server). A test session's files are served from its own
@@ -1419,6 +1489,7 @@ export function writeHostTools(dir: string): string {
   chmodSync(join(bin, "agrt"), 0o755);
   return bin;
 }
+/** Wait for `work` at most `ms`, then fail naming what was awaited (the work itself keeps running; callers close the session after). */
 export async function boundedWait<T>(
   what: string,
   work: Promise<T>,
@@ -2248,7 +2319,6 @@ export function startEmptyRuntime(
     refusedToolCalls: [],
     rejectedAuth: 0,
   };
-  const _limits = (name: string) => modelLimits?.[name] ?? DEFAULT_LIMITS;
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
