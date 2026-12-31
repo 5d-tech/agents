@@ -1,6 +1,6 @@
 # Welcome: notes for coding agents
 
-Welcome is Agency's onboarding agent; `agents/welcome` is version 2.7.1. It
+Welcome is Agency's onboarding agent; `agents/welcome` is version 2.7.2. It
 follows this repository's rules like any other package (`CONTRIBUTING.md`:
 Biome, the anti-slop gate, the comment rules). `README.md` has how it plays,
 the layout, setup, build, test and run.
