@@ -79,7 +79,7 @@ test("the prompt and the guide call the limits defaults and say how to raise the
   ).text(); // the rules moved out of the system prompt into this guide
   for (const word of [
     "Defaults the user can change",
-    "no ceiling",
+    "Budget $1, at most $10",
     "idleMinutes",
     "answerSeconds",
     "deadlineSeconds",

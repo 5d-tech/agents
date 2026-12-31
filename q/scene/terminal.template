@@ -175,7 +175,7 @@ div.cell-meta:before{content:none}
 .fork-introduction em{color:var(--green);font-style:italic}
 
 /* Pinned controls sit on the gutter, aligned to the column's right edge, over a fading band. */
-.fork-dock{position:fixed;top:var(--pad);right:var(--edge);z-index:11;margin:0;display:flex;flex-direction:column;align-items:flex-end}
+.fork-dock{position:fixed;top:var(--pad);right:var(--edge);z-index:11;margin:0;display:flex;flex-direction:row;align-items:center;gap:var(--gap)}
 .fork-invite-toggle{display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--green);width:var(--ctl);height:var(--ctl);padding:0;border-radius:var(--r)}
 .fork-invite-toggle:disabled{opacity:.6}
 .context-body,.fork-invite{position:fixed;top:calc(var(--pad) + var(--ctl) + var(--gap));right:var(--edge);width:min(340px,calc(100vw - 2 * var(--pad)));max-height:calc(100dvh - var(--band) - var(--pad) - var(--scene-safe-area-inset-bottom, 0px));overflow:auto;margin:0;padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);box-shadow:0 12px 36px color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);animation:panel-in 160ms ease-out;transform-origin:top right}
@@ -284,7 +284,7 @@ div.cell-meta:before{content:none}
 .fork-window-slot{position:relative;height:var(--fw-h);margin:var(--pad) 0;scroll-margin-top:var(--band)}
 .fw-entry,.fw-exit{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fork-window[data-ring=true]{outline:2px solid var(--green);outline-offset:2px}
-/* A tested agent's question, asked by Q in its own chat above the window: borrow one of this chat's tools for this test session. Q's colours, not the agent's. */
+/* What stays in the transcript where the window was: the expanded window's Dock button, or an ended session's line. */
 .fork-window-parked{display:flex;align-items:center;justify-content:space-between;gap:var(--gap);margin:var(--pad) 0;padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);color:var(--muted);font-size:var(--fs-s);background:color-mix(in srgb,var(--surface) 35%,var(--bg))}
 .fork-window{--state:var(--muted);position:fixed;z-index:8;display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);color:var(--ink);min-width:0;overflow:hidden;animation:fw-open var(--fw-open) ease-out}
 /* The card opens to its height (the slot under it is already full size, so the transcript's scroll position never moves). It restarts only when the card is shown again. */
@@ -448,4 +448,50 @@ div.cell-meta:before{content:none}
 }
 main>.cell-meta{max-width:var(--col);margin:0 auto var(--gap);padding-left:var(--indent)}
 
+
+/* Auto mode: the rocket toggle sits just left of the fork button; on, the scene shifts to Dark Overclock. */
+.auto-toggle{display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--green);width:var(--ctl);height:var(--ctl);padding:0;border-radius:var(--r);position:relative;transition:background .3s cubic-bezier(.22,1,.36,1),color .3s cubic-bezier(.22,1,.36,1),border-color .3s cubic-bezier(.22,1,.36,1)}
+.auto-toggle svg{transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.auto-toggle.launch svg{animation:auto-launch .32s cubic-bezier(.22,1,.36,1)}
+.auto-toggle.cool svg{animation:auto-cool-rocket .24s cubic-bezier(.22,1,.36,1)}
+@keyframes auto-launch{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
+@keyframes auto-cool-rocket{from{transform:translateY(-1.5px)}to{transform:translateY(0)}}
+:root[data-auto=on] .auto-toggle[data-on=true] svg{transform:translateY(-1.5px)}
+.auto-pill{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 11px;margin-right:calc(-1 * var(--gap));border-top-left-radius:var(--r);border-bottom-left-radius:var(--r);border-top-right-radius:0;border-bottom-right-radius:0;border:1px solid #7d6230;border-right:0;background:linear-gradient(180deg,#1c1a16 0%,#100f0d 100%);box-shadow:inset 0 1px 0 rgba(255,210,122,.16),inset 0 -2px 3px rgba(0,0,0,.55),inset 2px 0 3px rgba(0,0,0,.35);color:#ffd27a;font-size:var(--fs-s);font-weight:var(--fw-strong);letter-spacing:.06em;white-space:nowrap;position:relative;z-index:0;transform:translateX(0);opacity:1}
+.auto-toggle{z-index:1}
+.auto-pill.slide-out{animation:auto-drawer-out .3s cubic-bezier(.22,1,.36,1) both}
+.auto-pill.slide-in{animation:auto-drawer-in .22s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+@keyframes auto-drawer-out{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes auto-drawer-in{from{transform:translateX(0);opacity:1}to{transform:translateX(100%);opacity:0}}
+.auto-pill .dot{width:5px;height:5px;border-radius:50%;background:#fbbf24}
+.auto-pill .sub{font-weight:400;letter-spacing:0;color:#e6e3da;opacity:1}
+.auto-chain{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 var(--gap);color:var(--muted);font-size:var(--fs-s)}
+.auto-chain-label{color:var(--ink)}
+:root[data-auto=on] .auto-chain-label{color:#ffb84d;font-weight:var(--fw-strong)}
+.auto-bar{display:inline-flex;gap:3px}
+.auto-bar i{width:14px;height:4px;border-radius:var(--r-pill);background:var(--line)}
+.auto-bar i.done{background:var(--green)}
+.auto-bar i.now{background:#ffb020}
+.auto-sweep{position:fixed;left:var(--auto-x);top:var(--auto-y);width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;pointer-events:none;z-index:40;opacity:0;transform:scale(.2);will-change:transform,opacity}
+.auto-sweep.ignite{background:radial-gradient(circle,rgba(255,210,122,.38) 0%,rgba(255,176,32,.12) 46%,transparent 72%);animation:auto-ignite .32s cubic-bezier(.22,1,.36,1) forwards}
+.auto-sweep.cool{background:radial-gradient(circle,rgba(245,241,232,.55) 0%,rgba(245,241,232,.16) 50%,transparent 74%);animation:auto-cool .24s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes auto-ignite{from{transform:scale(.15);opacity:.65}to{transform:scale(42);opacity:0}}
+@keyframes auto-cool{from{transform:scale(16);opacity:.28}to{transform:scale(.2);opacity:0}}
+.auto-hairline{position:fixed;top:0;left:0;right:0;height:1px;pointer-events:none;z-index:41;transform:scaleX(0);transform-origin:100% 50%;opacity:0;background:linear-gradient(90deg,transparent,#fbbf24 70%,#ffd27a);will-change:transform,opacity}
+.auto-hairline.on{animation:auto-hairline-on .32s cubic-bezier(.22,1,.36,1) forwards}
+.auto-hairline.off{animation:auto-hairline-off .24s cubic-bezier(.22,1,.36,1) forwards;background:linear-gradient(90deg,transparent,#e6e3da)}
+@keyframes auto-hairline-on{from{transform:scaleX(0);opacity:.95}70%{opacity:.8}to{transform:scaleX(1);opacity:0}}
+@keyframes auto-hairline-off{from{transform:scaleX(1);opacity:.55}to{transform:scaleX(0);opacity:0}}
+.auto-veil{position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:0;background:radial-gradient(900px 600px at 78% -10%,#1a1b20 0%,#121316 60%);transition:opacity .3s cubic-bezier(.22,1,.36,1);will-change:opacity}
+:root[data-auto=on] .auto-veil{opacity:1}
+:root[data-auto=off] .auto-veil{transition-duration:.24s}
+:root[data-auto=on] body{background:radial-gradient(900px 600px at 78% -10%,#1a1b20 0%,#121316 60%)}
+:root[data-auto=on] body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(700px 500px at 80% 0%,#000,transparent 75%)}
+:root[data-auto=on] .auto-toggle[data-on=true]{background:#ffb020;border-color:#ffc65c;color:#1a1206;box-shadow:0 0 0 4px rgba(255,176,32,.16),0 0 26px 6px rgba(255,176,32,.45)}
+:root[data-auto=on] .fork-invite-toggle{background:#1b1d22;border-color:#2f333b;color:#6fb3ea}
+:root[data-auto=on] .markdown code{background:#1b1d22;color:#8cc4f2}
+:root[data-auto=on] .cell-live{border-left-color:#3a3322}
+:root[data-auto=on] .cell-live-text{color:#b9b3a4}
+:root[data-auto=on]{--accent-line:color-mix(in srgb,var(--green) 45%,var(--bg));--scroll-thumb:color-mix(in srgb,var(--muted) 45%,var(--bg))}
+@media(prefers-reduced-motion:reduce){.auto-sweep,.auto-hairline,.auto-pill,.auto-pill.slide-out,.auto-pill.slide-in,.auto-toggle.launch svg,.auto-toggle.cool svg{animation:none!important}.auto-sweep,.auto-hairline{display:none}.auto-toggle,.auto-toggle svg,.auto-veil{transition:none}}
 </style></head><body><div id="connection" role="status" hidden></div><main id="terminal" aria-label="Q terminal output"></main><button id="new-activity" type="button" hidden>New activity ↓</button><script type="module">/* TERMINAL_SCRIPT */</script></body></html>

@@ -1,4 +1,5 @@
 // The per-process bundle cache: one unpack per hash, read-only entries, independent writable copies, bounded size, and the kept setup trees, check outcomes, review tests and packs.
+// Real packed bundles and files exercise the storage rules in src/bundle-cache.ts, including keeping held entries and removing their files once they can be evicted.
 import { afterAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -133,6 +134,92 @@ test("the oldest entries are evicted past the bound, and eviction removes their 
   expect(existsSync(dirs[0]!)).toBe(false);
   expect(existsSync(dirs[1]!)).toBe(true);
   expect(existsSync(dirs[2]!)).toBe(true);
+});
+
+/** Eviction thaws read-only trees asynchronously before removing them. */
+async function expectRemoved(...paths: string[]) {
+  const deadline = performance.now() + 2000;
+  while (paths.some(existsSync) && performance.now() < deadline)
+    await Bun.sleep(5);
+  expect(paths.filter(existsSync)).toEqual([]);
+}
+
+test("entry eviction skips a held bundle until its final release", async () => {
+  // Pinning only the root used to let the entry's LRU remove the held files.
+  const cache = new BundleCache({ root: join(fx.root, "held"), maxEntries: 2 });
+  const a = await bundleBytes("held-a");
+  const load = async () => a;
+  const [one, two] = await Promise.all([
+    cache.getHeld(sha(a), load, limits),
+    cache.getHeld(sha(a), load, limits),
+  ]);
+  expect(one.entry.dir).toBe(two.entry.dir);
+
+  const b = await bundleBytes("held-b");
+  const old = await cache.get(sha(b), async () => b, limits);
+  const c = await bundleBytes("held-c");
+  await cache.get(sha(c), async () => c, limits);
+  expect(cache.has(sha(b))).toBe(false);
+  await expectRemoved(old.dir, old.file);
+  expect(existsSync(join(one.entry.dir, "agent.json"))).toBe(true);
+  expect(readFileSync(one.entry.file)).toEqual(Buffer.from(a));
+
+  one.release();
+  one.release();
+  const d = await bundleBytes("held-d");
+  await cache.get(sha(d), async () => d, limits);
+  expect(cache.has(sha(c))).toBe(false);
+  expect(existsSync(join(two.entry.dir, "agent.json"))).toBe(true);
+
+  two.release();
+  const e = await bundleBytes("held-e");
+  await cache.get(sha(e), async () => e, limits);
+  await expectRemoved(two.entry.dir, two.entry.file);
+});
+
+test("pending holds survive concurrent loads and release trims a full cache", async () => {
+  const cache = new BundleCache({
+    root: join(fx.root, "pending-held"),
+    maxEntries: 1,
+  });
+  const a = await bundleBytes("pending-a");
+  const b = await bundleBytes("pending-b");
+  const c = await bundleBytes("pending-c");
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const pending = cache.getHeld(
+    sha(a),
+    async () => {
+      started.resolve();
+      await finish.promise;
+      return a;
+    },
+    limits,
+  );
+  await started.promise;
+  const second = await cache.getHeld(sha(b), async () => b, limits);
+  finish.resolve();
+  const first = await pending;
+  expect(cache.has(sha(a))).toBe(true);
+  expect(cache.has(sha(b))).toBe(true);
+  expect(existsSync(join(first.entry.dir, "agent.json"))).toBe(true);
+  expect(existsSync(join(second.entry.dir, "agent.json"))).toBe(true);
+
+  // An ordinary read still returns a usable entry when every existing entry is held.
+  const newest = await cache.get(sha(c), async () => c, limits);
+  expect(readFileSync(newest.file)).toEqual(Buffer.from(c));
+  first.release();
+  expect(cache.has(sha(a))).toBe(false);
+  expect(cache.has(sha(c))).toBe(false);
+  await expectRemoved(
+    first.entry.dir,
+    first.entry.file,
+    newest.dir,
+    newest.file,
+  );
+  expect(existsSync(join(second.entry.dir, "agent.json"))).toBe(true);
+  expect(readFileSync(second.entry.file)).toEqual(Buffer.from(b));
+  second.release();
 });
 
 test("setup output is kept per (hash, setup command, network rule) as a read-only tree, and found only for the same inputs", async () => {

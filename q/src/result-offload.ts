@@ -118,7 +118,9 @@ export function modelResult(
       } else if (receipt) left.push(k);
     }
   }
-  const head = Math.min(1200, Math.floor(inlineChars / 5));
+  // At the default 8,000 inline chars: a 2,000-char head and 800-char tail (was 1,200). Larger previews push a 120,000-char request into the
+  // projector's cuts sooner (tests/harness.test.ts, 12 large results in one turn), so the head grows only this far; READ_HINT points to search.
+  const head = Math.min(2000, Math.floor(inlineChars / 4));
   const tail = Math.min(800, Math.floor(inlineChars / 8));
   const fields = summarizeFields(value);
   const header: JsonObject = {

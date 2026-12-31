@@ -59,6 +59,8 @@ export interface ExecuteOptions {
   ) => Promise<JsonValue | undefined>;
   /** Successful read/search response bytes admitted to the worker bridge (UTF-8 JSON). */
   retrieved?: (operation: string, bytes: number) => void;
+  /** Values actually admitted to the local helper bridge, before they are handled by cell code. */
+  localResult?: (name: string, args: JsonObject, value: ToolCallOutput) => void;
   /** A typed host validator fired before its result could reach the worker. Never called for worker-provided error text. */
   verifiedFailure?: (failure: VerifiedCheckFailure) => void;
   /** Live output: each stdout/stderr chunk kept from the running worker, as it arrives. Display only; errors here never affect the run. */
@@ -344,12 +346,11 @@ export async function execute(
         }
       } else {
         const admitted = send({ type: "result", id, value: value ?? null });
-        if (
-          admitted &&
-          local &&
-          ["read", "search", "find", "select"].includes(name)
-        )
-          options.retrieved?.(name, Buffer.byteLength(encoded));
+        if (admitted && local) {
+          options.localResult?.(name, args, value);
+          if (["read", "search", "find", "select"].includes(name))
+            options.retrieved?.(name, Buffer.byteLength(encoded));
+        }
       }
     } catch (error) {
       if (

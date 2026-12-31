@@ -1,5 +1,6 @@
-// The word-budget revision and the length continuation extend the exact request that produced the draft.
-// Re-projecting the history ended the unread-batch protection and cut the very evidence the draft used.
+// The real harness and projector run against a scripted HTTP model and a fake runtime.
+// Word-budget revisions and length continuations preserve the draft's evidence when extending or rebuilding a request.
+// A follow-up that cannot fit is withheld and the draft is kept. See the request projection rules in docs/ARCHITECTURE.md.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
@@ -14,10 +15,10 @@ import { localRecords } from "../src/local-records";
 import { runtimeFixture } from "./runtime-fixture.ts";
 import { readJsonRecord, readJsonRecords } from "./wire-fixture.ts";
 
-// These sweeps were tuned against a 27,833-character system prompt. Each filler (4 rounds plus the evidence call) shrinks by a fifth of what the
-// prompt has grown, so the request still sits at the same point below the 70% compaction line.
+// The fixed-fill fixtures below were tuned against a 27,833-character system prompt. Across five tool results,
+// the shift compensates for changes in the prompt's length.
 const PROMPT_BASE = 27833;
-const SHIFT = Math.round((system.length - PROMPT_BASE) / 5); // negative when the prompt is shorter than the base (shortened to ~16.4 KB, Dec 4, 2026): the fillers grow to compensate
+const SHIFT = Math.round((system.length - PROMPT_BASE) / 5);
 
 // Keep results inline during each sweep so it exercises the projector. Other tests
 // rely on the normal offload threshold.
@@ -162,27 +163,42 @@ const wire = (r: JsonObject) => readJsonRecords(r.messages);
 
 const evidenceIn = (r: JsonObject) =>
   JSON.stringify(wire(r)).includes(EVIDENCE);
-// The projector shortens older results once the serialized messages pass 70% of the context budget. The draft request
-// must sit just below that line while the draft and instruction push the follow-up over it, so the result size is swept
-// across the band where that happens; sweeps whose draft request was already compacted are not the scenario and skip.
-const SWEEP = [10300, 10350, 10400, 10450, 10500, 10550, 10600, 10650, 10700];
+
+/** Measure the current prompt, tool schemas and framing before sizing all five inline results. */
+async function fillForDraft(mode: Mode) {
+  const probeFill = 6000;
+  const { requests } = await run(mode, 4, probeFill);
+  expect(requests).toHaveLength(7);
+  const probe = requests[5];
+  expect(JSON.stringify(wire(probe))).not.toContain("Context compaction");
+  // At 81,000 chars the draft arrives below the 70% projector mark. The test's next request can cross it.
+  return probeFill + Math.floor((81000 - JSON.stringify(probe).length) / 5);
+}
+
+const FILL_OFFSETS = [-200, -150, -100, -50, 0, 50, 100, 150, 200];
 test.each([
   "revision",
   "continuation",
 ])("the %s request extends the exact request that produced the draft and keeps its evidence", async (mode) => {
-  let checked = 0;
-  for (const fill of SWEEP) {
-    const { requests, out } = await run(mode, 4, fill);
+  const center = await fillForDraft(mode);
+  const draftText = "word ".repeat(1000);
+  for (const offset of FILL_OFFSETS) {
+    const fill = center + offset;
+    const { requests, out } = await run(mode, 4, fill, draftText.length);
     expect(requests).toHaveLength(7);
-    const draft = requests[5]!,
-      next = requests[6]!;
-    if (JSON.stringify(wire(draft)).includes("Context compaction")) continue;
-    checked++;
-    // The draft saw its evidence whole. The follow-up is the draft request plus the draft and one instruction.
+    const draft = requests[5];
+    const next = requests[6];
+    expect(JSON.stringify(wire(draft)), `fill ${fill}`).not.toContain(
+      "Context compaction",
+    );
     expect(evidenceIn(draft), `fill ${fill}`).toBe(true);
     const base = wire(draft);
     expect(wire(next).slice(0, base.length), `fill ${fill}`).toEqual(base);
     expect(wire(next), `fill ${fill}`).toHaveLength(base.length + 2);
+    // The follow-up crosses the projector's high mark and still fits the hard budget.
+    const nextChars = JSON.stringify(next).length;
+    expect(nextChars).toBeGreaterThan(limits.contextChars * 0.7);
+    expect(nextChars).toBeLessThanOrEqual(limits.contextChars);
     expect(evidenceIn(next), `fill ${fill}`).toBe(true);
     expect(next.tools).toEqual(draft.tools);
     expect(next.tools).not.toEqual([]);
@@ -191,26 +207,28 @@ test.each([
     expect(out.text).toBe(
       mode === "revision"
         ? "Published; receipt seen."
-        : "The receipt says the file is published.",
+        : `${draftText}the file is published.`,
     );
   }
-  expect(checked).toBeGreaterThanOrEqual(5);
 }, 20000);
 
 test.each([
   "revision",
   "continuation",
 ])("a %s too large to append is rebuilt with the draft's last batch still protected", async (mode) => {
-  // About 45k chars of draft on a request already near 70% of the budget cannot be appended whole.
-  const { requests, out } = await run(mode, 4, 10500, 45000);
+  const fill = await fillForDraft(mode);
+  const draftChars = 45000;
+  const { requests, out } = await run(mode, 4, fill, draftChars);
   expect(requests).toHaveLength(7);
-  const draft = requests[5]!,
-    next = requests[6]!;
-  expect(JSON.stringify(draft).length + 45000).toBeGreaterThan(
+  const draft = requests[5];
+  const next = requests[6];
+  expect(JSON.stringify(wire(draft))).not.toContain("Context compaction");
+  expect(evidenceIn(draft)).toBe(true);
+  expect(JSON.stringify(draft).length + draftChars).toBeGreaterThan(
     limits.contextChars,
   );
   expect(JSON.stringify(next).length).toBeLessThanOrEqual(limits.contextChars);
-  expect(wire(next).at(-1)!.content).toContain(
+  expect(wire(next).at(-1)?.content).toContain(
     mode === "revision"
       ? "Revise the draft"
       : "Continue the interrupted answer",

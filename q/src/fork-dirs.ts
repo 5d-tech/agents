@@ -17,6 +17,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { treeFingerprint } from "./fork-fingerprint.ts";
 import { errorCode } from "./runtime-value.ts";
 import { type Scratch, sharedScratch } from "./scratch.ts";
 
@@ -88,7 +89,8 @@ export function markOwner(
   o: {
     pid?: number;
     ns?: string;
-    start?: string /** Write `<dir>.q-owner` beside the folder instead of inside it (a fork folder's contents are packed and published). */;
+    start?: string;
+    /** Write `<dir>.q-owner` beside the folder instead of inside it (a fork folder's contents are packed and published). */
     beside?: boolean;
   } = {},
 ) {
@@ -258,12 +260,14 @@ export async function sweepOrphanedTmp(o: SweepOptions = {}): Promise<number> {
 /** What is known about a kept folder. `key` names the saved state it was built from (snapshot and pending-edit digests). */
 export interface KeptDir {
   dir: string;
-  key: string /** Tree fingerprint right after the last save: a different fingerprint now means unsaved edits. */;
-  savedPrint?: string /** Digest and fingerprint of the freshly restored tree, so an untouched tree reuses its pack. */;
+  key: string;
+  /** Tree fingerprint right after the last save: a different fingerprint now means unsaved edits. */
+  savedPrint?: string;
+  /** Digest and fingerprint of the freshly restored tree, so an untouched tree reuses its pack. */
   restored?: { sha: string; print: string };
 }
 /**
- * True only when `savedPrint` is a real tree fingerprint taken at the last save and a fresh fingerprint of the folder (fork.ts's `treeFingerprint`) equals it: nothing was edited since.
+ * True only when `savedPrint` is a real tree fingerprint taken at the last save and a fresh fingerprint of the folder (`treeFingerprint`) equals it: nothing was edited since.
  * An unknown or unsaved print, a different one and an unreadable folder all answer false, so the folder is kept.
  */
 export async function unchangedSinceSave(
@@ -272,7 +276,6 @@ export async function unchangedSinceSave(
 ): Promise<boolean> {
   if (!savedPrint || savedPrint === "unsaved" || savedPrint === "unreadable")
     return false;
-  const { treeFingerprint } = await import("./fork.ts"); // loaded when needed: fork.ts imports this module
   const now = await treeFingerprint(dir);
   return now !== "unreadable" && now === savedPrint;
 }
@@ -310,20 +313,21 @@ export class ForkDirs {
     const lease = this.scratch.leaseOf(entry.dir);
     if (lease) {
       lease.unpin();
+      // Edits with no save recorded: eviction never removes the folder.
       lease.protect(entry.savedPrint === "unsaved");
       lease.guard(
         () => unchangedSinceSave(entry.dir, entry.savedPrint),
         this.fingerprintMs,
       );
-    } // edits no save recorded: eviction never removes the folder
-    else if (dirname(entry.dir) === tmpdir())
-      markOwner(entry.dir, { beside: true }); // a folder outside the scratch root: Q's own temp folders get a marker beside them
+    } else if (dirname(entry.dir) === tmpdir())
+      // A folder outside the scratch root: Q's own temp folders get a marker beside them.
+      markOwner(entry.dir, { beside: true });
     this.kept.delete(chat);
     this.kept.set(chat, entry);
     while (this.kept.size > this.max) {
-      const entry = this.kept.entries().next();
-      if (entry.done) break;
-      const [oldest, e] = entry.value;
+      const next = this.kept.entries().next();
+      if (next.done) break;
+      const [oldest, e] = next.value;
       this.kept.delete(oldest);
       this.dropLater(e.dir);
     }

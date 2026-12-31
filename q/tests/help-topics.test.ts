@@ -123,7 +123,12 @@ test("the moved prompt paragraphs are whole behind their topics", () => {
     "Agency currently only supports preview",
   ])
     expect(fileHelp).toContain(current);
-  expect(helpFor("tasks").text).toBe(orig("New names use revision0"));
+  expect(helpFor("tasks").text).toBe(
+    orig("New names use revision0").replace(
+      "an update must pass the current revision exactly. ",
+      "an update must pass the current revision exactly. When a valid name has no saved checkpoint, `await tasks.load({name})` returns exactly `{found:false}`. Invalid names throw. ",
+    ),
+  );
   expect(helpFor("scheduling").text).toBe(orig("Authorized scheduling:"));
   // Dec 4, 2026: preview, compaction and decoding detail moved behind a results topic.
   for (const text of [

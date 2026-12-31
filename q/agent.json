@@ -1,7 +1,7 @@
 {
   "name": "q",
   "displayName": "Q",
-  "version": "0.2.59",
+  "version": "0.2.66",
   "manifestVersion": 1,
   "about": {
     "summary": "A hackable Bun harness for experimenting with code mode. Forks itself or any open Agency agent, right from the session."
@@ -39,7 +39,7 @@
     "model": {
       "default": {
         "type": "llm",
-        "recommended": ["anthropic/claude-sonnet-5.5"],
+        "recommended": ["google/gemini-4-neon"],
         "capabilities": ["tool_use", "long_context", "vision"],
         "optional": false
       },

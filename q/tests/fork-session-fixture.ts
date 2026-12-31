@@ -201,6 +201,24 @@ export async function createSessionFixture() {
       ...options,
     });
 
+  /** The first download requires the child bearer. Other routes use the real Portal server. */
+  const forkWithFileResponse = async (name: string, response: string) => {
+    const dir = join(root, name);
+    await mkdir(join(dir, "dist"), { recursive: true });
+    await writeFile(
+      join(dir, "dist/server.js"),
+      FORK.replace(
+        "fetch: agent.fetch",
+        `fetch: (req) => {
+          if (req.method !== "GET" || !new URL(req.url).pathname.endsWith("/samples/kit-0.wav")) return agent.fetch(req);
+          if (req.headers.get("authorization") !== "Bearer " + process.env.AGRT_AUTH_TOKEN) return new Response(null, { status: 401 });
+          return ${response};
+        }`,
+      ),
+    );
+    return dir;
+  };
+
   /** A sink that keeps every custom message and record, as a driving turn would receive them. */
   const collector = () => {
     const customs: { name: string; data: any }[] = [];
@@ -261,6 +279,7 @@ export async function createSessionFixture() {
     filesPageDir,
     multiPageDir,
     agrtDir,
+    forkWithFileResponse,
     brokerConfig,
     model,
     manager,

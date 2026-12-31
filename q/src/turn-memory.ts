@@ -1,4 +1,3 @@
-import { object } from "./wire.ts";
 // Model working memory is derived data. The full session audit remains authoritative and retrievable.
 
 import { createHash } from "node:crypto";
@@ -11,6 +10,7 @@ import type {
 import { boundBrief, type NewChunk } from "./brief-archive.ts";
 import { anyRepair, type RepairCounts } from "./brief-repair.ts";
 import { type ResetInfo, resetBrief } from "./context-reset.ts";
+import { forkReadFields } from "./fork-read-output.ts";
 import { FORK_LOG_TITLE } from "./fork-session-log.ts";
 import { forkSessionTurnIds } from "./fork-session-turns.ts";
 import { LOCAL_TITLE, localRecords, recordLocal } from "./local-records.ts";
@@ -18,6 +18,7 @@ import { batchSources, memoryInput, workingNotes } from "./memory-input.ts";
 import { isNumber, isObjectValue, isString } from "./runtime-value.ts";
 import type { SavedResults } from "./saved-results.ts";
 import { turnDigest } from "./turn-label.ts";
+import { object } from "./wire.ts";
 
 /** A delta longer than DELTA_MAX_CHARS: a fact about one batch, not about the brief; suppressed per batch only. */
 export const DELTA_TOO_LONG_MESSAGE =
@@ -492,21 +493,40 @@ export const GROUP_REPLY_MIN_CHARS = 600;
 /** Distinct turns whose failures on the same parent brief stop further attempts on it until meaningful new work (3 turns or 16k chars,
  * the existing rule) arrives or the parent changes. */
 export const MAX_FAILED_TURNS_PER_PARENT = 2;
-/** Catch up at the next request, including after a crash; preserve three most recent user prompts verbatim.
- * Each atomic audit record covers a batch of ended turns (a synchronous backlog is committed as several chained batches, oldest first).
- * Never commit a partial/invalid model summary.
- */
 /** What the harness measured about the request it is about to send: the serialized chars of the whole body (system prompt, tools, history,
- * notes), the share of the budget at which compaction starts, the budget itself, and one batch of the turn's own growth. */
+ * notes), the share of the budget at which compaction starts, the budget itself, and the room the request must leave under that budget
+ * (`compactHeadroom`: one batch of the turn's own growth, or on a known main-model window 120,000 chars, never starting below 60,000). With a known main-model
+ * window the share is `triggerTokens` instead of `triggerChars`, and `reportedTokens` is the provider's prompt token count for this chat's
+ * latest main-model request, when it reported one, with `reportedChars` the measured size of the request that produced that count
+ * (`lastReportedInput`). */
 export interface RequestMeasure {
   chars: number;
   triggerChars: number;
   maxChars: number;
-  reserveChars: number;
+  headroomChars: number;
+  triggerTokens?: number | undefined;
+  reportedTokens?: number | undefined;
+  reportedChars?: number | undefined;
 }
-/** Compact when the request has reached its share of the budget, or would not fit with one batch of its own work added. */
+/** Tokens the token share compares: the reported count scaled by how much the request has grown or shrunk since that report (reported tokens x
+ * current chars / the reported request's chars), so a large new prompt counts at once and a compacted history counts less. chars / 4 when
+ * there is no report or the reported request's size is unknown or zero. Never more than the request's chars: a token is at least one char. */
+export function requestTokens(r: RequestMeasure) {
+  const scaled =
+    r.reportedTokens === undefined ||
+    !(r.reportedChars !== undefined && r.reportedChars > 0)
+      ? Math.ceil(r.chars / 4)
+      : (r.reportedTokens * r.chars) / r.reportedChars;
+  return Math.min(scaled, r.chars);
+}
+/** Compact when the request reaches its share of the budget or leaves less than `headroomChars` under the fit limit.
+ * On 128K and 200K windows the headroom usually starts compaction before the token share. The projector checks fit separately. */
 export function requestNeedsCompaction(r: RequestMeasure) {
-  return r.chars >= r.triggerChars || r.chars + r.reserveChars > r.maxChars;
+  const share =
+    r.triggerTokens === undefined
+      ? r.chars >= r.triggerChars
+      : requestTokens(r) >= r.triggerTokens;
+  return share || r.chars + r.headroomChars > r.maxChars;
 }
 /** The awaited (synchronous) path sends at most this many MEMORY REQUESTS (retries and pieces included), and starts no new group after SYNC_MAX_MS,
  * before the turn's main request. A chat with no usable brief (after an upgrade whose old brief records no longer verify, or a first long chat) has its
@@ -523,6 +543,8 @@ export interface CompactOptions {
   signal?: AbortSignal;
   skipUnchanged?: boolean;
   request?: RequestMeasure;
+  /** The full request, including exact fork reads, cannot fit without more room. */
+  required?: boolean;
   /** Test hook: override SYNC_MAX_REQUESTS / SYNC_MAX_MS for the awaited path. */
   syncBound?: { requests?: number; ms?: number };
   /** Memory requests the caller has sent so far in this turn, retries and pieces included (a running total). Without it each committed group counts as one. */
@@ -547,6 +569,10 @@ const turnState = new WeakMap<
 /** Start of the label code gives a turn it covered by a pointer only. */
 const POINTER_LABEL = "Covered without a summary";
 const MAX_META_LABEL = 200;
+/** Catch up at the next request, including after a crash; preserve three most recent user prompts verbatim.
+ * Each atomic audit record covers a batch of ended turns (a synchronous backlog is committed as several chained batches, oldest first).
+ * Never commit a partial/invalid model summary.
+ */
 export function prepareCompaction(
   ctx: TurnContext,
   saved: SavedResults,
@@ -555,6 +581,8 @@ export function prepareCompaction(
   // Never let newly emitted work or steering alter a batch already being summarized.
   const snapshot = structuredClone(ctx.history);
   const turns = indexTurns(snapshot, saved);
+  const readFields = forkReadFields(snapshot);
+  const pointerCovered = new Set<string>();
   // Every older turn is findable by topic with results.list: a turn no summary has labelled yet gets a label and terms written by code. A model label
   // (`describe` below, once a summary or a pointer brief covers the turn) replaces it.
   for (const [id, entries] of turns) {
@@ -677,8 +705,10 @@ export function prepareCompaction(
         );
       describe(next.archives);
       brief = next;
+      if (record.reset) pointerCovered.clear();
       for (const t of batch) {
         covered.add(t.id);
+        if (record.fallback) pointerCovered.add(t.id);
         if (
           record.reset ||
           (object(record.fallback) && record.fallback.includesRecent === true)
@@ -728,7 +758,27 @@ export function prepareCompaction(
   ]);
   const pending = eligible.filter(([id]) => !covered.has(id));
   const view = () => ({
-    events: visible(snapshot.filter((e) => shows(turnId(e) ?? "", covered))),
+    events: visible(
+      snapshot.filter((event) => {
+        const id = turnId(event) ?? "";
+        if (shows(id, covered)) return true;
+        if (!pointerCovered.has(id)) return false;
+        const { payload } = event;
+        if (payload.type === "toolCall")
+          return readFields.has(payload.toolCallId);
+        // The projector needs the end marker to keep the read's arguments in the archive.
+        return (
+          payload.type === "turnEnd" &&
+          turns
+            .get(id)
+            ?.some(
+              (e) =>
+                e.payload.type === "toolCall" &&
+                readFields.has(e.payload.toolCallId),
+            )
+        );
+      }),
+    ),
     brief,
     covered: covered.size,
   });
@@ -760,7 +810,10 @@ export function prepareCompaction(
     }
   };
   let started = false;
+  let attemptedSummary = false;
   return {
+    canSummarize: () =>
+      !attemptedSummary && pending.some(([id]) => !covered.has(id)),
     view: view(),
     /** The view as it is now (after a reset); `view` stays the snapshot taken when the plan was made, which the overlap rescue compares against. */
     current: view,
@@ -799,6 +852,7 @@ export function prepareCompaction(
       recordLocal(ctx, "compact completed turn", record);
       describe(next.archives);
       brief = next;
+      pointerCovered.clear();
       for (const [id] of batch) {
         covered.add(id);
         resetCovered.add(id);
@@ -919,19 +973,23 @@ export function prepareCompaction(
       for (const [id] of batch) {
         covered.add(id);
         if (includesRecent) resetCovered.add(id);
+        pointerCovered.add(id);
       }
       parent = digestRecord(record);
       return { covered: batch.length };
     },
     async compact(summarize: Summarize, options: CompactOptions = {}) {
-      if (started) throw Error("Compaction batch already started");
+      if (started && !(options.required && !attemptedSummary))
+        throw Error("Compaction batch already started");
       started = true;
       // When to summarize. With a request measurement (the harness always passes one): only when the request about to be sent has reached a share of its
       // real budget, or would not fit with one batch of this turn's own growth; below the share the memory model is not called at all and the turn pays
       // nothing. Without one (direct callers), the older count rule: 3 pending turns or 16,000 chars.
-      const refresh = options.request
-        ? pending.length > 0 && requestNeedsCompaction(options.request)
-        : pending.length >= 3 || JSON.stringify(pending).length >= 16000;
+      const refresh =
+        options.required ||
+        (options.request
+          ? pending.length > 0 && requestNeedsCompaction(options.request)
+          : pending.length >= 3 || JSON.stringify(pending).length >= 16000);
       // Optional work covers one whole ended turn. Oversized turns still use the
       // existing fragment path; never truncate originals to meet the deadline.
       // Total work per turn is bounded: take the longest prefix of the backlog that fits the piece budget (at least one turn).
@@ -990,9 +1048,6 @@ export function prepareCompaction(
           pendingChars - Number(previousAttempt.pendingChars) >= 16000);
       const skip =
         options.skipUnchanged && (previousAttempt ? !meaningful : attempted);
-      // Pre-call bounds: never pay for a call that cannot succeed. Optional work stays suppressed on an unchanged
-      // brief after a size failure; a later accepted turn's required (synchronous) work may try once.
-      const _parentKey = String(parent);
       // Pre-call bounds: never pay for a call that cannot succeed. Optional work stays suppressed on an unchanged
       // brief after a size failure; a later accepted turn's required (synchronous) work may try once.
       // Evaluated before every request of this call (the brief, and so its size and constraints, changes as groups commit).
@@ -1151,6 +1206,7 @@ export function prepareCompaction(
         }
       }
       if (refresh && !skip) {
+        attemptedSummary = true;
         const syncRequests = options.syncBound?.requests ?? SYNC_MAX_REQUESTS,
           syncMs = options.syncBound?.ms ?? SYNC_MAX_MS,
           startedAt = Date.now();
@@ -1322,31 +1378,23 @@ export function prepareCompaction(
             for (const [id] of group) covered.add(id);
             parent = digestRecord(record);
             const repaired = options.takeRepairs?.();
-            recordLocal(
-              ctx,
-              "compaction progress",
-              (() => {
-                const record: JsonObject = {
-                  kind: "compactionProgress",
-                  outcome: "committed",
-                  turnId: ctx.turnId,
-                  coveredTurns: group.length,
-                  requestCharsBefore: requestBefore,
-                  requestCharsAfter: requestAfter,
-                  previousChars,
-                  pendingTurns: left.turns,
-                  briefCharsAfter: JSON.stringify(next).length,
-                };
-                if (shrunkFrom !== undefined) {
-                  record.shrunkFromChars = shrunkFrom;
-                  record.archivedClaims = bounded.evicted;
-                }
-                if (repaired && anyRepair(repaired)) {
-                  record.repaired = { ...repaired };
-                }
-                return record;
-              })(),
-            );
+            recordLocal(ctx, "compaction progress", {
+              kind: "compactionProgress",
+              outcome: "committed",
+              turnId: ctx.turnId,
+              coveredTurns: group.length,
+              requestCharsBefore: requestBefore,
+              requestCharsAfter: requestAfter,
+              previousChars,
+              pendingTurns: left.turns,
+              briefCharsAfter: JSON.stringify(next).length,
+              ...(shrunkFrom !== undefined && {
+                shrunkFromChars: shrunkFrom,
+                archivedClaims: bounded.evicted,
+              }),
+              ...(repaired &&
+                anyRepair(repaired) && { repaired: { ...repaired } }),
+            });
             remaining = remaining.slice(group.length);
             done += group.length;
             committedGroups++;
@@ -1517,11 +1565,11 @@ export function learnedReplyChars(
   return limit;
 }
 
-/** Existing synchronous path, also used when older history must shrink before answering. */
 interface CompactionCount {
   covered: number;
 }
 
+/** Existing synchronous path, also used when older history must shrink before answering. */
 export async function compactTurns(
   ctx: TurnContext,
   saved: SavedResults,

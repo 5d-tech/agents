@@ -1,4 +1,3 @@
-import { object } from "./wire.ts";
 // The full log of one live fork test session, kept as a saved result Q reads through `results.read` / `results.search` / `results.select`.
 // It is never part of Q's model context: window turns are stripped from model history and compaction (fork-session-turns.ts), and the durable
 // log records below are skipped by `indexTurns` (turn-memory.ts) and never rendered into model history (history.ts renders only code-mode roots).
@@ -8,6 +7,7 @@ import { object } from "./wire.ts";
 import type { JsonObject, JsonValue } from "@portal-protocol/core/v1";
 import { LOCAL_TITLE } from "./local-records.ts";
 import { isNumber, isString } from "./runtime-value.ts";
+import { object } from "./wire.ts";
 
 /** One log keeps at most this many characters of entry text: the first HEAD_CHARS (how the session began) and the newest entries (its latest answer and its stop). The entries between are counted, not kept, and the log says so. */
 export const FORK_LOG_CAP_CHARS = 256_000;

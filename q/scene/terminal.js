@@ -1,3 +1,8 @@
+// Portal event projection; the fork button sends only an informational scene request.
+
+import hljs from "highlight.js/lib/core";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
 import {
   FORK_INTRO,
   FORK_INVITATION_COMMAND,
@@ -15,6 +20,7 @@ import {
   themeAppearance,
   themePatch,
 } from "../src/theme.ts";
+import { createReveal } from "./answer-reveal.js";
 import { encodeState, restoreState } from "./bootstrap.js";
 import { formatDuration } from "./duration.js";
 import { createForkTestHub } from "./fork-frame.js";
@@ -32,6 +38,8 @@ import {
 } from "./fork-test-state.js";
 import { createForkWindow } from "./fork-window.js";
 import { stopIntro, streamIntro } from "./intro-stream.js";
+import { renderMarkdown } from "./markdown.js";
+import { recordMetrics } from "./metrics-ledger.js";
 import {
   incompleteTurnUsage,
   olderUsage,
@@ -58,14 +66,6 @@ export function tokenLabel(u) {
     return "";
   return `${u.inputTokens.toLocaleString("en-US")} in · ${u.outputTokens.toLocaleString("en-US")} out${u.shared > 1 ? ` · shared across ${u.shared} cells` : ""}`;
 }
-
-import hljs from "highlight.js/lib/core";
-import javascript from "highlight.js/lib/languages/javascript";
-import json from "highlight.js/lib/languages/json";
-import { createReveal } from "./answer-reveal.js";
-// Portal event projection; the fork button sends only an informational scene request.
-import { renderMarkdown } from "./markdown.js";
-import { recordMetrics } from "./metrics-ledger.js";
 
 hljs.registerLanguage("javascript", javascript);
 hljs.registerLanguage("json", json);
@@ -182,6 +182,101 @@ export function liveCellOutput(turn, row) {
     truncated: row.liveTruncated === true,
   };
 }
+/** `/auto`, `/auto on`, `/auto off`, `/auto [--max-turns N] prompt`: show the request without the command. */
+export function stripAutoPrompt(text) {
+  const m = /^\s*\/auto(?:\s+([\s\S]*))?\s*$/i.exec(text ?? "");
+  if (!m) return text;
+  let rest = (m[1] ?? "").trim();
+  const cap = /^--max-turns(?:\s*=\s*|\s+)\d+(?:\s+([\s\S]*))?$/i.exec(rest);
+  if (cap) rest = (cap[1] ?? "").trim();
+  if (!rest || /^(on|off)$/i.test(rest))
+    return /^off$/i.test(rest) ? "Auto mode off" : "Auto mode on";
+  return rest;
+}
+const ROCKET_PATHS = [
+  "M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z",
+  "m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z",
+  "M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0",
+  "M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5",
+];
+const AUTO_VARS = {
+  "--bg": "#121316",
+  "--surface": "#1b1d22",
+  "--ink": "#e6e3da",
+  "--muted": "#8d939c",
+  "--line": "#2a2d34",
+  "--green": "#6fb3ea",
+  "--amber": "#f2b33d",
+  "--red": "#f08a8a",
+  "--add": "#7fc99a",
+};
+function autoEnabled(state) {
+  if (isBoolean(state.autoPending)) return state.autoPending;
+  return state.auto?.enabled === true;
+}
+/** Dark Overclock while Auto is on; otherwise Q's own theme (already applied by the caller). */
+function applyAutoTheme(doc, state) {
+  const html = doc?.documentElement;
+  if (!html?.style) return;
+  const on = autoEnabled(state);
+  const was = html.dataset.auto === "on";
+  if (on) {
+    for (const [key, value] of Object.entries(AUTO_VARS))
+      html.style.setProperty(key, value);
+    html.style.colorScheme = "dark";
+    html.dataset.scheme = "dark";
+    html.dataset.auto = "on";
+  } else if (was) {
+    delete html.dataset.auto;
+  }
+  html.dataset.autoMode = on ? "on" : "off";
+  if (
+    doc.body &&
+    isFunction(doc.createElement) &&
+    !doc.querySelector?.(".auto-veil")
+  ) {
+    const veil = doc.createElement("div");
+    veil.className = "auto-veil";
+    veil.setAttribute?.("aria-hidden", "true");
+    doc.body.prepend(veil);
+  }
+  if (was !== on && html.dataset.autoReady === "true") ignite(doc, on);
+  html.dataset.autoReady = "true";
+}
+/** Ignition: a GPU radial sheen from the rocket's corner, plus a top hairline. */
+function ignite(doc, on) {
+  const reduced =
+    "window" in globalThis &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  if (reduced || !doc.body || !isFunction(doc.createElement)) return;
+  for (const old of doc.querySelectorAll?.(".auto-sweep,.auto-hairline") ?? [])
+    old.remove?.();
+  const button = doc.querySelector?.('[data-control="auto-mode"]');
+  const rect = button?.getBoundingClientRect?.();
+  const x = rect ? rect.right : (doc.documentElement.clientWidth ?? 0) - 48;
+  const y = rect ? rect.top : 20;
+  const sweep = doc.createElement("div");
+  sweep.className = `auto-sweep ${on ? "ignite" : "cool"}`;
+  sweep.style?.setProperty?.("--auto-x", `${x}px`);
+  sweep.style?.setProperty?.("--auto-y", `${y}px`);
+  sweep.setAttribute?.("aria-hidden", "true");
+  const hair = doc.createElement("div");
+  hair.className = `auto-hairline ${on ? "on" : "off"}`;
+  hair.setAttribute?.("aria-hidden", "true");
+  doc.body.append(sweep, hair);
+  const life = on ? 340 : 260;
+  setTimeout(() => {
+    sweep.remove?.();
+    hair.remove?.();
+  }, life);
+  doc.documentElement.dataset.autoMotion = on ? "on" : "off";
+}
+function autoPillText(state) {
+  const auto = state.auto;
+  if (auto?.running && auto.turn > 0)
+    return { main: "AUTO", sub: `· Turn ${auto.turn}` };
+  return { main: "AUTO", sub: "" };
+}
 export function reduceEvent(state, event) {
   event = invitationHistory([event])[0];
   if (event.sequence === undefined)
@@ -235,6 +330,29 @@ export function reduceEvent(state, event) {
       return false;
     }
   }
+  if (p.type === "custom" && p.name === "q.autoMode") {
+    const d = p.data;
+    if (!d || !isBoolean(d.enabled)) return false;
+    const turns = {};
+    if (isObjectValue(d.turns) && !Array.isArray(d.turns))
+      for (const [id, n] of Object.entries(d.turns))
+        if (Number.isInteger(n) && n > 0) turns[id] = n;
+    // A queued mid-turn toggle is the user's latest choice until it is sent.
+    if (state.autoQueued) state.autoPending = state.autoQueued.enabled;
+    const pending = state.autoPending;
+    const echoed = d.enabled;
+    state.autoServerEnabled = echoed;
+    state.auto = {
+      enabled: isBoolean(pending) && echoed !== pending ? pending : echoed,
+      running: d.running === true,
+      turn: Number.isInteger(d.turn) ? d.turn : 0,
+      maxTurns: Number.isInteger(d.maxTurns) ? d.maxTurns : 8,
+      reason: isString(d.reason) ? d.reason : d.enabled ? "armed" : "off",
+      turns: { ...(state.auto?.turns ?? {}), ...turns },
+    };
+    if (!isBoolean(pending) || echoed === pending) delete state.autoPending;
+    return true;
+  }
   if (p.type === "custom" && p.name === "q.forkState") {
     const owner = state.turns.find(
       (t) => t.forkReview?.id === p.data?.reviewId,
@@ -271,9 +389,14 @@ export function reduceEvent(state, event) {
     command.turnId !== "opening" &&
     event.sender?.kind !== "system"
   ) {
+    const rawPrompt = textOf(command.content);
+    const autoContinuation =
+      event.sender?.kind === "agent" &&
+      rawPrompt.trimStart().startsWith("[Auto mode]");
     state.turns.push({
       id: command.turnId,
-      prompt: clip(textOf(command.content)),
+      prompt: clip(autoContinuation ? "" : stripAutoPrompt(rawPrompt)),
+      autoContinuation,
       status: "running",
       started: Date.parse(event.createdAt),
       saved: [],
@@ -629,18 +752,17 @@ function retainSaved(turn, ref, preview = "") {
     turn.clipped = true;
     return;
   }
-  if (turn.saved.length < 128)
-    turn.saved.push({
-      id: clip(ref.id, 160),
-      source: clip(ref.source, 120),
-      bytes: ref.bytes,
-      available: ref.available,
-      reason: clip(ref.reason, 200),
-      preview: clip(
-        preview || turn.rows.find((r) => r.id === ref.id)?.preview || "",
-        700,
-      ),
-    });
+  turn.saved.push({
+    id: clip(ref.id, 160),
+    source: clip(ref.source, 120),
+    bytes: ref.bytes,
+    available: ref.available,
+    reason: clip(ref.reason, 200),
+    preview: clip(
+      preview || turn.rows.find((r) => r.id === ref.id)?.preview || "",
+      700,
+    ),
+  });
 }
 const formatSize = (bytes) =>
   bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
@@ -686,7 +808,11 @@ export function executionGroups(rows) {
   return groups;
 }
 /** Completion describes recorded execution, never an inferred guarantee of answer quality. */
-export function turnPresentation(turn, revealing = false) {
+export function turnPresentation(
+  turn,
+  revealing = false,
+  autoContinuing = false,
+) {
   const lastAnswer = turn.rows.findLastIndex(
     (r) => r.kind === "answer" && r.body?.trim(),
   );
@@ -732,8 +858,12 @@ export function turnPresentation(turn, revealing = false) {
       detail: complete
         ? ""
         : turn.status === "complete"
-          ? "Some work did not finish. Open Work for details."
-          : "The run stopped before completion. Open Work for details.",
+          ? autoContinuing
+            ? ""
+            : "Some work did not finish. Open Work for details."
+          : autoContinuing
+            ? ""
+            : "The run stopped before completion. Open Work for details.",
       finalAnswer,
     };
   }
@@ -967,8 +1097,81 @@ export function collapsePrompt(body, pre, ui, control, measure = measurePre) {
   body.append(button);
   return button;
 }
+const AUTO_FLUSH_DELAYS = [0, 50, 100, 150, 250, 400];
+
+function turnIsRunning(state) {
+  return state.turns.some((t) => t.status === "running");
+}
+
+function busySendError(error, state) {
+  const text =
+    error !== null && isObjectValue(error) && "code" in error
+      ? `${error.code} ${error.message ?? ""}`
+      : String(error?.message ?? error);
+  return (
+    text.includes("not-ready-or-busy") ||
+    text.includes("turn-in-progress") ||
+    turnIsRunning(state)
+  );
+}
+
+/** Send a toggle that Agency refused while a turn was open, once the turn has ended. */
+function flushAutoQueued(root, state, view) {
+  if (!state.autoQueued || state.autoFlushing || turnIsRunning(state)) return;
+  if (
+    state.autoServerEnabled === state.autoQueued.enabled &&
+    !(state.autoQueued.enabled && state.autoQueued.afterTurnId)
+  ) {
+    delete state.autoQueued;
+    delete state.autoPending;
+    return;
+  }
+  state.autoFlushing = true;
+  const queued = state.autoQueued;
+  const attempt = async (index) => {
+    if (
+      state.autoQueued !== queued &&
+      state.autoQueued?.enabled !== queued.enabled
+    ) {
+      state.autoFlushing = false;
+      flushAutoQueued(root, state, view);
+      return;
+    }
+    const payload = { enabled: queued.enabled };
+    if (queued.afterTurnId) payload.afterTurnId = queued.afterTurnId;
+    try {
+      await window.scene.send("q.autoMode", payload);
+      if (state.autoQueued?.enabled === queued.enabled) {
+        delete state.autoQueued;
+      }
+      state.autoFlushing = false;
+      if (state.autoQueued) flushAutoQueued(root, state, view);
+    } catch (error) {
+      if (!busySendError(error, state) && !turnIsRunning(state)) {
+        delete state.autoQueued;
+        delete state.autoPending;
+        state.autoFlushing = false;
+        if ("document" in globalThis) renderTerminal(root, state, view);
+        return;
+      }
+      const next = index + 1;
+      if (next >= AUTO_FLUSH_DELAYS.length) {
+        state.autoFlushing = false;
+        return;
+      }
+      setTimeout(() => {
+        void attempt(next);
+      }, AUTO_FLUSH_DELAYS[next]);
+    }
+  };
+  setTimeout(() => {
+    void attempt(0);
+  }, AUTO_FLUSH_DELAYS[0]);
+}
+
 /** Native DOM disclosures retain expansion and keyboard focus across live event updates. */
 export function renderTerminal(root, state, view) {
+  flushAutoQueued(root, state, view);
   stopIntro(root);
   if (!root.dataset.fadeWatch) {
     root.dataset.fadeWatch = "true";
@@ -990,6 +1193,7 @@ export function renderTerminal(root, state, view) {
   root.ownerDocument.documentElement.dataset.scheme = appearance.scheme;
   style.setProperty("--amber", appearance.warning);
   style.setProperty("--red", appearance.error);
+  applyAutoTheme(root.ownerDocument, state);
   const focused = document.activeElement?.dataset?.control;
   state.forkFrames ??= {};
   const forkTests = {
@@ -1052,7 +1256,126 @@ export function renderTerminal(root, state, view) {
     forkButton.dataset.control = "fork-invite";
     forkButton.disabled = !!state.forkSending;
     const forkDock = node("div", "fork-dock");
-    forkDock.append(forkButton);
+    const autoOn = autoEnabled(state);
+    const autoButton = node("button", "auto-toggle");
+    autoButton.type = "button";
+    autoButton.dataset.control = "auto-mode";
+    autoButton.setAttribute("aria-pressed", String(autoOn));
+    autoButton.setAttribute(
+      "aria-label",
+      autoOn ? "Auto mode on" : "Auto mode off",
+    );
+    autoButton.title = autoOn
+      ? "Auto mode is on: Q keeps working across turns until the goal is done. Click to turn it off."
+      : "Turn on Auto mode: Q keeps working across turns until the goal is done.";
+    autoButton.dataset.on = String(autoOn);
+    const rocket = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "svg",
+    );
+    rocket.setAttribute("viewBox", "0 0 24 24");
+    rocket.setAttribute("width", "20");
+    rocket.setAttribute("height", "20");
+    rocket.setAttribute("aria-hidden", "true");
+    rocket.setAttribute("fill", "none");
+    rocket.setAttribute("stroke", "currentColor");
+    rocket.setAttribute("stroke-width", "1.7");
+    rocket.setAttribute("stroke-linecap", "round");
+    rocket.setAttribute("stroke-linejoin", "round");
+    for (const d of ROCKET_PATHS) {
+      const piece = document.createElementNS(rocket.namespaceURI, "path");
+      piece.setAttribute("d", d);
+      rocket.append(piece);
+    }
+    autoButton.append(rocket);
+    autoButton.dataset.autoMode = autoOn ? "on" : "off";
+    const motion = root.ownerDocument.documentElement.dataset.autoMotion;
+    if (motion) {
+      autoButton.classList.add(motion === "on" ? "launch" : "cool");
+    }
+    const toggleAuto = async () => {
+      const next = !autoEnabled(state);
+      state.autoClick = (state.autoClick ?? 0) + 1;
+      const click = state.autoClick;
+      const running = state.turns.findLast((t) => t.status === "running");
+      state.autoPending = next;
+      // Flip the theme on this frame, before the server round-trip.
+      applyAutoTheme(root.ownerDocument, state);
+      renderTerminal(root, state, view);
+      const payload = { enabled: next };
+      if (running?.id) payload.afterTurnId = running.id;
+      try {
+        await window.scene.send("q.autoMode", payload);
+        if (state.autoQueued?.enabled === next) delete state.autoQueued;
+      } catch (error) {
+        if (click !== state.autoClick) return;
+        if (busySendError(error, state)) {
+          const active = state.turns.findLast((t) => t.status === "running");
+          state.autoQueued = {
+            enabled: next,
+            afterTurnId: active?.id ?? state.autoQueued?.afterTurnId,
+          };
+          state.autoPending = next;
+          if (!turnIsRunning(state)) flushAutoQueued(root, state, view);
+          return;
+        }
+        delete state.autoPending;
+        delete state.autoQueued;
+        renderTerminal(root, state, view);
+      }
+    };
+    // pointerdown, not click: streaming redraws replace this button between down and click.
+    autoButton.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      state.autoPointerToggle = true;
+      setTimeout(() => {
+        state.autoPointerToggle = false;
+      }, 700);
+      void toggleAuto();
+    });
+    autoButton.addEventListener("click", () => {
+      if (state.autoPointerToggle) {
+        state.autoPointerToggle = false;
+        return;
+      }
+      void toggleAuto();
+    });
+    const drawerMotion = root.ownerDocument.documentElement.dataset.autoMotion;
+    if (drawerMotion)
+      delete root.ownerDocument.documentElement.dataset.autoMotion;
+    if (autoOn || drawerMotion === "off") {
+      state.cancelAutoDrawerExit?.();
+      state.cancelAutoDrawerExit = undefined;
+    }
+    const win = root.ownerDocument.defaultView;
+    if (!autoOn && drawerMotion === "off" && win) {
+      const timer = win.setTimeout(() => {
+        state.cancelAutoDrawerExit = undefined;
+        if (
+          !root.isConnected ||
+          root.ownerDocument.defaultView !== win ||
+          root.ownerDocument !== globalThis.document
+        )
+          return;
+        renderTerminal(root, state, view);
+      }, 220);
+      state.cancelAutoDrawerExit = () => win.clearTimeout(timer);
+    }
+    if (autoOn || state.cancelAutoDrawerExit) {
+      const pill = node("div", "auto-pill");
+      pill.dataset.control = "auto-pill";
+      pill.setAttribute("role", "status");
+      const label = autoPillText(state);
+      pill.append(node("span", "dot"), node("span", "", label.main));
+      if (label.sub) pill.append(node("span", "sub", label.sub));
+      if (drawerMotion === "on") pill.classList.add("slide-out");
+      if (!autoOn) {
+        pill.classList.add("slide-in");
+        pill.setAttribute("aria-hidden", "true");
+      }
+      forkDock.append(pill);
+    }
+    forkDock.append(autoButton, forkButton);
     root.prepend(forkDock);
     forkButton.addEventListener("click", async () => {
       if (state.forkSending) return;
@@ -1107,14 +1430,18 @@ export function renderTerminal(root, state, view) {
   for (const turn of state.turns) {
     const section = node("section", "turn");
     section.dataset.turnId = turn.id;
-    const presentation = turnPresentation(turn, view?.revealing(turn));
+    const presentation = turnPresentation(
+      turn,
+      view?.revealing(turn),
+      state.auto?.enabled === true && state.auto?.running === true,
+    );
     section.dataset.status = presentation.kind;
     const prompt = node("div", "prompt"),
       promptBody = node("div", "prompt-body"),
       promptText = node("pre", "", turn.prompt);
     promptBody.append(node("span", "sigil", "›"), promptText);
     prompt.append(promptBody);
-    section.append(prompt);
+    if (!turn.autoContinuation) section.append(prompt);
     state.inspectors[`prompt:${turn.id}`] ??= { expanded: false };
     promptFolds.push([
       promptBody,
@@ -1158,6 +1485,21 @@ export function renderTerminal(root, state, view) {
     workDrawer.append(workInner);
     work.append(workToggle, workDrawer);
     section.append(work);
+    const autoTurn = state.auto?.turns?.[turn.id];
+    if (turn.autoContinuation || (autoTurn ?? 0) > 1) {
+      const n = autoTurn ?? 0;
+      const chain = node("div", "auto-chain");
+      chain.append(
+        node(
+          "span",
+          "auto-chain-label",
+          n > 1
+            ? `Turn ${n} · auto · started without a “continue”`
+            : "Auto · continued",
+        ),
+      );
+      workBody.prepend(chain);
+    }
     if (presentation.explain)
       section.append(node("p", "live-detail", presentation.explain));
     workToggle.addEventListener("click", () => {
@@ -1337,7 +1679,7 @@ export function renderTerminal(root, state, view) {
           more.addEventListener("click", () => {
             ui.expanded[kind] = !ui.expanded[kind];
             const top = root.scrollTop;
-            renderTerminal(root, state);
+            renderTerminal(root, state, view);
             root.scrollTop = top;
           });
           block.append(more);
@@ -1415,7 +1757,7 @@ export function renderTerminal(root, state, view) {
                 more.setAttribute("aria-expanded", String(expanded));
                 more.addEventListener("click", () => {
                   toolUI.expanded.result = !expanded;
-                  renderTerminal(root, state);
+                  renderTerminal(root, state, view);
                 });
                 previews.append(more);
               }
@@ -1641,7 +1983,10 @@ if (globalThis.window !== undefined && window.scene) {
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
   const jump = document.getElementById("new-activity");
   const updateJump = () => {
-    jump.hidden = followOutput || !unseen;
+    const atBottom =
+      root.scrollHeight - root.clientHeight - root.scrollTop <= 40;
+    if (atBottom) unseen = false;
+    jump.hidden = followOutput || atBottom || !unseen;
   };
   root.addEventListener("scroll", () => {
     forkWin.place();
@@ -1650,7 +1995,15 @@ if (globalThis.window !== undefined && window.scene) {
     updateJump();
   });
   root.addEventListener("click", (e) => {
-    if (e.target.closest("button")) followOutput = false;
+    const button = e.target.closest("button");
+    // Header controls (Auto rocket, fork, the Auto drawer) are chrome, not transcript reading.
+    if (
+      button &&
+      !button.closest(
+        ".fork-dock, .header-actions, .auto-toggle, .fork-invite-toggle, .fork-trigger",
+      )
+    )
+      followOutput = false;
   });
   jump.addEventListener("click", () => {
     followOutput = true;
@@ -1733,7 +2086,10 @@ if (globalThis.window !== undefined && window.scene) {
             !replay && event.payload?.name !== "q.bootstrap" && !reduced(),
           now: performance.now(),
         });
-        if (!replay && !followOutput) unseen = true;
+        const autoChrome =
+          event.payload?.type === "custom" &&
+          event.payload.name === "q.autoMode";
+        if (!replay && !followOutput && !autoChrome) unseen = true;
         if (!scheduled) {
           scheduled = true;
           requestAnimationFrame(draw);

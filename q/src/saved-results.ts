@@ -501,14 +501,9 @@ export function referencedResult(text: string, ref?: SavedResult): string {
   } catch {
     value = text;
   }
-  return JSON.stringify(
-    (() => {
-      const record = {
-        ...(object(value) ? value : { text: value }),
-        untrusted: true,
-      };
-      if (ref) return { ...record, savedResult: ref };
-      return record;
-    })(),
-  );
+  return JSON.stringify({
+    ...(object(value) ? value : { text: value }),
+    untrusted: true,
+    ...(ref && { savedResult: ref }),
+  });
 }

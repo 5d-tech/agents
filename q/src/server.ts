@@ -12,6 +12,14 @@ import {
   runtimeAccessFrom,
 } from "../vendor/axe-kit/runtime-tools.ts";
 import { agencyFileStore } from "./agency-files.ts";
+import {
+  AUTO_COMMAND,
+  AutoController,
+  afterTurnFromScene,
+  toggleFromScene,
+} from "./auto-mode.ts";
+import { observeTurn } from "./auto-observe.ts";
+import { limits } from "./config.ts";
 import { FORK_INVITATION, FORK_INVITATION_COMMAND } from "./fork-invitation.ts";
 import { detectForkIsolation } from "./fork-isolation.ts";
 import { ForkSessionManager } from "./fork-session.ts";
@@ -20,7 +28,10 @@ import { isForkSessionCommand } from "./fork-session-turns.ts";
 import { runTurn } from "./harness.ts";
 import { memoryReasoningFrom } from "./memory-reasoning.ts";
 import { networkState } from "./network.ts";
-import { ensureTerminal, reinstallOnLoad } from "./scene.ts";
+import {
+  ensureTerminal,
+  reinstallOnLoad as reinstallTerminalOnLoad,
+} from "./scene.ts";
 import type { VersionedFileContext } from "./session-file-cleanup.ts";
 
 const runtime = runtimeAccessFrom(process.env);
@@ -36,14 +47,18 @@ if (!runtime || !model)
 const memoryModel = withModelAlias(model, "memory");
 const memoryReasoning = memoryReasoningFrom(process.env);
 // Refresh alias limits at the request boundary; missing host metadata stays unknown.
-const memoryContextCapacity = async (signal: AbortSignal) => {
-  try {
-    return (await readRuntimeInfo(runtime, signal)).models.memory;
-  } catch {
-    signal.throwIfAborted();
-    return undefined;
-  }
-};
+const aliasCapacity =
+  (alias: "default" | "memory") => async (signal: AbortSignal) => {
+    try {
+      return (await readRuntimeInfo(runtime, signal)).models[alias];
+    } catch {
+      signal.throwIfAborted();
+      return undefined;
+    }
+  };
+const memoryContextCapacity = aliasCapacity("memory");
+// The main model's limits size each turn's request budget, so a 1M-token model is not compacted at the 120,000-char default.
+const modelCapacity = aliasCapacity("default");
 const forkTestLimits = async (signal: AbortSignal) => {
   try {
     const { models } = await readRuntimeInfo(runtime, signal);
@@ -80,13 +95,64 @@ function publishForkFile(
 function withVersionedFiles(ctx: TurnContext): VersionedFileContext {
   return { ...ctx, publishFileVersion: store?.versionPublisher(ctx) };
 }
+// Auto mode: the latch and runs are derived from each chat's durable log; this controller schedules continuation turns.
+let agentRef: ReturnType<typeof createAgentServer> | undefined;
+const auto = new AutoController(
+  {
+    promptAsAgent: (sessionId, content) =>
+      agentRef?.promptAsAgent(sessionId, content),
+    custom: (sessionId, sceneId, name, data) =>
+      agentRef?.custom(sessionId, sceneId, name, data),
+  },
+  { modelRounds: limits.modelRounds, delayMs: limits.autoHandoffMs },
+);
+// Session load reinstalls Q's page if needed, then tells it this chat's durable Auto state.
+function reinstallOnLoad(
+  server: Parameters<typeof reinstallTerminalOnLoad>[0],
+  sessionId: string,
+  history: Parameters<typeof reinstallTerminalOnLoad>[2],
+  opts: Parameters<typeof reinstallTerminalOnLoad>[3],
+) {
+  const sceneId = reinstallTerminalOnLoad(server, sessionId, history, opts);
+  auto.onSessionLoaded(sessionId, history);
+  return sceneId;
+}
 const agent = createAgentServer({
   name: "Q",
   capabilities: ["scene.v1"],
   openingPrompt: "Initialize the read-only terminal.",
   description: "A hackable Bun harness for experimenting with code mode.",
   files: store ? { store } : undefined,
+  // The Auto toggle is a scene call, so it is handled at once even while a turn runs (and as a short turn when idle). No model call.
+  sceneCalls: {
+    handles: (input) => input.name === AUTO_COMMAND,
+    run: (ctx) => {
+      const enabled = toggleFromScene(ctx.input.data);
+      if (enabled === undefined)
+        throw new Error("q.autoMode needs { enabled: boolean }");
+      auto.toggle(
+        ctx.sessionId,
+        ctx.history,
+        ctx.input.sceneId,
+        enabled,
+        afterTurnFromScene(ctx.input.data),
+      );
+    },
+  },
   runCustomTurn: async (ctx) => {
+    if (ctx.input.name === AUTO_COMMAND) {
+      const enabled = toggleFromScene(ctx.input.data);
+      if (enabled === undefined)
+        throw new Error("q.autoMode needs { enabled: boolean }");
+      auto.toggle(
+        ctx.sessionId,
+        ctx.history,
+        ctx.input.sceneId,
+        enabled,
+        afterTurnFromScene(ctx.input.data),
+      );
+      return;
+    }
     if (isForkSessionCommand(ctx.input.name))
       return runForkSessionCommand(ctx, forkSessions);
     if (ctx.input.name !== FORK_INVITATION_COMMAND)
@@ -102,6 +168,7 @@ const agent = createAgentServer({
         memoryModel,
         memoryReasoning,
         memoryContextCapacity,
+        modelCapacity,
         network: (signal) => networkState(runtime, signal),
         forkTestLimits,
         forkSessions,
@@ -115,24 +182,64 @@ const agent = createAgentServer({
     void reinstallOnLoad(agent, sessionId, history, {
       liveWindow: forkSessions.liveView(sessionId) !== undefined,
     }),
-  runTurn: async (ctx) => {
-    if (ctx.turnId === "opening") {
-      ensureTerminal(ctx);
+  runTurn: async (outer) => {
+    if (outer.turnId === "opening") {
+      ensureTerminal(outer);
+      auto.onSessionLoaded(outer.sessionId, outer.history);
       return { usage: { inputTokens: 0, outputTokens: 0 } };
     }
-    return runTurn(withVersionedFiles(ctx), {
-      runtime: createRuntimeTools(runtime),
-      model,
-      memoryModel,
-      memoryReasoning,
-      memoryContextCapacity,
-      network: (signal) => networkState(runtime, signal),
-      forkTestLimits,
-      forkSessions,
-      executionIsolation: detectForkIsolation,
+    const observed = observeTurn(withVersionedFiles(outer));
+    const ctx = observed.ctx;
+    const sceneId = ensureTerminal(ctx, {
+      liveWindow: forkSessions.liveView(ctx.sessionId) !== undefined,
     });
+    const switched = auto.beginTurn(ctx, sceneId);
+    if (switched) {
+      const message = ctx.message();
+      message.text(switched.reply);
+      message.end();
+      return { usage: { inputTokens: 0, outputTokens: 0 } };
+    }
+    const guidance = auto.guidanceFor(ctx);
+    if (guidance) auto.announceTurn(ctx, sceneId, guidance.turn);
+    let failed = false;
+    let roundLimit = false;
+    try {
+      return await runTurn(ctx, {
+        auto: {
+          guidance: guidance?.text,
+          report: (report) => auto.report(ctx.sessionId, report),
+        },
+        runtime: createRuntimeTools(runtime),
+        model,
+        memoryModel,
+        memoryReasoning,
+        memoryContextCapacity,
+        modelCapacity,
+        network: (signal) => networkState(runtime, signal),
+        forkTestLimits,
+        forkSessions,
+        executionIsolation: detectForkIsolation,
+      });
+    } catch (error) {
+      failed = true;
+      const text =
+        error instanceof Error
+          ? `${error.message} ${error.cause instanceof Error ? error.cause.message : ""}`
+          : String(error);
+      roundLimit = text.includes("Tool-round limit reached");
+      throw error;
+    } finally {
+      try {
+        auto.endTurn({ ...ctx, history: observed.history() }, sceneId, {
+          failed,
+          roundLimit,
+        });
+      } catch {}
+    }
   },
 });
+agentRef = agent;
 const server = Bun.serve({
   hostname: process.env.HOST ?? "127.0.0.1",
   port: Number(process.env.PORT ?? 8082),

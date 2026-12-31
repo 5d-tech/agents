@@ -1,5 +1,7 @@
-// The live fork test window: state from events, one iframe for the whole session, Q-busy queueing, forwarding of the fork page's input, Stop, drag.
-import { expect, test } from "bun:test";
+// Live sessions in FORK-TEST-RULES.md: the real reducer, window, and frame relay use a fake DOM,
+// clock, and scene sender. Active sessions accept input; stopped and removed sessions keep
+// their input out of subsequent sessions. Covers status, queueing, Stop, layout, and drag.
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   FRAME_TAG,
   frameDocument,
@@ -34,6 +36,19 @@ const tick = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };
 
+let previousDocument;
+beforeEach(() => {
+  previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+});
+
+/** Restore the global needed by the Markdown renderer. */
+function restoreDocument(descriptor) {
+  if (descriptor) Object.defineProperty(globalThis, "document", descriptor);
+  else Reflect.deleteProperty(globalThis, "document");
+}
+
+afterEach(() => restoreDocument(previousDocument));
+
 function setup({
   send,
   status = { mode: "live", busy: false },
@@ -42,7 +57,12 @@ function setup({
 } = {}) {
   const doc = makeDoc(),
     root = new WNode("main", doc);
-  globalThis.document = doc; // the window's chat renders the fork's answers with scene/markdown.js, which uses the page's document
+  // Markdown renders the fork's answers against the page's document.
+  Object.defineProperty(globalThis, "document", {
+    value: doc,
+    configurable: true,
+    writable: true,
+  });
   const sends = [];
   const h = { impl: send ?? (async () => ({ sequence: 1 })) };
   // An injected clock: timers fire only when a test advances it, in due order, so nothing here waits for real time.
@@ -124,9 +144,9 @@ function setup({
   win.setStatus(status);
   const session = (over = {}) =>
     feed("q.forkSession", { ...base, state: "ready", ...over });
-  const page = (html = "<p>fork page</p>") => {
+  const page = (html = "<p>fork page</p>", sessionId = ID) => {
     feed("q.forkScene", {
-      sessionId: ID,
+      sessionId,
       sceneId: "s1",
       index: 0,
       count: 1,
@@ -161,6 +181,22 @@ function setup({
     status: (s) => win.setStatus(s),
   };
 }
+
+test.each([
+  ["an existing document descriptor", { configurable: true, get: () => null }],
+  ["the absence of a document", undefined],
+])("the fork window fixture restores %s", (_label, descriptor) => {
+  if (descriptor) Object.defineProperty(globalThis, "document", descriptor);
+  else Reflect.deleteProperty(globalThis, "document");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
+  expect(globalThis.document).toBe(descriptor ? null : undefined);
+  const t = setup();
+  expect(globalThis.document).toBe(t.doc);
+  restoreDocument(previous);
+  expect(Object.getOwnPropertyDescriptor(globalThis, "document")).toEqual(
+    previous,
+  );
+});
 
 test("state moves through starting, ready, answering and stopped; the header, buttons and composer follow", () => {
   const t = setup();
@@ -200,6 +236,105 @@ test("state moves through starting, ready, answering and stopped; the header, bu
   // A stopped session never comes back.
   t.session({ state: "ready" });
   expect(t.q("fw-state").text()).toBe("Stopped");
+});
+
+test("a stopped session keeps its draft and a new session starts with an empty composer", () => {
+  const t = setup();
+  t.session();
+  const input = t.q("fw-input");
+  input.value = "draft for the first session";
+  input.fire("input");
+  t.redraw();
+  expect(input.value).toBe("draft for the first session");
+  t.session({ state: "stopped" });
+  expect(input.value).toBe("draft for the first session");
+  expect(t.q("fw-send").disabled).toBe(true);
+  input.fire("keydown", { key: "Enter" });
+  expect(t.sends).toEqual([]);
+
+  t.session({ sessionId: "sess-2" });
+  expect(input.value).toBe("");
+  expect(t.q("fw-send").disabled).toBe(true);
+  t.win.dismiss();
+  expect(input.value).toBe("draft for the first session");
+  expect(t.q("fw-send").disabled).toBe(true);
+});
+
+test("a session without a page removes the old frame and ignores its messages", () => {
+  const t = setup();
+  t.session();
+  t.page();
+  const oldFrame = t.iframe();
+  t.session({ state: "stopped" });
+  t.session({ sessionId: "sess-2", state: "starting" });
+  expect(t.win.view().iframe === null).toBe(true);
+  expect(oldFrame.parentNode === null).toBe(true);
+  expect(
+    t.win.handleMessage({
+      source: oldFrame.contentWindow,
+      data: { q: FRAME_TAG, v: 1, type: "ready" },
+    }),
+  ).toBe(false);
+  t.session({ sessionId: "sess-2" });
+  expect(t.q("fw-chat").hidden).toBe(false);
+  t.page("<p>new test page</p>", "sess-2");
+  expect(t.iframe()).not.toBe(oldFrame);
+  expect(t.iframe().srcdoc).toContain("new test page");
+});
+
+test("a refusal that arrives after a session switch restores the message only to its session", async () => {
+  const t = setup();
+  t.session();
+  t.win.sendMessage("first session message");
+  await tick();
+  const { inputId } = t.sends[0][1];
+  t.session({ sessionId: "sess-2" });
+  t.session({
+    state: "stopped",
+    refusedInput: { inputId, kind: "send", reason: "interrupted" },
+  });
+  expect(t.q("fw-input").value).toBe("");
+  t.win.dismiss();
+  expect(t.q("fw-input").value).toBe("first session message");
+  expect(t.q("fw-send").disabled).toBe(true);
+});
+
+test("a rejected send restores to its own session after another session opens", async () => {
+  const rejected = Promise.withResolvers();
+  const t = setup({ send: () => rejected.promise });
+  t.session();
+  t.win.sendMessage("first session message");
+  t.session({ state: "stopped" });
+  t.session({ sessionId: "sess-2" });
+  rejected.reject(new Error("not-visible"));
+  await tick();
+  expect(t.q("fw-input").value).toBe("");
+  t.win.dismiss();
+  expect(t.q("fw-input").value).toBe("first session message");
+  expect(t.q("fw-send").disabled).toBe(true);
+});
+
+test("reset discards drafts and pending sends whose session is gone", async () => {
+  const rejected = Promise.withResolvers();
+  const t = setup({ send: () => rejected.promise });
+  t.session();
+  t.win.sendMessage("in flight when removed");
+  t.win.sendMessage("held when removed");
+  const input = t.q("fw-input");
+  input.value = "draft\nwhen removed";
+  input.scrollHeight = 60;
+  input.fire("input");
+  expect(t.q("fw-composer").dataset.wraps).toBe("true");
+  t.state.forkSessions = { order: [], byId: {} };
+  t.win.update(t.state);
+  t.session({ sessionId: "sess-2" });
+  expect(t.win.view().held).toBe(null);
+  expect(input.value).toBe("");
+  expect(t.q("fw-composer").dataset.wraps).toBe("false");
+  rejected.reject(new Error("not-visible"));
+  await tick();
+  expect(input.value).toBe("");
+  expect(t.q("fw-say").hidden).toBe(true);
 });
 
 test("stop reasons and cleanup results read plainly; an incomplete cleanup is a warning", () => {
@@ -910,7 +1045,7 @@ test("focus order: Tab goes from the docked slot into the window and back out af
   expect(t.doc.activeElement).toBe(entry);
   exit.fire("keydown", { key: "Tab", shiftKey: true, preventDefault: pd });
   expect(t.doc.activeElement).toBe(t.q("fw-input"));
-  // Once stopped the composer is hidden, so the last control is Dismiss.
+  // Once stopped the composer is disabled, so the last control is Dismiss.
   t.session({
     state: "stopped",
     stopReason: "user",
@@ -1399,6 +1534,7 @@ test("a message refused because the session stopped comes back, named by its inp
   expect(u.q("fw-say").text()).toContain("still answering");
   // An id this window never sent, or a replay, restores nothing.
   box.value = "";
+  box.fire("input");
   u.session({
     state: "ready",
     refusedInput: { inputId: "other", kind: "send", reason: "busy" },

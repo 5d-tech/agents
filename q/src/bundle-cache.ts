@@ -139,6 +139,8 @@ export class BundleCache {
     packHits: 0,
   };
   private entries = new Map<string, Promise<CachedBundle>>();
+  private readonly loading = new Set<Promise<CachedBundle>>();
+  private readonly holders = new Map<string, number>();
   private order: string[] = [];
   private setups = new Map<string, string>();
   /** Setup keys being stored right now: claimed before the copy starts, so two first runs of one bundle make one tree. */
@@ -161,7 +163,8 @@ export class BundleCache {
       root?: string;
       maxEntries?: number;
       maxSetupBytes?: number;
-      scratch?: Scratch /** Runs the blocking chmod of `close()` (tests). */;
+      scratch?: Scratch;
+      /** Runs the blocking chmod of `close()` (tests). */
       syncTool?: SyncRunner;
     } = {},
   ) {
@@ -224,19 +227,42 @@ export class BundleCache {
       }
     };
   }
-  /** `get` plus `hold` in one step that cannot lose to an eviction: when the lease was being removed, the entry is unpacked again. */
+  /** Hold the bundle entry and its cache lease until release. If the lease was being removed, the entry is unpacked again. */
   async getHeld(
     sha256: string,
     load: () => Promise<Uint8Array>,
     limits: ReturnType<typeof unpackLimitsFor>,
   ): Promise<{ entry: CachedBundle; release: () => void }> {
-    for (let i = 0; i < 3; i++) {
-      const entry = await this.get(sha256, load, limits);
-      const release = this.hold();
-      if (release && existsSync(entry.dir)) return { entry, release };
-      release?.();
+    // Claim the hash before loading it so another load cannot evict it in the meantime.
+    this.holders.set(sha256, (this.holders.get(sha256) ?? 0) + 1);
+    let unpin: (() => void) | undefined;
+    let done = false;
+    const release = () => {
+      if (done) return;
+      done = true;
+      unpin?.();
+      const count = this.holders.get(sha256) ?? 0;
+      if (count > 1) this.holders.set(sha256, count - 1);
+      else {
+        this.holders.delete(sha256);
+        this.evict();
+      }
+    };
+    try {
+      for (let i = 0; i < 3; i++) {
+        const entry = await this.get(sha256, load, limits);
+        const held = this.hold();
+        if (held && existsSync(entry.dir)) {
+          unpin = held;
+          return { entry, release };
+        }
+        held?.();
+      }
+      throw new Error("the bundle cache keeps being cleared; try again");
+    } catch (error) {
+      release();
+      throw error;
     }
-    throw new Error("the bundle cache keeps being cleared; try again");
   }
 
   has(sha256: string) {
@@ -311,6 +337,7 @@ export class BundleCache {
       }
     })();
     this.entries.set(sha256, made);
+    this.loading.add(made);
     // A failed unpack leaves nothing behind: not the entry, and not its place in the eviction order (a later good load of the same hash would otherwise be evicted as the old one).
     made.catch(() => {
       if (this.entries.get(sha256) === made) this.entries.delete(sha256);
@@ -320,16 +347,28 @@ export class BundleCache {
     try {
       await made;
     } finally {
+      this.loading.delete(made);
       held?.unpin();
+      this.evict(sha256);
     }
-    this.evict();
     return made;
   }
 
-  private evict() {
+  private evict(keep?: string) {
     const max = this.opts.maxEntries ?? 6;
     while (this.order.length > max) {
-      const old = this.order.shift()!;
+      // A cache can go over its limit while entries are in use or being delivered.
+      const index = this.order.findIndex((hash) => {
+        const entry = this.entries.get(hash);
+        return (
+          hash !== keep &&
+          !this.holders.has(hash) &&
+          (!entry || !this.loading.has(entry))
+        );
+      });
+      const old = this.order[index];
+      if (old === undefined) break;
+      this.order.splice(index, 1);
       const p = this.entries.get(old);
       this.entries.delete(old);
       void p?.then(

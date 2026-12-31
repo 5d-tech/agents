@@ -1,11 +1,12 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { stat, writeFile } from "node:fs/promises";
+import { readFile, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { packDirectory } from "@axe-protocol/core";
 import type { JsonObject, TurnContext } from "@portal-protocol/core/v1";
 import { currentFiles } from "@portal-protocol/core/v1";
 import { z } from "zod";
 import type { ForkWorkspace } from "../src/fork.ts";
+import { ForkDirs } from "../src/fork-dirs.ts";
 import { ForkSessionManager } from "../src/fork-session.ts";
 import { recordLocal } from "../src/local-records.ts";
 import { createTargetFixture } from "./fork-target-fixture.ts";
@@ -39,10 +40,11 @@ const act = (args: JsonObject) => (w: ForkWorkspace, ctx: TurnContext) =>
   w.call(args, ctx.signal);
 const ALLOW = ["agent.json", "dist/**", "package.json"];
 type F = Awaited<ReturnType<typeof fixture>>;
-const open = () =>
+const open = (dirs?: ForkDirs) =>
   fixture(
     {
       sessions,
+      dirs,
       checkTimeoutMs: 20_000,
       test: {
         targetIsolation: sandbox.plan,
@@ -56,7 +58,11 @@ const open = () =>
 
 async function attach(f: F, name: string) {
   const packed = await packDirectory(
-    await fx.bundle(name, { name, allowlist: ALLOW }),
+    await fx.bundle(name, {
+      name,
+      allowlist: ALLOW,
+      files: { "dist/note.txt": "original" },
+    }),
   );
   await f.run(
     async (_w, ctx) => (
@@ -159,45 +165,47 @@ test("discard then start in the same chat: the old fork is deleted with its fold
   }
 });
 
-test("edits not saved yet are saved while Q asks, so a no keeps them; the yes then deletes them with the fork", async () => {
-  const f = await open();
+test("discard saves a same-size, same-time edit while Q asks, before a later yes deletes it", async () => {
+  const dirs = new ForkDirs();
+  const f = await open(dirs);
   try {
     const a = await attach(f, "disc-unsaved");
-    // Edits made in the turn Q asks in do not outlive it, so the asking call saves them first: nothing is lost while the user decides.
     const asked = await f.run(async (w, ctx) => {
       const s = await w.call(
         { action: "start", bundle: a, name: "Unsaved" },
         ctx.signal,
       );
-      await writeFile(
-        join(readJsonText(s.directory), "dist/edited.txt"),
-        "typed but not saved",
-      );
-      try {
-        await w.call({ action: "discard" }, ctx.signal);
-        return "discarded";
-      } catch (error) {
-        return String(error);
-      }
+      const path = join(readJsonText(s.directory), "dist/note.txt");
+      const timestamp = new Date("2024-01-01T00:00:00Z");
+      await utimes(path, timestamp, timestamp);
+      await w.call({ action: "save" }, ctx.signal);
+      await writeFile(path, "modified");
+      await utimes(path, timestamp, timestamp);
+      expect((await stat(path)).mtime).toEqual(timestamp);
+      return w.call({ action: "discard" }, ctx.signal);
     }, "discard it");
-    expect(asked.result).toContain("needs the user's confirmation");
-    // The asking turn saved the edit: it survives into the next turn.
+    expect(asked.error).toContain("needs the user's confirmation");
+    expect(asked.error).toContain("dist/note.txt");
+    dirs.closeAll();
     const kept = await f.run(async (w, ctx) => {
       const dir = String(
         (await w.call({ action: "resume" }, ctx.signal)).directory,
       );
-      return Bun.file(join(dir, "dist/edited.txt")).text();
+      return readFile(join(dir, "dist/note.txt"), "utf8");
     }, "hmm, let me think");
-    expect(kept.result).toBe("typed but not saved");
-    await ask(f);
+    expect(kept.result).toBe("modified");
+    expect((await ask(f)).error).toContain("dist/note.txt");
     const d = await f.run(act({ action: "discard" }), "yes");
+    expect(d.error).toBeUndefined();
     expect(d.result).toMatchObject({
       discarded: true,
       unpublishedEdits: true,
+      changedFiles: expect.arrayContaining(["dist/note.txt"]),
       deleted: { folder: true },
     });
     expect((await forkFiles(f)).result).toEqual([]);
   } finally {
+    dirs.closeAll();
     await f.close();
   }
 });

@@ -1,19 +1,10 @@
-import { errorMessage } from "./runtime-value.ts";
-import { object } from "./wire.ts";
 // Live fork test sessions: one fork child that stays alive between Q's turns, owned by the server process (not by an execution, whose worker dies with
 // its turn). A session copies the built fork tree into its own temp directory, runs it through the same host as `runForkTest` (isolation, minimal
 // environment, metering proxy), with tools from the chat through the runtime relay. `stop` checks for leftover processes and files.
 
 import { randomUUID } from "node:crypto";
 import { existsSync, readlinkSync, realpathSync } from "node:fs";
-import {
-  appendFile,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { appendFile, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
@@ -48,8 +39,20 @@ import {
   type RunForkTestOptions,
   trackTree,
 } from "./fork-test.ts";
-import { isBoolean, isNumber, isString } from "./runtime-value.ts";
-import { NoSpaceError, ROOT_RE, Scratch, sharedScratch } from "./scratch.ts";
+import {
+  errorMessage,
+  isBoolean,
+  isNumber,
+  isString,
+} from "./runtime-value.ts";
+import {
+  type Lease,
+  NoSpaceError,
+  ROOT_RE,
+  Scratch,
+  sharedScratch,
+} from "./scratch.ts";
+import { object } from "./wire.ts";
 
 /** `stopping` is shown from the moment a stop begins until the cleanup has been verified. */
 export type SessionState =
@@ -215,6 +218,15 @@ export function borrowWords(asked: AskedTools): string[] {
 /** What the window's "Add" adds at once, and the most a test session's budget may reach in all. */
 export const MAX_BUDGET_STEP_USD = 1;
 export const MAX_SESSION_BUDGET_USD = 10;
+/** Refuses a session budget above `MAX_SESSION_BUDGET_USD`: the one cap for a start, for the window's "Add", and for `sessionStart` before it asks for a yes. */
+export function checkSessionCap(usd: number, sessionId?: string): void {
+  if (usd > MAX_SESSION_BUDGET_USD + 1e-9)
+    throw new SessionError(
+      "invalid",
+      `A test session's budget stops at $${MAX_SESSION_BUDGET_USD}.`,
+      sessionId,
+    );
+}
 /** A fork's file larger than this is not copied into Q's chat; the session log says so. */
 export const MAX_COPIED_FILE_BYTES = 100 * 1024 * 1024;
 /** One session copies at most this many files and bytes into Q's chat, so a fork that keeps making files cannot fill it; past either, the log says so once. */
@@ -261,6 +273,8 @@ export interface TestStartParams {
   budgetUsd: number;
   deadlineMs: number;
   promptCount: number;
+  /** Owned by the test once its calling turn hands it off. */
+  abort?: AbortController;
   run: (env: TestEnv) => Promise<JsonObject>;
 }
 export type TestRunView = {
@@ -369,23 +383,15 @@ interface Live {
   stopReason?: SessionStopReason;
   cleanup?: SessionCleanup;
   stopPromise?: Promise<SessionView>;
+  /** Stop startup before it launches a child, then wait for any acquired resources. */
+  startupAbort: AbortController;
+  startup: Promise<void>;
   /** Resolves when a stop begins, so a waiting turn returns instead of hanging until its cap. */
   stopping: Promise<void>;
   beginStop: () => void;
   turnEnds: Map<string, (end: { stopReason: string; error?: string }) => void>;
-  /** Files on their way in from the window, by upload id: the pieces so far, staged inside the session's own folder. */
-  uploads: Map<
-    string,
-    {
-      name: string;
-      mimeType: string;
-      size: number;
-      count: number;
-      next: number;
-      received: number;
-      path: string;
-    }
-  >;
+  /** Files on their way in from the window, by upload id, staged in leases outside the fork's directory. */
+  uploads: Map<string, Upload>;
   /** Files the window added to the fork's own session files (its FILES_ROOT, inside the session folder), by path: only these may be attached to a message. */
   files: Map<
     string,
@@ -400,8 +406,17 @@ export const SESSION_FILE_PIECE_CHARS = 48_000;
 /** Files a session may hold from the window, and files one message may carry. */
 export const SESSION_FILES_MAX = 20;
 export const MESSAGE_FILES_MAX = 10;
-/** Where pieces are staged, inside the session's own folder (deleted with it). */
-const UPLOAD_STAGING = ".q-window-uploads";
+type Upload = {
+  name: string;
+  mimeType: string;
+  size: number;
+  count: number;
+  next: number;
+  received: number;
+  lease: Lease;
+  writing: boolean;
+  cancelled: boolean;
+};
 
 /** A record may carry `onLost`, called when it is finally given up on (a session log part: the log then says so). */
 type Outgoing =
@@ -623,13 +638,11 @@ export class ForkSessionManager {
       }
     const buffer = this.buffers.get(chat) ?? { items: [], bytes: 0 };
     this.buffers.set(chat, buffer);
-    buffer.items.push(
-      (() => {
-        const record1 = { kind: "record" as const, record };
-        if (o.onLost) return { ...record1, onLost: o.onLost };
-        return record1;
-      })(),
-    );
+    buffer.items.push({
+      kind: "record" as const,
+      record,
+      ...(o.onLost && { onLost: o.onLost }),
+    });
   }
 
   // ---- views ----
@@ -709,19 +722,13 @@ export class ForkSessionManager {
     });
   }
   private record(s: Live, phase: "started" | "stopped") {
-    this.emitRecord(
-      s.chatId,
-      (() => {
-        const record = {
-          kind: "forkSession",
-          phase,
-          ...this.view(s),
-          dir: s.dir,
-        };
-        if (s.pid !== undefined) return { ...record, pid: s.pid };
-        return record;
-      })(),
-    );
+    this.emitRecord(s.chatId, {
+      kind: "forkSession",
+      phase,
+      ...this.view(s),
+      dir: s.dir,
+      ...(s.pid !== undefined && { pid: s.pid }),
+    });
   }
   private owned(id: string, chatId?: string): Live | undefined {
     const s = this.all.get(id);
@@ -805,8 +812,11 @@ export class ForkSessionManager {
     const chat = chatKey(p.chatId);
     const already = this.lives.get(chat);
     if (already) return { view: this.view(already), refused: "live" };
+    checkSessionCap(p.budgetUsd);
     const id = randomUUID();
     let resolveStopping!: () => void;
+    const startup = Promise.withResolvers<void>();
+    const startupAbort = new AbortController();
     const relay = new ForkRelay(
       (n, d) => this.deliver(chat, n, d),
       id,
@@ -833,6 +843,8 @@ export class ForkSessionManager {
           this.emitRecord(chat, record, { strict: true, onLost }),
         this.o.now,
       ),
+      startup: startup.promise,
+      startupAbort,
       stopping: new Promise<void>((resolve) => {
         resolveStopping = resolve;
       }),
@@ -856,129 +868,77 @@ export class ForkSessionManager {
       const plan: IsolationPlan = p.target
         ? { isolation: "none", reason: "decided by the third-party sandbox" }
         : await (this.o.isolation ?? detectForkIsolation)();
+      startupAbort.signal.throwIfAborted();
       s.isolation = p.target ? "namespace" : plan.isolation;
       this.status(s);
-      await this.scratch.ensureHeadroom(); // room before the copy and the child
-      s.dir = (
-        await this.scratch.leaseOrRecover(DIR_PREFIX.slice(0, -1), "chat")
-      ).dir;
-      await copyTree(p.builtDir, s.dir);
-      const host = ForkHost.create(
-        (() => {
-          const record2 = {
-            scratch: this.scratch,
-            forkDir: s.dir,
-            budgetUsd: p.budgetUsd,
-            model: p.model,
-            modelLimits: p.modelLimits,
-            startupTimeoutMs: this.o.startupTimeoutMs,
-            bun: this.o.bun,
-            isolation: async () => plan,
-          };
-          let withTarget:
-            | {
-                target: TargetLaunch;
-                targetIsolation: (() => Promise<ThirdPartyPlan>) | undefined;
-              }
-            | undefined;
-          if (p.target)
-            withTarget = {
-              target: p.target.launch,
-              targetIsolation: this.o.targetIsolation,
-            };
-          const record3 = {
-            // Its own process group by default: a fork that dies on its own leaves grandchildren that pid tracking cannot find, but the group can.
-            detached: this.o.detached ?? true,
-            // A pipe from Q on the child's stdin: if Q is killed the pipe closes and the child exits instead of outliving its owner.
-            lifeline: true,
-            prices: this.o.prices,
-            aliasModels: this.o.aliasModels,
-          };
-          // The agent's runtime: the tools it asked for, borrowed from Q's chat under Agency's own approvals, and a scratch memory of its own.
-          let withRelay:
-            | {
-                relay:
-                  | {
-                      asked: AskedTools;
-                      approvals: {
-                        waiting: (
-                          state: string,
-                          card: JsonObject | undefined,
-                          tool: string,
-                        ) => void;
-                        settled: (state: string, outcome: string) => void;
-                      };
-                    }
-                  | {
-                      upstream: RuntimeAccess;
-                      asked: AskedTools;
-                      approvals: {
-                        waiting: (
-                          state: string,
-                          card: JsonObject | undefined,
-                          tool: string,
-                        ) => void;
-                        settled: (state: string, outcome: string) => void;
-                      };
-                    };
-              }
-            | undefined;
-          if (p.asked)
-            withRelay = {
-              relay: (() => {
-                const record = {
-                  asked: p.asked,
-                  approvals: {
-                    waiting: (
-                      state: string,
-                      card: JsonObject | undefined,
-                      tool: string,
-                    ) => this.approvalWaiting(s, p.chatId, state, card, tool),
-                    settled: (state: string, outcome: string) =>
-                      this.approvalSettled(s, p.chatId, state, outcome),
-                  },
-                };
-                if (this.o.runtime)
-                  return { ...record, upstream: this.o.runtime };
-                return record;
-              })(),
-            };
-          return {
-            ...record2,
-            ...withTarget,
-            ...record3,
-            ...withRelay,
-            // Nothing is kept in memory from a long session: the relay and the scene see events and pages as they arrive.
-            retain: { events: 0, eventBytes: 0, sceneBytes: 0 },
-            onScene: (scene) => {
-              // Only the first page is relayed to the window, so input is addressed to that one; a newer page is noted, and input is refused.
-              s.latestSceneId = scene.sceneId;
-              if (s.sceneId === undefined) s.sceneId = scene.sceneId;
-              s.relay.scene(scene.sceneId, scene.html, scene.fileAccess);
-              if (scene.notShown && s.sceneId === scene.sceneId) {
-                s.pageNotShown = scene.notShown;
-                if (s.state !== "starting") this.status(s);
-              }
-              if (
-                s.sceneId !== scene.sceneId &&
-                s.state !== "starting" &&
-                !s.stopPromise
-              )
-                this.status(s);
+      await this.prepareCopy(s, DIR_PREFIX, p.builtDir, startupAbort.signal);
+      startupAbort.signal.throwIfAborted();
+      const host = ForkHost.create({
+        scratch: this.scratch,
+        forkDir: s.dir,
+        budgetUsd: p.budgetUsd,
+        model: p.model,
+        modelLimits: p.modelLimits,
+        startupTimeoutMs: this.o.startupTimeoutMs,
+        bun: this.o.bun,
+        isolation: async () => plan,
+        ...(p.target && {
+          target: p.target.launch,
+          targetIsolation: this.o.targetIsolation,
+        }),
+        // Its own process group by default: a fork that dies on its own leaves grandchildren that pid tracking cannot find, but the group can.
+        detached: this.o.detached ?? true,
+        // A pipe from Q on the child's stdin: if Q is killed the pipe closes and the child exits instead of outliving its owner.
+        lifeline: true,
+        prices: this.o.prices,
+        aliasModels: this.o.aliasModels,
+        // The agent's runtime: the tools it asked for, borrowed from Q's chat under Agency's own approvals, and a scratch memory of its own.
+        ...(p.asked && {
+          relay: {
+            asked: p.asked,
+            approvals: {
+              waiting: (
+                state: string,
+                card: JsonObject | undefined,
+                tool: string,
+              ) => this.approvalWaiting(s, p.chatId, state, card, tool),
+              settled: (state: string, outcome: string) =>
+                this.approvalSettled(s, p.chatId, state, outcome),
             },
-            onEvent: (event) => this.onEvent(s, event),
-            // A cut-off window turn aborts its model request, whose usage is then unknown: it stops the session like any unknown usage, but under its own name.
-            // A used-up budget pauses the session instead of ending it, so the user can add more and keep the fork's chat and page (Dec 4, 2026).
-            onHalt: (reason) =>
-              reason === "budget"
-                ? this.budgetUsedUp(s)
-                : void this.finish(s, s.cancelCause ?? "unknown_usage"),
-          };
-        })(),
-      );
+            ...(this.o.runtime && { upstream: this.o.runtime }),
+          },
+        }),
+        // Nothing is kept in memory from a long session: the relay and the scene see events and pages as they arrive.
+        retain: { events: 0, eventBytes: 0, sceneBytes: 0 },
+        onScene: (scene) => {
+          // Only the first page is relayed to the window, so input is addressed to that one; a newer page is noted, and input is refused.
+          s.latestSceneId = scene.sceneId;
+          if (s.sceneId === undefined) s.sceneId = scene.sceneId;
+          s.relay.scene(scene.sceneId, scene.html, scene.fileAccess);
+          if (scene.notShown && s.sceneId === scene.sceneId) {
+            s.pageNotShown = scene.notShown;
+            if (s.state !== "starting") this.status(s);
+          }
+          if (
+            s.sceneId !== scene.sceneId &&
+            s.state !== "starting" &&
+            !s.stopPromise
+          )
+            this.status(s);
+        },
+        onEvent: (event) => this.onEvent(s, event),
+        // A cut-off window turn aborts its model request, whose usage is then unknown: it stops the session like any unknown usage, but under its own name.
+        // A used-up budget pauses the session instead of ending it, so the user can add more and keep the fork's chat and page (Dec 4, 2026).
+        onHalt: (reason) =>
+          reason === "budget"
+            ? this.budgetUsedUp(s)
+            : void this.finish(s, s.cancelCause ?? "unknown_usage"),
+      });
       s.host = host;
-      await host.launch();
+      await host.launch(startupAbort.signal);
       s.pid = host.pid;
+      startup.resolve(); // cleanup can close the host while connect is still waiting
+      startupAbort.signal.throwIfAborted();
       if (p.target) s.isolation = host.plan.isolation; // what the sandbox really was
       this.record(s, "started");
       s.log.add(
@@ -999,6 +959,7 @@ export class ForkSessionManager {
       this.status(s);
       return { view: this.view(s) };
     } catch (error) {
+      startup.resolve(); // finish waits for startup, so release it before asking for cleanup
       const stderr = s.host?.stderrTail
         ? ` Child output: ${s.host.stderrTail.slice(-300)}`
         : "";
@@ -1028,14 +989,10 @@ export class ForkSessionManager {
       );
     if (event.sequence !== undefined) this.logEvent(s, p);
     if (p.type === "turnEnd")
-      s.turnEnds.get(p.turnId)?.(
-        (() => {
-          const record = { stopReason: p.stopReason };
-          if (p.error)
-            return { ...record, error: `${p.error.code}: ${p.error.message}` };
-          return record;
-        })(),
-      );
+      s.turnEnds.get(p.turnId)?.({
+        stopReason: p.stopReason,
+        ...(p.error && { error: `${p.error.code}: ${p.error.message}` }),
+      });
   }
 
   /** Agency parked one of the agent's borrowed calls on the user: show Agency's approval in Q's chat, as Q shows its own ([RuntimeMCP.md](https://github.com/5d-tech/protocols/blob/main/axe/specs/RuntimeMCP.md), "Approvals (MRTR)"). */
@@ -1050,14 +1007,10 @@ export class ForkSessionManager {
       card && isString(card.title)
         ? String(card.title).slice(0, 200)
         : undefined;
-    s.approvals.set(
-      state,
-      (() => {
-        const record = { tool: tool.slice(0, 200) };
-        if (title) return { ...record, title };
-        return record;
-      })(),
-    );
+    s.approvals.set(state, {
+      tool: tool.slice(0, 200),
+      ...(title && { title }),
+    });
     s.log.add(
       "refused",
       `The agent's ${tool.slice(0, 200)} call waits for the user's approval in Q's chat.`,
@@ -1126,12 +1079,7 @@ export class ForkSessionManager {
         `Add between $0 and $${MAX_BUDGET_STEP_USD} at a time.`,
         id,
       );
-    if (s.budgetUsd + usd > MAX_SESSION_BUDGET_USD + 1e-9)
-      throw new SessionError(
-        "invalid",
-        `A test session's budget stops at $${MAX_SESSION_BUDGET_USD}.`,
-        id,
-      );
+    checkSessionCap(s.budgetUsd + usd, id);
     s.host?.proxy.raiseBudget(usd);
     s.budgetUsd = Math.round((s.budgetUsd + usd) * 1e6) / 1e6;
     s.outOfBudget = false;
@@ -1155,6 +1103,8 @@ export class ForkSessionManager {
     if (!files || !folder || chat === undefined || !s.host || s.stopPromise)
       return;
     try {
+      if (!Number.isSafeInteger(file.size) || file.size < 0)
+        throw new Error("its declared size is invalid");
       const max = this.o.maxCopiedFileBytes ?? MAX_COPIED_FILE_BYTES;
       if (file.size > max)
         throw new Error(
@@ -1175,13 +1125,7 @@ export class ForkSessionManager {
       }
       copied.files++;
       copied.bytes += file.size;
-      const bytes = new Uint8Array(
-        await boundedWait(
-          `reading ${file.path} from the fork`,
-          s.host.readFile(file.path, file.sha256),
-          30_000,
-        ),
-      );
+      const bytes = await s.host.readFile(file.path, file.sha256, file.size);
       await boundedWait(
         `saving ${file.path} in Q's chat`,
         Promise.resolve(
@@ -1340,8 +1284,8 @@ export class ForkSessionManager {
   }
 
   /**
-   * One piece of a file the window adds. Pieces arrive in order and are staged in the session's own folder; the last one hands the whole file to the fork's
-   * own Portal file store (`uploadFile`: its FILES_ROOT, inside the session folder), as Agency's upload would. Nothing is written anywhere else.
+   * One piece of a file the window adds. Pieces arrive in order and are staged in private host scratch. The last one hands the whole file to the fork's
+   * Portal file store (`uploadFile`: its FILES_ROOT, inside the session folder), as Agency's upload would.
    * Accepted while the fork answers (adding a file starts no turn). Returns the stored file once the last piece is in, else the progress.
    */
   async addFilePiece(
@@ -1356,6 +1300,7 @@ export class ForkSessionManager {
       b64: string;
     },
     chatId?: string,
+    signal?: AbortSignal,
   ): Promise<{
     received: number;
     file?: {
@@ -1412,12 +1357,6 @@ export class ForkSessionManager {
           "The file's piece count does not match its size",
           id,
         );
-      const staging = join(s.dir, UPLOAD_STAGING);
-      // Not recursive: if a stop already removed the session folder, this fails instead of recreating it.
-      await mkdir(staging).catch((e) => {
-        if (e?.code !== "EEXIST") throw this.stoppedOr(s, id, e);
-      });
-      this.alive(s, id);
       u = {
         name: piece.name,
         mimeType: piece.mimeType,
@@ -1425,10 +1364,11 @@ export class ForkSessionManager {
         count,
         next: 0,
         received: 0,
-        path: join(staging, randomUUID()),
+        lease: this.scratch.lease("q-upload", "job"),
+        writing: false,
+        cancelled: false,
       };
       s.uploads.set(uploadId, u);
-      await writeFile(u.path, new Uint8Array(0));
     }
     if (!u)
       throw new SessionError(
@@ -1436,52 +1376,53 @@ export class ForkSessionManager {
         "Unknown upload; start again from the first piece",
         id,
       );
-    if (index !== u.next || count !== u.count) {
-      this.dropUpload(s, uploadId);
-      throw new SessionError(
-        "invalid",
-        "A piece arrived out of order; the upload was cancelled",
-        id,
-      );
-    }
-    const bytes = Buffer.from(piece.b64, "base64");
-    if (
-      piece.b64.length > SESSION_FILE_PIECE_CHARS ||
-      u.received + bytes.length > u.size
-    ) {
-      this.dropUpload(s, uploadId);
-      throw new SessionError(
-        "invalid",
-        "A piece is larger than the file said; the upload was cancelled",
-        id,
-      );
-    }
-    await appendFile(u.path, bytes).catch((e) => {
-      throw this.stoppedOr(s, id, e);
-    });
-    this.alive(s, id);
-    if (s.uploads.get(uploadId) !== u)
-      throw new SessionError("invalid", "That upload was cancelled", id);
-    u.received += bytes.length;
-    u.next++;
-    if (u.next < u.count) return { received: u.received };
-    s.uploads.delete(uploadId);
+    const path = join(u.lease.dir, "bytes");
+    const session = s.host.session;
     try {
+      this.checkUpload(s, u, signal);
+      if (index !== u.next || count !== u.count || u.writing)
+        throw new SessionError(
+          "invalid",
+          "A piece arrived out of order; the upload was cancelled",
+          id,
+        );
+      const bytes = Buffer.from(piece.b64, "base64");
+      if (
+        piece.b64.length > SESSION_FILE_PIECE_CHARS ||
+        u.received + bytes.length > u.size
+      )
+        throw new SessionError(
+          "invalid",
+          "A piece is larger than the file said; the upload was cancelled",
+          id,
+        );
+      u.writing = true;
+      await appendFile(path, bytes, { mode: 0o600 });
+      this.checkUpload(s, u, signal);
+      u.received += bytes.length;
+      u.next++;
+      if (u.next < u.count) {
+        u.writing = false;
+        return { received: u.received };
+      }
       if (u.received !== u.size)
         throw new SessionError(
           "invalid",
           "The file arrived incomplete; nothing was added",
           id,
         );
-      const whole = await readFile(u.path).catch((e) => {
-        throw this.stoppedOr(s, id, e);
+      const whole = await readFile(path);
+      if (!(await u.lease.release()))
+        throw new Error("the upload staging folder could not be removed");
+      this.checkUpload(s, u, signal);
+      const { file } = await session.uploadFile(whole, {
+        name: u.name,
+        mimeType: u.mimeType,
       });
-      this.alive(s, id);
-      const { file } = await s.host.session
-        .uploadFile(whole, { name: u.name, mimeType: u.mimeType })
-        .catch((e) => {
-          throw this.stoppedOr(s, id, e);
-        });
+      if ((u.cancelled || signal?.aborted) && !s.stopPromise)
+        await session.removeFile(file.path).catch(() => {});
+      this.checkUpload(s, u, signal);
+      s.uploads.delete(uploadId);
       s.files.set(file.path, {
         name: u.name,
         mimeType: u.mimeType,
@@ -1502,8 +1443,12 @@ export class ForkSessionManager {
           name: u.name,
         },
       };
-    } finally {
-      await rm(u.path, { force: true });
+    } catch (error) {
+      await this.dropUpload(s, uploadId, u);
+      if (s.stopPromise)
+        throw new SessionError("stopped", "That test session is stopped", id);
+      if (error instanceof SessionError) throw error;
+      throw new SessionError("invalid", errorMessage(error), id);
     }
   }
 
@@ -1533,32 +1478,33 @@ export class ForkSessionManager {
       : [];
   }
 
-  /** The user removed a chip whose file was still uploading: forget the upload and its staged bytes, so it no longer counts toward the session's limit. */
-  cancelUpload(id: string, uploadId: string, chatId?: string): void {
-    const s = this.owned(id, chatId);
-    if (s?.uploads.has(uploadId)) this.dropUpload(s, uploadId);
-  }
-
-  /** A stop that began while a file piece was being written ends the upload as "stopped", never by recreating the removed folder. */
-  private alive(s: Live, id: string): void {
-    if (s.state === "stopped" || s.stopPromise || !s.host?.session)
-      throw new SessionError("stopped", "That test session is stopped", id);
-  }
-
-  private stoppedOr<Cause>(
-    s: Live,
+  /** The user removed a chip whose file was still uploading: discard the staged bytes and free its slot. */
+  async cancelUpload(
     id: string,
-    cause: Cause,
-  ): Cause | SessionError {
-    return s.state === "stopped" || s.stopPromise || !s.host?.session
-      ? new SessionError("stopped", "That test session is stopped", id)
-      : cause;
+    uploadId: string,
+    chatId?: string,
+  ): Promise<void> {
+    const s = this.owned(id, chatId);
+    const u = s?.uploads.get(uploadId);
+    if (s && u) await this.dropUpload(s, uploadId, u);
   }
 
-  private dropUpload(s: Live, uploadId: string) {
-    const u = s.uploads.get(uploadId);
-    s.uploads.delete(uploadId);
-    if (u) void rm(u.path, { force: true });
+  private checkUpload(s: Live, u: Upload, signal?: AbortSignal): void {
+    if (s.state === "stopped" || s.stopPromise)
+      throw new SessionError("stopped", "That test session is stopped", s.id);
+    if (u.cancelled || signal?.aborted)
+      throw new SessionError("invalid", "That upload was cancelled", s.id);
+  }
+
+  private async dropUpload(
+    s: Live,
+    uploadId: string,
+    u: Upload,
+  ): Promise<void> {
+    u.cancelled = true;
+    if (await u.lease.release()) {
+      if (s.uploads.get(uploadId) === u) s.uploads.delete(uploadId);
+    } else s.log.add("error", "An upload staging folder could not be removed.");
   }
 
   /**
@@ -1689,16 +1635,13 @@ export class ForkSessionManager {
             await Bun.sleep(50);
           settle();
           return ended(
-            (() => {
-              const record = {
-                view: this.view(s),
-                answer: "",
-                ms: Date.now() - t0,
-              };
-              let withTimedOut: { timedOut: true } | undefined;
-              if (outcome === "cap") withTimedOut = { timedOut: true };
-              return { ...record, ...withTimedOut, errors: [] };
-            })(),
+            {
+              view: this.view(s),
+              answer: "",
+              ms: Date.now() - t0,
+              ...(outcome === "cap" && { timedOut: true as const }),
+              errors: [],
+            },
             outcome === "cap" ? "cancelled at the answer limit" : "cancelled",
           );
         }
@@ -1774,15 +1717,15 @@ export class ForkSessionManager {
   async stopAll(
     reason: SessionStopReason = "shutdown",
   ): Promise<SessionView[]> {
-    const out: SessionView[] = [];
-    // Capture the sessions present at shutdown before awaiting individual stops.
-    const sessions = Array.from(this.all.values());
-    for (const s of sessions)
-      if (!s.stopPromise || s.state !== "stopped")
-        out.push(await this.finish(s, reason).catch(() => this.view(s)));
-    await this.stopTests();
-    await this.stopChecks();
-    return out;
+    const sessions = [...this.lives.values()].map((s) =>
+      this.finish(s, reason).catch(() => this.view(s)),
+    );
+    const [stopped] = await Promise.all([
+      Promise.all(sessions),
+      this.stopTests(),
+      this.stopChecks(),
+    ]);
+    return stopped;
   }
 
   private finish(s: Live, reason: SessionStopReason): Promise<SessionView> {
@@ -1797,10 +1740,15 @@ export class ForkSessionManager {
     s.stopReason = reason;
     s.beginStop();
     clearTimeout(s.idle);
+    s.startupAbort.abort(new Error("the session was stopped while it started"));
     // The cleanup takes a few seconds; the window and the tool see `stopping` meanwhile (the view reads it from `stopPromise`, set by `finish`).
     queueMicrotask(() => {
       if (s.state !== "stopped") this.status(s);
     });
+    await s.startup;
+    const droppingUploads = Promise.all(
+      [...s.uploads].map(([id, u]) => this.dropUpload(s, id, u)),
+    );
     let processesLeft = 0;
     try {
       const closed = await s.host?.close(this.o.listProcesses, this.o.graceMs);
@@ -1827,6 +1775,7 @@ export class ForkSessionManager {
       await boundedWait("the fork's last file copy", s.copying, 5_000).catch(
         () => {},
       );
+    await droppingUploads;
     const dirRemoved = await this.removeDir(s.dir);
     s.cleanup = { processesLeft, dirRemoved };
     s.state = "stopped";
@@ -1842,6 +1791,24 @@ export class ForkSessionManager {
     this.record(s, "stopped");
     this.trim();
     return this.view(s);
+  }
+
+  /** Keep ownership of the directory even when a stop arrived while the lease or copy was pending. */
+  private async prepareCopy(
+    owner: { dir: string },
+    prefix: string,
+    builtDir: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    signal.throwIfAborted();
+    await this.scratch.ensureHeadroom();
+    signal.throwIfAborted();
+    owner.dir = (
+      await this.scratch.leaseOrRecover(prefix.slice(0, -1), "chat")
+    ).dir;
+    signal.throwIfAborted();
+    await copyTree(builtDir, owner.dir);
+    signal.throwIfAborted();
   }
 
   private async removeDir(dir: string): Promise<boolean> {
@@ -1900,48 +1867,20 @@ export class ForkSessionManager {
     result?: JsonObject,
     cleanup?: SessionCleanup,
   ) {
-    this.emitRecord(
-      t.chatId,
-      (() => {
-        type RecordFields = {
-          cleanup?: SessionCleanup | undefined;
-          result?: JsonObject | undefined;
-          finishedAt?: string | undefined;
-          pid?: number | undefined;
-          kind: string;
-          phase: "started" | "finished";
-          testId: string;
-          startedAt: string;
-          budgetUsd: number;
-          deadlineMs: number;
-          promptCount: number;
-          dir: string;
-        };
-        const record: RecordFields = {
-          kind: "forkTest",
-          phase,
-          testId: t.id,
-          startedAt: t.startedAt,
-          budgetUsd: t.budgetUsd,
-          deadlineMs: t.deadlineMs,
-          promptCount: t.promptCount,
-          dir: t.dir,
-        };
-        if (t.pid !== undefined) {
-          record.pid = t.pid;
-        }
-        if (t.finishedAt) {
-          record.finishedAt = t.finishedAt;
-        }
-        if (result) {
-          record.result = result;
-        }
-        if (cleanup) {
-          record.cleanup = cleanup;
-        }
-        return record;
-      })(),
-    );
+    this.emitRecord(t.chatId, {
+      kind: "forkTest",
+      phase,
+      testId: t.id,
+      startedAt: t.startedAt,
+      budgetUsd: t.budgetUsd,
+      deadlineMs: t.deadlineMs,
+      promptCount: t.promptCount,
+      dir: t.dir,
+      ...(t.pid !== undefined && { pid: t.pid }),
+      ...(t.finishedAt && { finishedAt: t.finishedAt }),
+      ...(result && { result }),
+      ...(cleanup && { cleanup }),
+    });
   }
   /** The chat's running test, or the tests of the chat that this process (or its records) knows, newest first. */
   listTests(chatId?: string): TestRunView[] {
@@ -1984,6 +1923,9 @@ export class ForkSessionManager {
     const running = this.testsRunning.get(chat);
     if (running) return { refused: this.testView(running) };
     const id = randomUUID();
+    const prepared = Promise.resolve().then(() =>
+      this.prepareCopy(t, TEST_DIR_PREFIX, p.builtDir, t.abort.signal),
+    );
     const t: TestRun = {
       id,
       chatId: chat,
@@ -1993,72 +1935,84 @@ export class ForkSessionManager {
       budgetUsd: p.budgetUsd,
       deadlineMs: p.deadlineMs,
       promptCount: p.promptCount,
-      abort: new AbortController(),
-      done: Promise.resolve({}),
+      abort: p.abort ?? new AbortController(),
+      done: prepared.then(
+        () => this.runTest(t, p.run),
+        (error) => {
+          if (t.abort.signal.aborted)
+            return this.endTest(t, { outcome: "aborted", testId: id });
+          return this.endTest(
+            t,
+            {
+              outcome: "error",
+              testId: id,
+              error:
+                error instanceof NoSpaceError
+                  ? error.message
+                  : `The test could not start: ${errorMessage(error).slice(0, 300)}`,
+            },
+            false,
+          );
+        },
+      ),
     };
     this.testsRunning.set(chat, t); // reserved before any await, so a second start in the same tick is refused too
     this.tests.set(id, t);
-    const end = async (result: JsonObject, cleanup?: SessionCleanup) => {
-      t.result = result;
-      t.state = "finished";
-      t.finishedAt = new Date((this.o.now ?? Date.now)()).toISOString();
-      if (this.testsRunning.get(chat) === t) this.testsRunning.delete(chat);
-      this.testRecord(t, "finished", result, cleanup);
-      this.trimTests();
-      return result;
-    };
-    try {
-      await this.scratch.ensureHeadroom(); // room before the copy and the child
-      t.dir = (
-        await this.scratch.leaseOrRecover(TEST_DIR_PREFIX.slice(0, -1), "chat")
-      ).dir;
-      await copyTree(p.builtDir, t.dir);
-    } catch (error) {
-      const dirRemoved = await this.removeDir(t.dir);
-      t.done = end(
-        {
-          outcome: "error",
-          testId: id,
-          error:
-            error instanceof NoSpaceError
-              ? error.message
-              : `The test could not start: ${errorMessage(error).slice(0, 300)}`,
-        },
-        { processesLeft: 0, dirRemoved },
-      );
-      return { testId: id, done: t.done, cancel: () => {} };
-    }
-    this.testRecord(t, "started");
-    t.done = (async () => {
-      let result: JsonObject;
-      try {
-        result = await p.run({
-          testId: id,
-          dir: t.dir,
-          signal: t.abort.signal,
-          send: (name, data) => this.deliver(chat, name, data),
-          onLaunch: (pid) => {
-            t.pid = pid;
-            this.testRecord(t, "started"); // the pid, for a restarted Q to find the child
-          },
-        });
-      } catch (error) {
-        result = {
-          outcome: "error",
-          testId: id,
-          error: `The test failed: ${errorMessage(error).slice(0, 300)}`,
-        };
-      }
-      // runForkTest killed its child and closed its proxy before returning; the copy of the fork is removed here, and a child still alive is reported.
-      const left = t.pid !== undefined && !isGone(t.pid) ? 1 : 0;
-      const dirRemoved = await this.removeDir(t.dir);
-      return end(
-        { ...result, cleanup: { processesLeft: left, dirRemoved } },
-        { processesLeft: left, dirRemoved },
-      );
-    })();
     t.done.catch(() => {});
+    // The copy is ready before the caller can return pending and remove its source.
+    await prepared.catch(() => t.done);
     return { testId: id, done: t.done, cancel: () => t.abort.abort() };
+  }
+
+  /** Start the scripted run only after setup succeeded and cancellation is still clear. */
+  private async runTest(
+    t: TestRun,
+    run: TestStartParams["run"],
+  ): Promise<JsonObject> {
+    let result: JsonObject;
+    try {
+      t.abort.signal.throwIfAborted();
+      this.testRecord(t, "started");
+      t.abort.signal.throwIfAborted();
+      result = await run({
+        testId: t.id,
+        dir: t.dir,
+        signal: t.abort.signal,
+        send: (name, data) => this.deliver(t.chatId, name, data),
+        onLaunch: (pid) => {
+          t.pid = pid;
+          this.testRecord(t, "started"); // the pid, for a restarted Q to find the child
+        },
+      });
+    } catch (error) {
+      result = t.abort.signal.aborted
+        ? { outcome: "aborted", testId: t.id }
+        : {
+            outcome: "error",
+            testId: t.id,
+            error: `The test failed: ${errorMessage(error).slice(0, 300)}`,
+          };
+    }
+    return this.endTest(t, result);
+  }
+
+  /** Publish the final result after checking for a surviving child and removing the copy. */
+  private async endTest(
+    t: TestRun,
+    result: JsonObject,
+    includeCleanup = true,
+  ): Promise<JsonObject> {
+    const processesLeft = t.pid !== undefined && !isGone(t.pid) ? 1 : 0;
+    const cleanup = { processesLeft, dirRemoved: await this.removeDir(t.dir) };
+    const final = includeCleanup ? { ...result, cleanup } : result;
+    t.result = final;
+    t.state = "finished";
+    t.finishedAt = new Date((this.o.now ?? Date.now)()).toISOString();
+    if (this.testsRunning.get(t.chatId) === t)
+      this.testsRunning.delete(t.chatId);
+    this.testRecord(t, "finished", final, cleanup);
+    this.trimTests();
+    return final;
   }
 
   /** Cancel this chat's running test, if any, and wait (bounded) for its own cleanup. Returns its id. Never throws. */
@@ -2168,13 +2122,11 @@ export class ForkSessionManager {
         const outcome = object(r.result) ? String(r.result.outcome ?? "") : "";
         this.recordedTests.set(id, {
           chatId: chat,
-          view: (() => {
-            const record = { ...base };
-            let withFinishedAt: { finishedAt: string } | undefined;
-            if (isString(r.finishedAt))
-              withFinishedAt = { finishedAt: r.finishedAt };
-            return { ...record, ...withFinishedAt, outcome };
-          })(),
+          view: {
+            ...base,
+            ...(isString(r.finishedAt) && { finishedAt: r.finishedAt }),
+            outcome,
+          },
         });
         continue;
       }
@@ -2226,33 +2178,28 @@ export class ForkSessionManager {
     for (const [id, r] of last) {
       if (this.all.has(id) || this.recorded.has(id)) continue;
       const missing = Math.max(0, Math.floor(finite(r.missingUsage)));
-      const view: SessionView = (() => {
-        const record: SessionView = {
-          sessionId: id,
-          state: "stopped",
-          sourceStamp: String(r.sourceStamp ?? ""),
-          stale: false,
-          spentUsd: finite(r.spentUsd),
-          missingUsage: missing,
-          costComplete: r.costComplete === true && missing === 0,
-          budgetUsd: finite(r.budgetUsd),
-          idleMinutes: finite(r.idleMinutes, this.o.idleMs / 60_000),
-          answerSeconds: finite(r.answerSeconds, this.o.turnMs / 1000),
-          isolation: r.isolation === "namespace" ? "namespace" : "none",
-          startedAt: String(r.startedAt ?? ""),
-        };
-        if (isString(r.lastInputAt)) {
-          record.lastInputAt = r.lastInputAt;
-        }
-        if (r.isolationProfile === "third-party") {
-          record.isolationProfile = "third-party" as const;
-        }
-        if (object(r.target)) {
+      const view: SessionView = {
+        sessionId: id,
+        state: "stopped",
+        sourceStamp: String(r.sourceStamp ?? ""),
+        stale: false,
+        spentUsd: finite(r.spentUsd),
+        missingUsage: missing,
+        costComplete: r.costComplete === true && missing === 0,
+        budgetUsd: finite(r.budgetUsd),
+        idleMinutes: finite(r.idleMinutes, this.o.idleMs / 60_000),
+        answerSeconds: finite(r.answerSeconds, this.o.turnMs / 1000),
+        isolation: r.isolation === "namespace" ? "namespace" : "none",
+        startedAt: String(r.startedAt ?? ""),
+        ...(isString(r.lastInputAt) && { lastInputAt: r.lastInputAt }),
+        ...(r.isolationProfile === "third-party" && {
+          isolationProfile: "third-party" as const,
+        }),
+        ...(object(r.target) && {
           // SAFETY: The persisted forkSession record is written by record() with this exact view field.
-          record.target = r.target as SessionView["target"];
-        }
-        return record;
-      })();
+          target: r.target as SessionView["target"],
+        }),
+      };
       let restarted = false;
       if (r.phase === "stopped") {
         const reason = SESSION_STOP_REASONS.find(
@@ -2274,19 +2221,13 @@ export class ForkSessionManager {
           String(r.dir ?? ""),
           Number(r.pid),
         );
-        this.emitRecord(
-          chat,
-          (() => {
-            const record = {
-              kind: "forkSession",
-              phase: "stopped",
-              ...view,
-              dir: String(r.dir ?? ""),
-            };
-            if (isNumber(r.pid)) return { ...record, pid: r.pid };
-            return record;
-          })(),
-        );
+        this.emitRecord(chat, {
+          kind: "forkSession",
+          phase: "stopped",
+          ...view,
+          dir: String(r.dir ?? ""),
+          ...(isNumber(r.pid) && { pid: r.pid }),
+        });
       }
       this.recorded.set(id, { view, chatId: chat });
       out.push(view);

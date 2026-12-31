@@ -1,7 +1,7 @@
-// Files the test window adds: pieces staged in the session's own folder, stored by the fork's own Portal file store (its FILES_ROOT, inside that folder),
-// attached to a message as Agency attaches them, removable, and gone with the session. Real stand-in fork, real manager; no model beyond the fake broker.
+// Live test sessions (docs/FORKING.md): pieces stage in private host scratch, then Portal stores complete files in the fork's own FILES_ROOT.
+// Real filesystem, Portal and manager with a stand-in fork and fake model broker. Check accepted files, rejected pieces, cancellation and shutdown.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
+import { lstat, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   SESSION_FILE_MAX_BYTES,
@@ -34,6 +34,7 @@ function pieces(
     ),
   }));
 }
+/** All files under the fixture root; directories alone do not count. */
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -42,6 +43,13 @@ async function walk(dir: string): Promise<string[]> {
     else out.push(p);
   }
   return out;
+}
+
+/** Upload leases under this fixture's host scratch, alongside the fork's session directory. */
+async function staged(): Promise<string[]> {
+  return (await readdir(f.sessionsRoot))
+    .filter((name) => name.startsWith("q-upload-"))
+    .map((name) => join(f.sessionsRoot, name));
 }
 
 test("a file added in pieces is stored only in the session's own folder, goes with a message as a files: resource, and leaves with the session", async () => {
@@ -55,7 +63,17 @@ test("a file added in pieces is stored only in the session's own folder, goes wi
   expect(sent.length).toBe(3);
   const before = new Set(await walk(f.sessionsRoot));
   let last: Awaited<ReturnType<typeof m.addFilePiece>> | undefined;
-  for (const p of sent) last = await m.addFilePiece(view.sessionId, p);
+  last = await m.addFilePiece(view.sessionId, sent[0]!);
+  // The fork's writable tree never holds host staging files. Check the real directory and its permissions while a piece is staged.
+  const leases = await staged();
+  expect(leases).toHaveLength(1);
+  expect((await lstat(leases[0]!)).mode & 0o777).toBe(0o700);
+  expect(await readFile(join(leases[0]!, "bytes"))).toEqual(
+    Buffer.from(bytes.subarray(0, 36_000)),
+  );
+  expect(await readdir(dir)).not.toContain(".q-window-uploads");
+  for (const p of sent.slice(1)) last = await m.addFilePiece(view.sessionId, p);
+  expect(await staged()).toEqual([]);
   expect(last!.file).toMatchObject({
     size: 80_000,
     mimeType: "text/plain",
@@ -115,7 +133,8 @@ test("pieces out of order, a size over the limit, or a wrong piece count are ref
   );
   await expect(m.addFilePiece(view.sessionId, p[1]!)).rejects.toThrow(
     "Unknown upload",
-  ); // the upload was dropped
+  );
+  expect(await staged()).toEqual([]);
   await expect(
     m.addFilePiece(view.sessionId, {
       ...pieces(new Uint8Array(1), "up-3")[0]!,
@@ -135,24 +154,22 @@ test("an upload the user cancels is dropped with its staged bytes and no longer 
   m.setSink(c.sink);
   const { view } = await m.start(f.params());
   const { dir } = await f.processesOf(c.records);
-  const staged = async () =>
-    (await readdir(join(dir, ".q-window-uploads")).catch(() => [])).length;
   const bytes = new Uint8Array(80_000);
   for (let i = 0; i < 20; i++)
     await m.addFilePiece(view.sessionId, pieces(bytes, `up-${i}`)[0]!);
-  expect(await staged()).toBe(20);
+  expect(await staged()).toHaveLength(20);
   await expect(
     m.addFilePiece(view.sessionId, pieces(bytes, "up-20")[0]!),
   ).rejects.toThrow("at most 20");
-  m.cancelUpload(view.sessionId, "up-0");
-  await Bun.sleep(20);
-  expect(await staged()).toBe(19);
+  await m.cancelUpload(view.sessionId, "up-0");
+  expect(await staged()).toHaveLength(19);
   await expect(
     m.addFilePiece(view.sessionId, pieces(bytes, "up-0")[1]!),
   ).rejects.toThrow("Unknown upload");
   await m.addFilePiece(view.sessionId, pieces(bytes, "up-20")[0]!);
   await m.stop(view.sessionId, "user");
   expect(f.exists(dir)).toBe(false);
+  expect(await staged()).toEqual([]);
 });
 
 test("upload ids that differ only in punctuation stage separately", async () => {
@@ -174,24 +191,67 @@ test("upload ids that differ only in punctuation stage separately", async () => 
   await m.stop(view.sessionId, "user");
 });
 
-// Guard, not a proven regression test: the race depends on timing, and the unfixed code also passed it in local runs.
-test("a stop that lands while a piece is being written ends the upload as stopped and never recreates the session folder", async () => {
-  for (let round = 0; round < 3; round++) {
-    const m = f.manager();
-    const c = f.collector();
-    m.setSink(c.sink);
-    const { view } = await m.start(f.params());
-    const { dir } = await f.processesOf(c.records);
-    const [added] = await Promise.allSettled([
-      m.addFilePiece(
-        view.sessionId,
-        pieces(new Uint8Array(80_000), "up-race")[0]!,
-      ),
-      m.stop(view.sessionId, "user"),
-    ]);
-    if (added.status === "rejected")
-      expect(added.reason).toBeInstanceOf(SessionError);
-    await Bun.sleep(20);
-    expect(f.exists(dir)).toBe(false);
+// A failed write used to leave the upload registered until the session ended.
+test("a staging write failure releases the upload slot", async () => {
+  const m = f.manager();
+  const { view } = await m.start(f.params());
+  try {
+    const sent = pieces(new Uint8Array(80_000), "write-failure");
+    await m.addFilePiece(view.sessionId, sent[0]!);
+    const leases = await staged();
+    expect(leases).toHaveLength(1);
+    await rm(leases[0]!, { recursive: true });
+    await expect(
+      m.addFilePiece(view.sessionId, sent[1]!),
+    ).rejects.toBeInstanceOf(SessionError);
+    await expect(m.addFilePiece(view.sessionId, sent[0]!)).resolves.toEqual({
+      received: 36_000,
+    });
+  } finally {
+    await m.stop(view.sessionId, "user");
   }
+  expect(await staged()).toEqual([]);
+});
+
+test("an interrupted file command releases the upload lease", async () => {
+  const m = f.manager();
+  const { view } = await m.start(f.params());
+  try {
+    const sent = pieces(new Uint8Array(80_000), "interrupted");
+    await m.addFilePiece(view.sessionId, sent[0]!);
+    expect(await staged()).toHaveLength(1);
+    const abort = new AbortController();
+    const added = m.addFilePiece(
+      view.sessionId,
+      sent[1]!,
+      undefined,
+      abort.signal,
+    );
+    abort.abort();
+    await expect(added).rejects.toThrow("That upload was cancelled");
+    expect(await staged()).toEqual([]);
+  } finally {
+    await m.stop(view.sessionId, "user");
+  }
+});
+
+test("a stop that begins during a pending piece releases its staging lease", async () => {
+  const m = f.manager();
+  const c = f.collector();
+  m.setSink(c.sink);
+  const { view } = await m.start(f.params());
+  const { dir } = await f.processesOf(c.records);
+  await m.addFilePiece(
+    view.sessionId,
+    pieces(new Uint8Array(80_000), "waiting")[0]!,
+  );
+  const added = m.addFilePiece(
+    view.sessionId,
+    pieces(new Uint8Array(80_000), "up-race")[0]!,
+  );
+  const stopped = m.stop(view.sessionId, "user");
+  await expect(added).rejects.toMatchObject({ code: "stopped" });
+  await stopped;
+  expect(f.exists(dir)).toBe(false);
+  expect(await staged()).toEqual([]);
 });

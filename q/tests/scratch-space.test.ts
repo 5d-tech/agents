@@ -9,6 +9,8 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -191,6 +193,39 @@ test("the reserve file is made only when free space is above four times its size
   // Back above the headroom: the next heavy-work check makes it again.
   await s.ensureHeadroom();
   expect(await s.makeReserve()).toBe(true);
+});
+
+test("the reserve is made when space recovers after a skipped attempt", async () => {
+  // A low-space return used to leave a settled attempt in the cache forever.
+  const reserveBytes = 4096;
+  let free = 4 * reserveBytes;
+  const s = make({
+    reserveBytes,
+    statfs: () => ({ bsize: 1, blocks: TOTAL, bavail: free, bfree: free }),
+  });
+  const path = join(s.root, RESERVE_FILE);
+  expect(await s.makeReserve()).toBe(false);
+  expect(existsSync(path)).toBe(false);
+
+  free++;
+  const attempt = s.makeReserve();
+  expect(s.makeReserve()).toBe(attempt);
+  expect(await attempt).toBe(true);
+  expect(lstatSync(path).size).toBe(reserveBytes);
+});
+
+test("the reserve is remade after an existing file is observed and then dropped", async () => {
+  // Finding an existing reserve used to leave a settled success after deletion.
+  const reserveBytes = 4096;
+  const s = make({ reserveBytes });
+  const path = join(s.root, RESERVE_FILE);
+  expect(await s.makeReserve()).toBe(true);
+  expect(await s.makeReserve()).toBe(true);
+  expect(await s.dropReserve()).toBe(true);
+  expect(existsSync(path)).toBe(false);
+
+  expect(await s.makeReserve()).toBe(true);
+  expect(lstatSync(path).size).toBe(reserveBytes);
 });
 
 test("ENOSPC once: the reserve is dropped, unpinned caches are evicted, and the retry succeeds; pinned or protected folders stay", async () => {
@@ -443,6 +478,34 @@ test("a kept fork folder is evicted under pressure only when a fresh fingerprint
   expect(
     alive(stale, unknown, unsaved, unreadable, noGuard, hangs, throws),
   ).toEqual(Array(7).fill(true));
+});
+
+test("disk pressure keeps a fork whose saved file was edited at the same size and time", async () => {
+  const s = make({}, 1_900_000);
+  const dirs = new ForkDirs(5, s);
+  const lease = s.lease("q-fork", "chat");
+  writeFileSync(
+    join(lease.dir, "agent.json"),
+    JSON.stringify({
+      manifestVersion: 1,
+      name: "example",
+      version: "1.0.0",
+      entrypoint: "bun app.ts",
+      protocol: "agentrpc.v1",
+      files: ["app.ts"],
+    }),
+  );
+  const source = join(lease.dir, "app.ts");
+  writeFileSync(source, "export const x = 1;\n");
+  const timestamp = new Date("2024-01-01T00:00:00Z");
+  utimesSync(source, timestamp, timestamp);
+  const savedPrint = await treeFingerprint(lease.dir);
+  dirs.put("edited", { dir: lease.dir, key: "k", savedPrint });
+  writeFileSync(source, "export const x = 7;\n");
+  utimesSync(source, timestamp, timestamp);
+  expect(statSync(source).mtime).toEqual(timestamp);
+  expect(await s.evictUnpinned()).toBe(0);
+  expect(alive(lease)).toEqual([true]);
 });
 
 test("a bundle cache entry's tree is held against eviction while a caller reads it", async () => {

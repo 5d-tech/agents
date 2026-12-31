@@ -122,18 +122,13 @@ export class CellProgress {
       this.o.turn.chars -= text.length;
     }
     try {
-      this.o.emit(
-        (() => {
-          const record = {
-            toolCallId: this.o.toolCallId,
-            seq: this.#seq++,
-            stream,
-            text,
-          };
-          if (truncated) return { ...record, truncated: true };
-          return record;
-        })(),
-      );
+      this.o.emit({
+        toolCallId: this.o.toolCallId,
+        seq: this.#seq++,
+        stream,
+        text,
+        ...(truncated && { truncated: true }),
+      });
     } catch {
       /* display only */
     }

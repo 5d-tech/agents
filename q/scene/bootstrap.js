@@ -1,3 +1,4 @@
+import { isObjectValue } from "../src/runtime-value.ts";
 // Display-only state transport for Agency's post-install event boundary.
 export function encodeState(state) {
   const ledger = state.metricsLedger;
@@ -5,6 +6,7 @@ export function encodeState(state) {
     version: 1,
     turns: state.turns,
     theme: state.theme,
+    auto: state.auto,
     ledger: ledger
       ? [...ledger.turns.values()].map((t) => ({
           ...t,
@@ -34,5 +36,6 @@ export function restoreState(state, text) {
   }
   state.turns = value.turns;
   state.theme = value.theme;
+  if (value.auto && isObjectValue(value.auto)) state.auto = value.auto;
   state.metricsLedger = { turns, owners };
 }

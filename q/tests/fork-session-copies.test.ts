@@ -82,6 +82,61 @@ test("each file the fork makes is copied into its folder in Q's chat, then annou
   await m.stop(view.sessionId, "user", "chat-1");
 });
 
+// The copy announces only verified bytes. The oversized stream stays open, so the next copy can complete only if reading stops at the byte bound.
+test.each([
+  [
+    "exceeds its declared size before EOF",
+    `new Response(new ReadableStream({
+      start(out) {
+        out.enqueue(new TextEncoder().encode("RIFF kit zero"));
+        out.enqueue(new Uint8Array([0]));
+      },
+    }))`,
+    "download exceeded its declared 13 bytes",
+  ],
+  [
+    "ends before its declared size",
+    `new Response("RIFF")`,
+    "download was 4 bytes, expected 13",
+  ],
+  [
+    "disagrees with its SHA-256",
+    `new Response("RIFF kit copy")`,
+    "download did not match its SHA-256",
+  ],
+])("a download that %s is refused while the next valid copy succeeds", async (name, response, error) => {
+  const chat = `copy-validation-${name}`;
+  const builtDir = await f.forkWithFileResponse(chat, response);
+  const stored: string[] = [];
+  const m = f.manager({
+    maxCopiedFileBytes: 13,
+    maxCopiedTotalBytes: 25,
+    files: { publish: async (_chat, path) => void stored.push(path) },
+  });
+  const c = f.collector();
+  m.setSink(c.sink, chat);
+  const { view } = await m.start({
+    ...f.params(0.2, { builtDir }),
+    chatId: chat,
+    filesFolder: folder,
+  });
+  try {
+    await m.send(view.sessionId, "make files", undefined, chat);
+    await f.waitFor("the next verified file announced", () =>
+      c.customs.some((x) => x.name === "q.forkFile"),
+    );
+    expect(stored).toEqual([`${folder}samples/kit-1.wav`]);
+    expect(
+      c.customs.filter((x) => x.name === "q.forkFile").map((x) => x.data.path),
+    ).toEqual(["samples/kit-1.wav"]);
+    expect(m.logText(view.sessionId, chat)).toContain(
+      `samples/kit-0.wav was not copied for the window: the ${error}`,
+    );
+  } finally {
+    await m.stop(view.sessionId, "user", chat);
+  }
+});
+
 test("without Q's chat files, or without a folder, nothing is copied and the window is told no folder", async () => {
   const m = f.manager();
   const c = f.collector();
@@ -191,7 +246,8 @@ test("files the user attached are not copied again, and a file over the copy lim
   await m.stop(view.sessionId, "user", "chat-5");
 });
 
-test("a page the window cannot show is named in the session's status, and its chat shows instead", async () => {
+// Dec 27, 2026: a page sent as a bundle of files (Croaker's index.html plus three.js) is folded into one page and shown, instead of falling back to the chat.
+test("a page sent as a bundle of files is folded into one page and shown in the window", async () => {
   const m = f.manager();
   const c = f.collector();
   m.setSink(c.sink, "chat-6");
@@ -199,8 +255,10 @@ test("a page the window cannot show is named in the session's status, and its ch
     ...f.params(0.2, { builtDir: f.multiPageDir }),
     chatId: "chat-6",
   });
-  expect(view.pageNotShown).toContain("2 files");
-  expect(c.customs.filter((x) => x.name === "q.forkScene")).toEqual([]);
+  expect(view.pageNotShown).toBeUndefined();
+  const chunks = c.customs.filter((x) => x.name === "q.forkScene");
+  expect(chunks.length).toBeGreaterThan(0);
+  expect(chunks.map((x) => x.data.text).join("")).toBe("<script>1</script>");
   await m.stop(view.sessionId, "user", "chat-6");
 });
 

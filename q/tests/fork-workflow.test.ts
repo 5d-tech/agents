@@ -3,6 +3,7 @@ import type { FixtureValue } from "./wire-fixture.ts";
 
 // The fork edit workflow: the unpacked folder lives for the chat (not the turn), one `edit` call looks things up or patches, and a plain save
 // publishes no .axe (only review, snapshot:true or a save above the audit limit do) yet stays restorable after a restart. Real Portal, pack/unpack and files.
+// FORKING.md edit and inspection contracts: shorthand and nested lookups work; unsafe paths, conflicting modes and missing inspection targets fail.
 
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
@@ -14,6 +15,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,6 +29,7 @@ import {
   type JsonObject,
   type TurnContext,
 } from "@portal-protocol/core/v1";
+import { BundleCache } from "../src/bundle-cache";
 import { ForkWorkspace } from "../src/fork";
 import { ForkDirs } from "../src/fork-dirs";
 import { FilesRootStore } from "../vendor/axe-kit/files-store";
@@ -79,6 +82,7 @@ async function fixture() {
     }).exited,
   ).toBe(0);
   let dirs = new ForkDirs();
+  const cache = new BundleCache();
   let task: (fork: ForkWorkspace, ctx: TurnContext) => Promise<FixtureValue> =
     async () => null;
   const agent = createAgentServer({
@@ -88,6 +92,7 @@ async function fixture() {
       const fork = new ForkWorkspace(ctx, {
         sourceDir: source,
         dirs,
+        cache,
         workerPath: fileURLToPath(new URL("../src/child.ts", import.meta.url)),
       });
       try {
@@ -110,6 +115,7 @@ async function fixture() {
   }).createSession({ platform: "test" });
   await chat.connect();
   return {
+    cache,
     get dirs() {
       return dirs;
     },
@@ -126,6 +132,7 @@ async function fixture() {
       dirs.closeAll();
       await chat.close();
       server.stop(true);
+      cache.close();
       await rm(root, { recursive: true, force: true });
     },
   };
@@ -285,6 +292,120 @@ test("edit: one call outlines, searches, reads a range and applies a patch, and 
   }
 }, 60000);
 
+test("fork lookup aliases respect search options and reject ambiguous edits with bounded diagnostics", async () => {
+  const f = await fixture();
+  try {
+    const inspect = await f.run(act({ action: "inspect" }));
+    expect(inspect.error).toContain('q.fork({action:"inspect", agent:');
+    expect(inspect.error).toContain('q.fork({action:"review"})');
+    expect(
+      (await f.run(act({ action: "edit", path: "app.ts" }))).error,
+    ).toContain("Start a separate fork first");
+    await f.run(act({ action: "start", name: "Aliases" }));
+    const lookup = await f.run(
+      act({
+        action: "edit",
+        search: { text: "Be brief", path: "prompts/", context: 1 },
+        ignoreCase: false,
+      }),
+    );
+    expect(lookup.result.matches).toEqual([
+      {
+        path: "prompts/system.md",
+        line: 2,
+        text: "Be brief.",
+        before: ["# Role"],
+        after: ["## Rules"],
+      },
+      {
+        path: "prompts/system.md",
+        line: 5,
+        text: "Be brief.",
+        before: ["Never guess."],
+        after: [""],
+      },
+    ]);
+    const pathOnly = await f.run(act({ action: "edit", path: "app.ts" }));
+    expect(pathOnly.result.text).toContain("1: export const x = 1;");
+    const outside = await f.run(
+      act({ action: "edit", read: { path: "../other.txt" } }),
+    );
+    expect(outside.error).toContain("must stay inside the fork folder");
+    const sensitive = "private text/".repeat(1_000);
+    const malformed = await f.run(
+      act({
+        action: "edit",
+        read: { path: "app.ts", from: "1", to: 2, typo: sensitive },
+        to: 3,
+        offset: false,
+        replace: sensitive,
+      }),
+    );
+    expect(malformed.error).toContain("read.from must be a number");
+    expect(malformed.error).toContain("read.to conflicts with to");
+    expect(malformed.error).toContain("read.typo");
+    expect(malformed.error).toContain("offset must be a number");
+    expect(malformed.error).toContain("replace");
+    expect(malformed.error).toContain("supplied");
+    expect(malformed.error).toContain("to: 3");
+    expect(malformed.error).toContain('read:"file"');
+    expect(malformed.error).not.toContain("app.ts");
+    expect(malformed.error).not.toContain("private text");
+    expect(malformed.error.length).toBeLessThan(1600);
+    const invalid: JsonObject[] = [
+      { path: "app.ts", from: 1, to: 1, replace: "unexpected write" },
+      { path: "app.ts", content: "unexpected write" },
+      { path: "app.ts", delete: true },
+      {
+        read: "app.ts",
+        patch: { path: "app.ts", content: "unexpected write" },
+      },
+      { search: { text: "x", path: "app.ts" }, path: "prompts/" },
+    ];
+    for (const args of invalid) {
+      const out = await f.run(act({ action: "edit", ...args }));
+      expect(out.error).toContain('q.fork({action:"edit"');
+    }
+    const unchanged = await f.run(
+      act({ action: "edit", read: "app.ts", from: 1, to: 1 }),
+    );
+    expect(unchanged.result.text).toBe("1: export const x = 1;");
+  } finally {
+    await f.close();
+  }
+}, 30_000);
+
+test("invalid file paths and offsets explain the supplied fields while file failures stay distinct", async () => {
+  const f = await fixture();
+  try {
+    await f.run(act({ action: "start", name: "Lookup errors" }));
+    // Value checks used to lose the nested field name and the safe correction.
+    const invalid: [JsonObject, string][] = [
+      [{ read: { path: "" } }, "read.path must be a relative file path"],
+      [{ path: "../private.txt" }, "path must stay inside the fork folder"],
+      [
+        { outline: ".git/private.txt" },
+        "outline is under node_modules or .git",
+      ],
+      [{ read: { path: "app.ts", offset: -1 } }, "read.offset must be"],
+      [{ read: "app.ts", offset: 999 }, "offset must be"],
+    ];
+    for (const [args, reason] of invalid) {
+      const { error } = await f.run(act({ action: "edit", ...args }));
+      expect(error).toContain(reason);
+      expect(error).toContain("Arguments supplied:");
+      expect(error).toContain('q.fork({action:"edit"');
+      expect(error).not.toContain("private.txt");
+      expect(error).not.toContain("app.ts");
+    }
+    const missing = await f.run(act({ action: "edit", path: "missing.ts" }));
+    expect(missing.error).toContain("No file missing.ts in the fork");
+    expect(missing.error).not.toContain("Arguments supplied:");
+  } finally {
+    await f.close();
+  }
+}, 30_000);
+
 test("edit patches are atomic and refuse ambiguous matches and paths outside the folder", async () => {
   const f = await fixture();
   try {
@@ -357,6 +478,79 @@ test("edit patches are atomic and refuse ambiguous matches and paths outside the
     await f.close();
   }
 }, 60000);
+
+for (const action of ["save", "configure"] as const) {
+  test(`${action} restores a hand edit that kept its size and modification time`, async () => {
+    const f = await fixture();
+    try {
+      const edit = await f.run(async (w, ctx) => {
+        const start = await w.call({ action: "start" }, ctx.signal);
+        const path = join(String(start.directory), "app.ts");
+        const timestamp = new Date("2024-01-01T00:00:00Z");
+        await utimes(path, timestamp, timestamp);
+        await w.call({ action: "save" }, ctx.signal);
+        const before = await stat(path);
+        const changed = (await readFile(path, "utf8")).replace(
+          "x = 1",
+          "x = 7",
+        );
+        await writeFile(path, changed);
+        await utimes(path, before.atime, before.mtime);
+        const after = await stat(path);
+        const resumed = await w.call({ action: "resume" }, ctx.signal);
+        return {
+          changed,
+          size: [before.size, after.size],
+          mtime: [before.mtimeMs, after.mtimeMs],
+          dirty: resumed.unsavedEdits,
+        };
+      });
+      expect(edit.error).toBeUndefined();
+      expect(edit.result.size[0]).toBe(edit.result.size[1]);
+      expect(edit.result.mtime[0]).toBe(edit.result.mtime[1]);
+      const saved = await f.run(
+        act(action === "save" ? { action } : { action, name: "Renamed draft" }),
+      );
+      expect(saved.error).toBeUndefined();
+      expect(saved.result.saved).toContain("local");
+      f.restart();
+      const restored = await f.run(async (w, ctx) => {
+        const resumed = await w.call({ action: "resume" }, ctx.signal);
+        return {
+          reused: resumed.reused,
+          name: resumed.name,
+          app: await readFile(
+            join(String(resumed.directory), "app.ts"),
+            "utf8",
+          ),
+        };
+      });
+      expect(restored.result).toEqual({
+        reused: false,
+        name: saved.result.name,
+        app: edit.result.changed,
+      });
+      expect(edit.result.dirty).toBe(true);
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+test("a save reuses the warm pack for an unchanged working tree", async () => {
+  const f = await fixture();
+  try {
+    const started = await f.run(act({ action: "start" }));
+    expect(started.error).toBeUndefined();
+    const hits = f.cache.stats.packHits;
+    const saved = await f.run(act({ action: "save" }));
+    expect(saved.error).toBeUndefined();
+    expect(saved.result.saved).toContain("local");
+    expect(f.cache.stats.packHits).toBe(hits + 1);
+  } finally {
+    await f.close();
+  }
+});
 
 test("ordinary saves and naming publish no artifact; snapshot:true, review, and saves above the audit limit still publish", async () => {
   const f = await fixture();

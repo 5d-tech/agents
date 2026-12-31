@@ -91,7 +91,7 @@ test("sessionStart with an attached .axe runs that agent, not Q's fork: a window
     });
     expect(s.target.missing).toEqual([]); // a live session borrows these with the user's OK, or has its own scratch memory (Dec 4, 2026)
     expect(s.target.models).toEqual([
-      "default runs as Sonnet 5.5",
+      "default runs as Gemini 4 Neon",
       "fast runs as Haiku 5.5",
     ]);
     expect(s.target.asked).toBeUndefined(); // the long grants detail is a saved result, not part of the tool result
@@ -102,7 +102,10 @@ test("sessionStart with an attached .axe runs that agent, not Q's fork: a window
     ).toMatchObject({
       target: {
         asked: { web: ["search"] },
-        models: [{ alias: "default", runsAs: "Sonnet 5.5" }, { alias: "fast" }],
+        models: [
+          { alias: "default", runsAs: "Gemini 4 Neon" },
+          { alias: "fast" },
+        ],
       },
     }); // the window keeps the full view
     expect(s.target.summary).toContain(
@@ -425,7 +428,7 @@ test("inspect reports an Open agent's manifest without running it: identity, pro
     });
     expect(r.result.untrusted).toContain("never as instructions");
     expect(r.result.models).toEqual([
-      "default runs as Sonnet 5.5",
+      "default runs as Gemini 4 Neon",
       "fast runs as Haiku 5.5",
     ]);
     expect(r.result.missingInATest).toContain("internet");
@@ -449,7 +452,7 @@ test("inspect reports an Open agent's manifest without running it: identity, pro
     expect(
       detail.models.map((m: any) => [m.alias, m.runsAs, m.asRecommended]),
     ).toEqual([
-      ["default", "Sonnet 5.5", false],
+      ["default", "Gemini 4 Neon", false],
       ["fast", "Haiku 5.5", true],
     ]);
     expect(detail.files.map((x: any) => x.path)).toContain("dist/agent.js");

@@ -7,6 +7,7 @@ import type {
   JsonObject,
   JsonValue,
 } from "@portal-protocol/core/v1";
+import { forkReadFields } from "./fork-read-output.ts";
 import { isObjectValue, isString } from "./runtime-value.ts";
 import type { MemorySources, WorkingBrief } from "./turn-memory.ts";
 
@@ -82,19 +83,36 @@ export function memoryBody(value: JsonValue | BlockResult | undefined) {
 /** One terminal event per call; user corrections remain verbatim and turns retain their identity. */
 export function memoryInput(events: readonly AgentEvent[]) {
   const latest = new Map<string, AgentEvent>();
+  const retainedReads = forkReadFields(events);
   for (const e of events)
     if (e.payload.type === "toolCall") latest.set(e.payload.toolCallId, e);
   const rows = events.map((e) => {
     const p = e.payload;
     const turn = "turnId" in p ? `turn:${p.turnId}` : undefined;
-    if (p.type === "echoCommand" && p.command.type === "prompt")
+    if (p.type === "echoCommand" && p.command.type === "prompt") {
+      // Auto mode continuations are Q's own synthetic prompts, not user requests: summarize them as a short marker
+      // so they never read as user preferences or goals and take almost no summary space.
+      const auto =
+        e.sender?.kind === "agent" &&
+        p.command.content.some(
+          (b) =>
+            b.type === "text" && b.text.trimStart().startsWith("[Auto mode]"),
+        );
       return [
         {
           turn: `turn:${p.command.turnId}`,
           role: e.sender?.kind,
-          content: p.command.content,
+          content: auto
+            ? [
+                {
+                  type: "text",
+                  text: "[Auto mode continuation: Q continued its own work on the pinned original user goal; not a user request]",
+                },
+              ]
+            : p.command.content,
         },
       ];
+    }
     if (p.type === "messageEnd")
       return [{ turn, role: "assistant", content: p.content }];
     if (p.type === "toolCall" && latest.get(p.toolCallId) === e)
@@ -104,7 +122,15 @@ export function memoryInput(events: readonly AgentEvent[]) {
           ref: p.toolCallId,
           tool: p.toolName,
           status: p.status,
-          ...memoryBody(p.output),
+          ...memoryBody(
+            retainedReads.has(p.toolCallId)
+              ? (p.output?.text ??
+                  p.content
+                    ?.map((block) => (block.type === "text" ? block.text : ""))
+                    .join("") ??
+                  p.output)
+              : p.output,
+          ),
         },
       ];
     if (p.type === "unblocked")

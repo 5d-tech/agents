@@ -1,5 +1,5 @@
 // Architecture, “Answers and cost”: real scene startup, reducer, pacing and rendering, with a fake DOM, clock and host.
-// Checks live opt-in and paused deltas, durable fallback, final correction, Work visibility, grapheme boundaries, bounded catch-up and instant replay/reduced motion.
+// Checks live opt-in and paused deltas, durable fallback, final correction, Work visibility and expansion, grapheme boundaries, bounded catch-up and instant replay/reduced motion.
 import { expect, test } from "bun:test";
 import {
   createReveal,
@@ -345,6 +345,10 @@ function mountTerminal(source, { transient = true, reduced = false } = {}) {
       nodes.terminal.querySelector(".work").querySelector(".cell-drawer").inert,
     toggleWork: () =>
       nodes.terminal.querySelector(".work-toggle").listeners.click[0](),
+    control: (id) =>
+      nodes.terminal
+        .querySelectorAll("[data-control]")
+        .find((node) => node.dataset.control === id),
     status: () => nodes.terminal.querySelector(".work-status").textContent,
   };
 }
@@ -507,4 +511,80 @@ test("the post-tool answer keeps typing outside Work through turn completion", a
     expect(live.workInert()).toBe(true);
     expect(live.status()).toBe("");
   }
+});
+
+test("expanding code, its result, and a nested result keeps the answer typing", async () => {
+  const bundle = await Bun.build({
+    entrypoints: [new URL("../scene/terminal.js", import.meta.url).pathname],
+    format: "iife",
+  });
+  expect(bundle.success).toBe(true);
+  const live = mountTerminal(await bundle.outputs[0].text());
+  live.deliver(
+    {
+      type: "echoCommand",
+      command: { type: "prompt", turnId: "t", content: [] },
+    },
+    1,
+  );
+  live.deliver(
+    {
+      type: "toolCall",
+      turnId: "t",
+      toolCallId: "step",
+      toolName: "execute_code",
+      title: "Code mode: execute_code",
+      status: "completed",
+      input: { code: "// First\n// Second\n// Third\n// Fourth\nreturn 5" },
+      output: { text: "First line\nSecond line\nThird line" },
+    },
+    2,
+  );
+  live.deliver(
+    {
+      type: "toolCall",
+      turnId: "t",
+      toolCallId: "nested",
+      toolName: "read_file",
+      status: "completed",
+      output: { runtimeOutcome: { status: "success", value: "file contents" } },
+    },
+    3,
+  );
+  live.deliver(
+    {
+      type: "messageEnd",
+      turnId: "t",
+      messageId: "answer",
+      content: [{ type: "text", text: long }],
+    },
+    4,
+  );
+  live.deliver({ type: "turnEnd", turnId: "t", stopReason: "endTurn" }, 5);
+  live.draw(96);
+  const [prefix] = live.mainAnswers();
+  expect(prefix?.length).toBeGreaterThan(0);
+  expect(prefix.length).toBeLessThan(long.length);
+  expect(long.startsWith(prefix)).toBe(true);
+  expect(live.status()).toBe("Writing answer");
+
+  live.toggleWork();
+  live.control("toggle:step").listeners.click[0]();
+  // Open the native details element so the nested result control is visible.
+  const details = live.control("tool:nested").parentNode;
+  details.open = true;
+  details.listeners.toggle[0]();
+  for (const id of ["code:step", "result:step", "result:nested"]) {
+    const button = live.control(id);
+    expect(button.getAttribute("aria-expanded"), id).toBe("false");
+    button.listeners.click[0]();
+    expect(live.control(id).getAttribute("aria-expanded"), id).toBe("true");
+    // Expansion used to redraw with the full answer and completed status.
+    expect(live.mainAnswers(), id).toEqual([prefix]);
+    expect(live.status(), id).toBe("Writing answer");
+  }
+
+  live.draw(2200);
+  expect(live.mainAnswers()).toEqual([long]);
+  expect(live.status()).toBe("");
 });

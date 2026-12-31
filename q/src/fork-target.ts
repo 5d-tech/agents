@@ -216,14 +216,14 @@ export function readTargetManifest(dir: string): TargetManifest {
 /** A bundle to test: a `.axe` file's bytes, or a directory that is already unpacked. */
 export type TargetSource = { axe: Uint8Array } | { dir: string };
 
+/** Said when an agent asks for network access: tested agents never get it. */
+export const NO_INTERNET_FOR_TESTS =
+  "this agent needs internet, which Q can't give tested agents yet";
 /**
  * The one set of size limits for another agent's bundle, used everywhere it is read: download, attach, test, session, fork `start`, restore, review and save.
  * A bundle that can be downloaded or tested can therefore also be forked, and one that is too large is refused at the first step, never later.
  * (Stricter than the publish caps, because it is unpacked into a guest.)
  */
-/** Said when an agent asks for network access: tested agents never get it. */
-export const NO_INTERNET_FOR_TESTS =
-  "this agent needs internet, which Q can't give tested agents yet";
 export const FORK_LIMITS = {
   compressedBytes: 100 * 1024 * 1024,
   unpackedBytes: 200 * 1024 * 1024,
@@ -310,12 +310,13 @@ export interface TargetLaunch {
   };
 }
 
-/** "claude-sonnet-5-5" and "anthropic/claude-sonnet-5.5" both read "Sonnet 5.5". */
+/** "claude-sonnet-5-5" and "anthropic/claude-sonnet-5.5" both read "Sonnet 5.5"; "google/gemini-4-neon" reads "Gemini 4 Neon". */
 export function modelName(id: string): string {
-  const m = /^(?:anthropic\/)?claude-([a-z]+)-(\d+)[-.](\d+)/u.exec(
-    id.toLowerCase(),
-  );
-  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : id;
+  const lower = id.toLowerCase();
+  const m = /^(?:anthropic\/)?claude-([a-z]+)-(\d+)[-.](\d+)/u.exec(lower);
+  if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}`;
+  const g = /^(?:google\/)?gemini-(\d+)-([a-z]+)$/u.exec(lower);
+  return g ? `Gemini ${g[1]} ${g[2][0].toUpperCase()}${g[2].slice(1)}` : id;
 }
 
 export type TargetModelView = {

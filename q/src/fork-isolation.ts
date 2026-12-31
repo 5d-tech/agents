@@ -22,8 +22,10 @@ export type IsolationPlan =
   | {
       isolation: "namespace";
       tool: IsolationTool;
-      unprivileged: boolean /** Where `which` found the tool; used as is, so spawning does not depend on PATH again. */;
-      path?: string /** Set for a third-party agent: its filesystem is narrowed, not just its PID namespace. */;
+      unprivileged: boolean;
+      /** Where `which` found the tool; used as is, so spawning does not depend on PATH again. */
+      path?: string;
+      /** Set for a third-party agent: its filesystem is narrowed, not just its PID namespace. */
       profile?: "third-party";
     }
   | { isolation: "none"; reason: string };
@@ -38,14 +40,11 @@ export interface IsolationReport {
 
 export const reportOf = (plan: IsolationPlan): IsolationReport =>
   plan.isolation === "namespace"
-    ? (() => {
-        const record = {
-          isolation: "namespace" as const,
-          isolationTool: plan.tool,
-        };
-        if (plan.profile) return { ...record, isolationProfile: plan.profile };
-        return record;
-      })()
+    ? {
+        isolation: "namespace" as const,
+        isolationTool: plan.tool,
+        ...(plan.profile && { isolationProfile: plan.profile }),
+      }
     : { isolation: "none" };
 
 /** bwrap arguments: own PID and IPC namespaces, a fresh /proc and /dev, the filesystem as it is, the network shared (the fork reaches the loopback proxy). */
@@ -363,16 +362,13 @@ export async function detectThirdPartyIsolation(
       profile: "third-party",
     };
     const probe = async (cutNetwork: boolean) => {
-      const spec: ThirdPartySpec = (() => {
-        const record = {
-          testDir: deps.probeDir,
-          command: ["true"],
-          cutNetwork,
-          layout: deps.layout,
-        };
-        if (tool === "unshare") return { ...record, ctlDir: deps.probeDir };
-        return record;
-      })();
+      const spec: ThirdPartySpec = {
+        testDir: deps.probeDir,
+        command: ["true"],
+        cutNetwork,
+        layout: deps.layout,
+        ...(tool === "unshare" && { ctlDir: deps.probeDir }),
+      };
       try {
         (deps.prepare ?? ((s) => prepareThirdPartyControl(plan, s)))(spec);
       } catch {
