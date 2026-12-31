@@ -149,6 +149,12 @@ const MOMENTS = {
       { op: "caption.big" },
     ]);
     await play(page, [{ say: "Here is what I found!" }]);
+    // (its glow and shimmer as they were: only a phone's are drawn cheaper)
+    const glow = await page.evaluate(() => {
+      const w = document.querySelector("#caption.big .w");
+      return w ? getComputedStyle(w).filter : "";
+    });
+    expect(glow).toContain("drop-shadow");
     const big = await page.evaluate(() => {
       const c = document.querySelector<HTMLElement>("#caption");
       return c

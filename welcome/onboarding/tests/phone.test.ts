@@ -328,6 +328,14 @@ test("the mute, the globe's big line and Continue, and the beatmaker's picker ar
       expect(left).toBeGreaterThanOrEqual(0);
       expect(right).toBeLessThanOrEqual(W);
     }
+    // Its glow is in shadows, never filters (webkit-memory.test.ts has why).
+    const glow = await page.evaluate(() => {
+      const w = document.querySelector("#caption.big .w");
+      const css = w && getComputedStyle(w);
+      return css ? [css.filter, css.textShadow] : [];
+    });
+    expect(glow[0]).toBe("none");
+    expect(glow[1]).toContain("42px");
     await ops(page, [{ op: "ask", continue: "Continue", field: false }]);
     await page.waitForSelector(".globe-ask.on");
     const tap = await page.evaluate(() => {

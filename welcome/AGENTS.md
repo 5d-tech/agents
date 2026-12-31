@@ -1,6 +1,6 @@
 # Welcome: notes for coding agents
 
-Welcome is Agency's onboarding agent; `agents/welcome` is version 2.7.3. It
+Welcome is Agency's onboarding agent; `agents/welcome` is version 2.7.4. It
 follows this repository's rules like any other package (`CONTRIBUTING.md`:
 Biome, the anti-slop gate, the comment rules). `README.md` has how it plays,
 the layout, setup, build, test and run.
@@ -75,6 +75,8 @@ whose scene runs inside the host's web app.
 - **On a phone it must hold little.** An iPhone reloads a page that holds too
   much memory. There the reel holds two scenes at a time and what's over is
   given back; `onboarding/tests/memory.test.ts` has each moment's limit.
+  Glows on big words there are shadows, not `filter`: in WebKit those filters
+  take hundreds of MB (`onboarding/tests/webkit-memory.test.ts`, on a Mac).
 
 ## Rules that are easy to miss
 

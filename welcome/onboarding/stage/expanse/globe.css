@@ -660,6 +660,20 @@
   text-wrap: balance;
   font-size: min(44px, 11.4vw);
 }
+/* Its glow as text shadows: in WebKit the filters above take over 400 MB at
+   once at 3x, and an iPhone reloads a page that takes too much. A shadow
+   would show through clear letters, so they're white, with no shimmer. */
+[data-layout="phone"] .caption.big .w,
+[data-layout="phone"] .caption.big[data-voice="globe"] .w {
+  color: #fff;
+  background: none;
+  filter: none;
+  text-shadow:
+    0 0 18px rgb(170 140 255 / 0.95),
+    0 0 42px rgb(140 110 255 / 0.6),
+    0 3px 10px rgb(0 0 0 / 0.5);
+  animation: bigword 0.7s cubic-bezier(0.2, 1.7, 0.35, 1) forwards;
+}
 
 /* On a phone: the globe across the screen, and under it, in rows that all
    show, its words, the suggestions and Confirm (globe-phone.js has where). */
