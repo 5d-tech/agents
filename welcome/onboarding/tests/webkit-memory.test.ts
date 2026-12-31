@@ -7,14 +7,14 @@
 // (`bunx playwright-core install webkit`); else skipped.
 // Build first: bun scripts/build.ts welcome-push.
 
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { JsonObject } from "@portal-protocol/core/v1";
-import type { Browser } from "playwright-core";
+import { type Browser, webkit } from "playwright-core";
 import {
   close,
   deliver,
-  launch,
   openScene,
   sceneHtml,
   status,
@@ -53,16 +53,22 @@ async function held(pid: string): Promise<number> {
   return Number(m[1]) * unit;
 }
 
-// Opened here, not in beforeAll, so that without it the test says "skip".
-const mac = process.platform === "darwin";
-const before = new Set(mac ? await processes() : []);
-const browser: Browser | null = mac ? await launch("webkit") : null;
+// Skipped only where it can't run; installed but not starting, it fails.
+const runs =
+  process.platform === "darwin" && existsSync(webkit.executablePath());
+let browser: Browser | null = null;
+let before = new Set<string>();
+beforeAll(async () => {
+  if (!runs) return;
+  before = new Set(await processes());
+  browser = await webkit.launch({ headless: true });
+});
 afterAll(() => close(browser));
 
-test.skipIf(!browser)(
+test.skipIf(!runs)(
   "on a phone, the globe's big line takes little memory in WebKit",
   async () => {
-    if (!browser) return;
+    if (!browser) throw new Error("WebKit did not start");
     const page = await openScene(
       browser,
       await sceneHtml(ROOT),
