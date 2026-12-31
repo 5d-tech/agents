@@ -21,6 +21,9 @@
   const UNDER_MUTE = 52;
   const BUTTON = 48;
   const WORDS = 100; // three rows and the label
+  // The least it's drawn at: on a very short screen the words lie over it.
+  const LEAST = 120,
+    LEAST_SMALL = 56;
   let made = null;
   let at = 0;
 
@@ -48,21 +51,21 @@
     const top = Math.max(16, pill);
     const cardTop = Math.max(UNDER_MUTE, pill);
     const free = words - 10 - top;
-    const d = Math.min(SIDE * w, free);
+    const d = Math.min(SIDE * w, Math.max(LEAST, free));
     const bottom = Math.round(CARD * h);
     const go = bottom + 12;
     const from = go + BUTTON + 12;
-    const small = h - box - 8 - from;
+    const small = Math.max(LEAST_SMALL, h - box - 8 - from);
     made = {
       w,
       h,
-      globe: { d, cy: top + (free - d) / 2 + d / 2 },
+      globe: { d, cy: top + Math.max(free, d) / 2 },
       words,
       chips,
       confirm,
       card: { top: cardTop, bottom },
       go,
-      small: { d: small, cy: from + small / 2 },
+      small: { d: small, cy: h - box - 8 - small / 2 },
     };
     const s = room().style;
     for (const [name, v] of Object.entries({ words, chips, confirm, go }))

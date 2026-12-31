@@ -462,8 +462,10 @@
   /** On a phone: the panel between the top and the first message, with as
    * much of it as there's room for: the tiles go first, then its title. */
   function fit() {
-    if (!panel || tucked) return;
+    if (!panel) return;
     const { style, classList } = panel;
+    // (as a bar on a phone it needs none of this; turned wide, it's whole again)
+    if (tucked && E.layout.phone) return;
     classList.remove("no-tiles", "no-title");
     style.removeProperty("top");
     style.removeProperty("--tiles");

@@ -704,7 +704,6 @@
 }
 [data-layout="phone"] .globe-panel .coords {
   font-size: 14px;
-  white-space: nowrap;
 }
 /* A line that's still up as the card comes goes where it is. */
 [data-layout="phone"] .room[data-panel="open"] .caption[data-voice="globe"] {

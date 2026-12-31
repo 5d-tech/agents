@@ -58,6 +58,7 @@
   };
   addEventListener("resize", fit);
   let shown = null; // what it shows: the op
+  let sizes = null; // watches the card's size and its contents'
   // Its lower edge fades while there's more to read (on a phone: panel.css).
   const more = () => {
     const s = el?.querySelector(".scroll");
@@ -261,8 +262,13 @@
       room().append(el);
       fit();
       const scroll = el.querySelector(".scroll");
-      scroll.append(content(o));
+      const first = content(o);
+      scroll.append(first);
       scroll.addEventListener("scroll", more, { passive: true });
+      // (and as it, or what's in it, changes size: its photos coming in)
+      sizes = new ResizeObserver(more);
+      sizes.observe(scroll);
+      sizes.observe(first);
       if (E.replaying()) el.classList.add("on");
       else requestAnimationFrame(() => el?.classList.add("on"));
       return;
@@ -272,14 +278,19 @@
     const scroll = el.querySelector(".scroll");
     const old = scroll.firstElementChild;
     const next = content(o);
-    if (!old || E.replaying()) {
+    const change = () => {
+      if (old) sizes?.unobserve(old);
       scroll.replaceChildren(next);
+      sizes?.observe(next);
+    };
+    if (!old || E.replaying()) {
+      change();
       return;
     }
     old.classList.add("leaving");
     setTimeout(() => {
       if (!el) return;
-      scroll.replaceChildren(next);
+      change();
       scroll.scrollTop = 0;
     }, 320);
   }
@@ -290,6 +301,8 @@
     if (!el) return;
     const p = el;
     el = null;
+    sizes?.disconnect();
+    sizes = null;
     if (E.replaying()) return p.remove();
     p.classList.remove("on");
     p.classList.add("out");

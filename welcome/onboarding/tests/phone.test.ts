@@ -475,11 +475,25 @@ for (const [width, height] of [
         return r ? [r.left + r.width * 0.6, r.top + r.height * 0.45] : [];
       });
       const [ux = 0, uy = 0] = under;
+      const lit = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".bm .cell")].map((c) =>
+            c.classList.contains("on"),
+          ),
+        );
+      const before = await lit();
       await touch.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [{ x: ux, y: uy }],
       });
       const stopped = await look();
+      const touched = await page.evaluate(
+        ([x, y]) =>
+          [...document.querySelectorAll(".bm .cell")].findIndex((c) =>
+            c.contains(document.elementFromPoint(x ?? 0, y ?? 0)),
+          ),
+        under,
+      );
       await page.waitForTimeout(300);
       expect((await look()).x).toBe(stopped.x);
       expect(await page.locator(".bm .swipe-hand").count()).toBe(0);
@@ -488,7 +502,39 @@ for (const [width, height] of [
         touchPoints: [],
       });
       await page.waitForTimeout(200);
-      expect((await look()).on - first.on).toBeLessThanOrEqual(2);
+      const changes = async (was: boolean[]) =>
+        (await lit()).flatMap((on, i) => (on === was[i] ? [] : [i]));
+      // the touch that stopped it: its pad at most (it can land between two)
+      expect(await changes(before)).toEqual(touched < 0 ? [] : [touched]);
+      // and then a tap on a pad: that one, once, and no other
+      const pad = await page.evaluate(() => {
+        const box = document
+          .querySelector(".bm .grid-wrap")
+          ?.getBoundingClientRect();
+        if (!box) return null;
+        const cells = [...document.querySelectorAll(".bm .cell")];
+        const i = cells.findIndex((c) => {
+          const r = c.getBoundingClientRect();
+          return (
+            r.left > box.left + box.width * 0.45 &&
+            r.right < box.right - 20 &&
+            r.top > box.top + 30
+          );
+        });
+        const r = cells[i]?.getBoundingClientRect();
+        return r
+          ? { i, x: r.left + r.width / 2, y: r.top + r.height / 2 }
+          : null;
+      });
+      if (!pad) throw new Error("no pad in view");
+      const was = await lit();
+      for (const type of ["touchStart", "touchEnd"] as const)
+        await touch.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchStart" ? [{ x: pad.x, y: pad.y }] : [],
+        });
+      await page.waitForTimeout(200);
+      expect(await changes(was)).toEqual([pad.i]);
       await page.evaluate(() => {
         const wrap = document.querySelector(".bm .grid-wrap");
         if (wrap) wrap.scrollLeft = 0;
@@ -1128,4 +1174,81 @@ test("the conversation at the end on a phone, however short: the panel, the firs
       }
     }),
   );
+});
+
+test("the edges: a very short screen keeps a globe, a small one shows the coordinates whole, a card that fits doesn't fade, and a phone turned wide gets the whole panel back", async () => {
+  if (!browser) return;
+  const { page } = await phone(browser, { width: 480, height: 333 });
+  try {
+    const lay = await page.evaluate(() => window.GlobePhone.lay());
+    expect(lay.globe.d).toBeGreaterThan(100);
+    expect(lay.small.d).toBeGreaterThan(40);
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await ops(page, [
+      { op: "globe", form: 0.5 },
+      { op: "globe.mark", lat: -38.7, lon: -179.1 },
+      { op: "globe.fly", lat: -38.7, lon: -179.1, s: 0 },
+      {
+        op: "panel",
+        name: "Here",
+        lat: -38.7223,
+        lon: -179.1393,
+        paragraphs: ["One line."],
+        images: [],
+      },
+    ]);
+    await page.waitForSelector(".globe-panel.on");
+    await page.waitForTimeout(900);
+    const card = await page.evaluate(() => {
+      const s = document.querySelector(".globe-panel .scroll");
+      const c = document.querySelector(".globe-panel .coords");
+      if (!s || !c) return null;
+      return {
+        over: s.scrollWidth - s.clientWidth,
+        down: s.scrollHeight - s.clientHeight,
+        coords: c.getBoundingClientRect().right,
+        end: !!document.querySelector(".globe-panel.end"),
+      };
+    });
+    expect(card?.over).toBe(0);
+    expect(card?.coords).toBeLessThan(320 - 12);
+    expect(card?.end).toBe((card?.down ?? 9) < 8);
+    await ops(page, [{ op: "panel.close" }, { op: "globe.close" }]);
+    await page.waitForTimeout(1600);
+
+    await page.setViewportSize({ width: 360, height: 420 });
+    await ops(page, [toJsonObject({ op: "talk", ...TALK })]);
+    await page.waitForFunction(() => window.Talk.items.length === 1);
+    await deliver(page, {
+      payload: {
+        type: "echoCommand",
+        command: { type: "custom", name: "part.talk", data: {} },
+      },
+    });
+    await deliver(page, {
+      payload: {
+        type: "echoCommand",
+        command: { type: "prompt", content: [{ type: "text", text: "Hi" }] },
+      },
+    });
+    await page.waitForTimeout(900);
+    await page.setViewportSize({ width: 900, height: 700 });
+    await page.waitForTimeout(500);
+    const cut = await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>(".talk-panel");
+      return p
+        ? [
+            p.className.includes("no-t"),
+            p.style.getPropertyValue("--tiles"),
+            p.querySelector<HTMLElement>(".tp-strip")?.offsetHeight ?? 0,
+          ]
+        : [];
+    });
+    expect(cut[0]).toBe(false);
+    expect(cut[1]).toBe("");
+    expect(cut[2]).toBeGreaterThan(100);
+  } finally {
+    await page.close();
+  }
 });

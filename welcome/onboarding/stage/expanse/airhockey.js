@@ -442,7 +442,8 @@
     return Field.pick(e.clientX - r.left, e.clientY - r.top);
   };
   function grab(e) {
-    if (!st || st.held || !["ready", "play", "over"].includes(st.phase)) return;
+    if (!st || st.held || st.closing) return;
+    if (!["ready", "play", "over"].includes(st.phase)) return;
     if (e.target.closest?.("button")) return;
     const r = room().getBoundingClientRect(),
       m = Field.screen(U(st.you.x), st.you.y);
@@ -968,6 +969,7 @@
   }
   function stop() {
     board(false);
+    showTarget(false);
     unpaint?.();
     unmove?.();
     room().removeEventListener("pointerdown", press);

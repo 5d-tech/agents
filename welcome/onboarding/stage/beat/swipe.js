@@ -21,6 +21,8 @@
 //   BeatSwipe.reveal(r)          goes to row r, once it's all built
 //   BeatSwipe.hint()             the first slide; ms it takes, or 0
 //   BeatSwipe.target()           a pad in view, for the robot to land on
+//   BeatSwipe.placed             the 3D keys go by the view: while it's up,
+//                                and as it leaves, from where it was
 //   BeatSwipe.view               for the 3D keys (console.js): how far it's
 //                                scrolled, the part in view (px in .in) and
 //                                how far its right and bottom edges fade
@@ -208,11 +210,13 @@
 
   const API = {
     on: false,
+    placed: false,
     view,
     mount(r, hands) {
-      if (!window.E.layout.phone) return;
       // The layout it was made for stays, for as long as it's up.
       window.E.layout.keep("beat");
+      API.placed = false;
+      if (!window.E.layout.phone) return;
       root = r;
       inEl = root.querySelector(".maker > .in");
       wrap = root.querySelector(".grid-wrap");
@@ -245,16 +249,16 @@
       ov.addEventListener("pointermove", (e) => {
         if (ov.hasPointerCapture(e.pointerId)) goTo(e);
       });
-      API.on = true;
+      API.on = API.placed = true;
       rest();
     },
     unmount() {
+      window.E.layout.free("beat");
       if (!API.on) return;
       stopHint();
       clearTimeout(idle);
       idle = 0;
       root.removeEventListener("pointerdown", touched, { capture: true });
-      window.E.layout.free("beat");
       root = inEl = wrap = ov = marks = last = null;
       API.on = false;
     },

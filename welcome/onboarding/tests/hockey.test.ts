@@ -98,8 +98,11 @@ test("the blob scans the table in, waits in the middle, and a click on it launch
     // Their mouse is their mallet, on their half.
     const p = await screen(page, 0.3, 0.8);
     await page.mouse.move(p.x, p.y, { steps: 4 });
-    await Bun.sleep(300);
-    const s0 = await state(page);
+    // (its light eases in, and it eases to the mouse)
+    const s0 = await until(
+      page,
+      (s) => (s?.glow ?? 0) > 0.6 && Math.abs((s?.you.u ?? 9) - 0.3) < 0.04,
+    );
     expect(s0?.you.u).toBeCloseTo(0.3, 1);
     expect(s0?.you.v).toBeCloseTo(0.8, 1);
     // From its first move their mallet is lit.

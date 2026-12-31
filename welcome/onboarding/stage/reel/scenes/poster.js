@@ -229,7 +229,12 @@ export function posterScene() {
     maskRT?.dispose();
     maskRT = null;
     made = "";
-    return lScene ? [lScene] : [];
+    const held = lScene ? [lScene] : [];
+    // the letters' fields too: about 15 MB of them, beside the GPU's copy
+    if (tex) tex.source.data = null;
+    tex = lScene = null;
+    letters = [];
+    return held;
   };
 
   /** The fields for the word's letters (in the idle time, a field a slice). */

@@ -108,14 +108,26 @@ export function inkCanvas(R, len) {
     g.font = font;
     const m = g.measureText(s);
     const w = m.width;
-    if (s)
+    if (s) {
+      // (its box as it's drawn, turned)
+      const [c, n] = [Math.cos(rot), Math.sin(rot)];
+      const at = [-m.actualBoundingBoxLeft, m.actualBoundingBoxRight].flatMap(
+        (x) =>
+          [-m.actualBoundingBoxAscent, m.actualBoundingBoxDescent].map((y) => [
+            x0 + x * c - y * n,
+            y0 + x * n + y * c,
+          ]),
+      );
+      const xs = at.map((p) => p[0]),
+        ys = at.map((p) => p[1]);
       mark(
         s,
-        x0,
-        y0 - m.actualBoundingBoxAscent,
-        x0 + w,
-        y0 + m.actualBoundingBoxDescent,
+        Math.min(...xs),
+        Math.min(...ys),
+        Math.max(...xs),
+        Math.max(...ys),
       );
+    }
     const gr = g.createLinearGradient(0, 0, Math.max(1, w), 0);
     gr.addColorStop(0, ink(t0, id));
     gr.addColorStop(1, ink(t1, id));

@@ -192,6 +192,10 @@ declare global {
     /** Air hockey (onboarding/stage/expanse/airhockey.js). */
     Hockey: { state: SceneHockey | null };
     /** The globe (onboarding/stage/expanse/globe.js). */
+    /** Where things go round the globe on a phone (globe-phone.js). */
+    GlobePhone: {
+      lay(): { globe: { d: number }; small: { d: number } };
+    };
     Globe: {
       state: SceneGlobe | null;
       probe(): GlobeProbe | null;

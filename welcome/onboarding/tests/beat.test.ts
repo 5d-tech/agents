@@ -400,6 +400,10 @@ test("Amplify lands though the sound starts late, on a page that has been open a
   if (!browser) return;
   const page = await scene();
   try {
+    const rows = [{ id: "kick", cells: "y...y...y...y..." }];
+    await ops(page, [{ ...OPEN, rows, free: true }]);
+    await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 4000 });
+    await page.waitForTimeout(10_000);
     // The sound's clock stands still while the page's runs on, and the sound
     // starts only a while after the press, as with wireless headphones.
     await page.evaluate(async () => {
@@ -410,10 +414,9 @@ test("Amplify lands though the sound starts late, on a page that has been open a
       ctx.resume = () =>
         new Promise((done) => setTimeout(() => done(resume()), 700));
     });
-    const rows = [{ id: "kick", cells: "y...y...y...y..." }];
-    await ops(page, [{ ...OPEN, rows, free: true }]);
-    await page.waitForSelector('.bm [data-bm="amp"].on', { timeout: 4000 });
-    await page.waitForTimeout(10_000);
+    expect(await page.evaluate(() => window.Sfx.context()?.state)).toBe(
+      "suspended",
+    );
     await page.click('.bm [data-bm="amp"]', { force: true });
     await asked(page);
     await ops(page, [amp(1, "kick:y...y...y...y...")]);

@@ -751,6 +751,7 @@ export function createEngine(host) {
     renderer.domElement.remove();
     renderer = composer = null;
     loads.clear();
+    ready.clear(); // (it holds the scenes too)
   }
 
   // Whether a segment draws with the renderer.

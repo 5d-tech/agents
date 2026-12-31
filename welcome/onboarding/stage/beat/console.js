@@ -625,7 +625,7 @@
   function pan() {
     const FAR = 1e5;
     const s = window.BeatSwipe;
-    const v = s?.on ? s.view : null;
+    const v = s?.placed ? s.view : null;
     const x = v ? -v.x : 0,
       y = v ? v.y : 0;
     keys.position.set(x, y, 0);
