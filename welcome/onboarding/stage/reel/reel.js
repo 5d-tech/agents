@@ -24,7 +24,8 @@
 //                        EXT_disjoint_timer_query_webgl2)
 //     engine             the engine (engine.js), for tests and tools; holdAt
 //                        (seconds of reel time) stops the clock there
-//     prepare()          loads every drawn scene now (done anyway when idle)
+//     prepare()          loads every drawn scene now (done anyway when idle,
+//                        but on a phone, which holds two at a time)
 //     played             how many times it has played to its end
 //
 // ─── The engine (engine.js) ───
@@ -96,6 +97,10 @@
 //        "wash": the old scene washes off from the bottom (to the waves)
 //        and ca (chromatic aberration at the cut), for any
 //
+// A scene has two layouts: its wide one, and its own for a phone's tall
+// screen (kit.js tall(), tallFov()), which keeps clear of the words at the
+// top. The layout holds from the reel's start to its end.
+//
 // What R gives a scene: THREE, renderer, W, H, dpr, now, cut, blob
 // (BlobMesh: radius, hue, form, sun, ink, drop, glow, opacity, key(),
 // squash()), blobScreen {x, y, r} (CSS px, last frame), blobAtScreen(),
@@ -118,56 +123,62 @@ import { storyScene } from "./scenes/story.js";
 
 const THREE = window.THREE;
 const R = createEngine(document.getElementById("reel"));
-const S = {
-  lead: leadScene(),
-  coast: coastScene(),
-  ring: ringScene(),
-  crossword: crosswordScene(),
-  story: storyScene(),
-  house: houseScene(),
-  poster: posterScene(),
-  flurry: flurryScenes(),
-  end: endScene(),
-};
+/** Every scene, new, with its sounds. */
+function cast() {
+  const S = {
+    lead: leadScene(),
+    coast: coastScene(),
+    ring: ringScene(),
+    crossword: crosswordScene(),
+    story: storyScene(),
+    house: houseScene(),
+    poster: posterScene(),
+    flurry: flurryScenes(),
+    end: endScene(),
+  };
 
-// What each scene sounds like (sound/sfx.js "reel.*"), on its own clock in
-// seconds: one signature sound tied to what it shows, quiet, and a faint
-// bed under a few. The lead and the end are silent; the flurry's are in
-// flurry.js, and its whip pans each get a swish (engine.js).
-const at = (ts, cue, o) => ts.map((t) => [t, cue, o]);
-S.coast.sounds = () => [
-  [0, "reel.sea"],
-  [1.15, "reel.pin", { i: 0 }],
-  [2.3, "reel.pin", { i: 1 }],
-  [3.15, "reel.pin", { i: 2 }],
-];
-// a heartbeat on each landing (T0 0.8, a bounce 0.4), then "20 min, done"
-S.ring.sounds = () => [
-  ...at([0.8, 1.2, 1.6, 2, 2.4, 2.8, 3.2, 3.6], "reel.heart"),
-  [4.12, "reel.done"],
-];
-// the night sea, and a clack as each letter of ORBIT is stamped
-S.crossword.sounds = () => [
-  [0.2, "reel.water"],
-  ...[0, 1, 2, 3, 4].map((i) => [1.2 + i * 0.4, "reel.tile", { i }]),
-];
-// the ink drop landing, then the pen as the words ink in
-S.story.sounds = () => [
-  [0.8, "reel.splash"],
-  [0.95, "reel.pen"],
-];
-// the page turning over into it, the walls going up, the tiles landing
-S.house.sounds = () => [
-  [0.05, "reel.page"],
-  [0.95, "reel.build"],
-  [2, "reel.tiles"],
-];
-// each letter landing heavy in the grid, then "Bolder"
-S.poster.sounds = () => [
-  ...at([0.8, 1.2, 1.6, 2], "reel.thunk"),
-  [2.3, "reel.bold"],
-];
-R.scenes = [
+  // What each scene sounds like (sound/sfx.js "reel.*"), on its own clock in
+  // seconds: one signature sound tied to what it shows, quiet, and a faint
+  // bed under a few. The lead and the end are silent; the flurry's are in
+  // flurry.js, and its whip pans each get a swish (engine.js).
+  const at = (ts, cue, o) => ts.map((t) => [t, cue, o]);
+  S.coast.sounds = () => [
+    [0, "reel.sea"],
+    [1.15, "reel.pin", { i: 0 }],
+    [2.3, "reel.pin", { i: 1 }],
+    [3.15, "reel.pin", { i: 2 }],
+  ];
+  // a heartbeat on each landing (T0 0.8, a bounce 0.4), then "20 min, done"
+  S.ring.sounds = () => [
+    ...at([0.8, 1.2, 1.6, 2, 2.4, 2.8, 3.2, 3.6], "reel.heart"),
+    [4.12, "reel.done"],
+  ];
+  // the night sea, and a clack as each letter of ORBIT is stamped
+  S.crossword.sounds = () => [
+    [0.2, "reel.water"],
+    ...[0, 1, 2, 3, 4].map((i) => [1.2 + i * 0.4, "reel.tile", { i }]),
+  ];
+  // the ink drop landing, then the pen as the words ink in
+  S.story.sounds = () => [
+    [0.8, "reel.splash"],
+    [0.95, "reel.pen"],
+  ];
+  // the page turning over into it, the walls going up, the tiles landing
+  S.house.sounds = () => [
+    [0.05, "reel.page"],
+    [0.95, "reel.build"],
+    [2, "reel.tiles"],
+  ];
+  // each letter landing heavy in the grid, then "Bolder"
+  S.poster.sounds = () => [
+    ...at([0.8, 1.2, 1.6, 2], "reel.thunk"),
+    [2.3, "reel.bold"],
+  ];
+
+  return S;
+}
+let S = cast();
+const drawn = () => [
   S.coast,
   S.ring,
   S.crossword,
@@ -176,6 +187,7 @@ R.scenes = [
   S.poster,
   ...S.flurry,
 ];
+R.scenes = drawn();
 // Short enough to keep the pace, never more than about a third of a flash.
 const FLURRY_CUTS = [
   { mode: "whip", dir: [1, 0], dur: 0.45, ca: 0.0015 },
@@ -272,15 +284,21 @@ async function play(words) {
   // doesn't move and one that isn't drifts back; the blob's drift fades
   window.Cam?.move({ x: 0.5, y: 0.5, zoom: 1, roll: 0, follow: 0, ease: 2 });
   P.wander = 0;
+  // one layout from here to the end, and every scene framed for it
+  window.E.layout.keep("reel");
+  for (const s of R.scenes) s.resize?.(R.W, R.H, R);
   const segs = program(words);
   // the first drawn scene must be ready before its cut (it loads when the
   // page is idle; if it isn't done, the lead covers it, or we wait)
+  R.lean = window.E.layout.phone;
   const first = segs.find((s) => s.scene.load);
   if (first) await R.load(first.scene);
+  R.bring(first);
   // the scenes that draw with their words (the page, the poster's letters)
   // do it now, in the background, long before their cuts
+  // (on a phone, each as it's brought: engine.js, "Lean")
   const primed = segs
-    .filter((s) => s.scene.prime)
+    .filter((s) => s.scene.prime && !R.lean)
     .reduce(
       (p, s) =>
         p.then(() => R.load(s.scene)).then(() => s.scene.prime(R, s.text)),
@@ -292,6 +310,13 @@ async function play(words) {
     await R.play(segs);
   } finally {
     rolling = false;
+    window.E.layout.free("reel");
+  }
+  // On a phone, all of it is given back: the finale needs the room.
+  if (R.lean) {
+    R.shut();
+    S = cast();
+    R.scenes = drawn();
   }
   // back in the blob's world, in the middle, calm
   P.hue = null;
@@ -345,8 +370,22 @@ window.Reel = {
   shotsReady: R.shotsReady,
   stats: R.stats,
   engine: R,
-  scenes: S,
+  get scenes() {
+    return S;
+  },
+  /** The reel's next (the beatmaker is closing): on a phone, its first
+   * scene loads now, as nothing was loaded ahead. */
+  near() {
+    if (window.E.layout.phone) R.load(S.coast);
+  },
   program,
 };
 // the first scene loads once the page is idle, long before the reel
-(window.requestIdleCallback || setTimeout)(() => prepare(), { timeout: 4000 });
+// (not on a phone: held all that time, it's over 200 MB, and an iPhone
+// reloads a page that holds too much)
+function ahead() {
+  // (hidden with no size yet, it isn't known which layout it is)
+  if (window.E.layout.name === null) setTimeout(ahead, 1000);
+  else if (!window.E.layout.phone) prepare();
+}
+(window.requestIdleCallback || setTimeout)(ahead, { timeout: 4000 });

@@ -100,6 +100,10 @@
   opacity: 0;
   will-change: opacity, transform;
 }
+/* on a phone too, wider than the wormhole */
+[data-layout="phone"] .finale-logo {
+  width: 86vw;
+}
 .finale-logo path {
   fill: currentColor;
   fill-rule: evenodd;

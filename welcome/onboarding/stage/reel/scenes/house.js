@@ -25,6 +25,8 @@ import {
   lerp,
   rng,
   span,
+  tall,
+  tallFov,
 } from "../kit.js";
 
 // three.js names its 2D outline (a path that can hold holes) and the
@@ -313,7 +315,10 @@ const grassTex = () =>
 /** The blueprint: the plan at 1:100 in white on blue, with its rooms,
  * dimensions, door swings and windows; drawn at the screen's resolution
  * (it fills the screen at first). */
+// On a phone the plan stands upright, seen from the west: its lettering is
+// turned to be read from there.
 function blueprint(text, ppm) {
+  const upright = tall();
   const P = { x0: -9, x1: 9, z0: -6.4, z1: 8.6 }; // the sheet, in metres
   const [cv, g] = canvas2d(
     Math.round((P.x1 - P.x0) * ppm),
@@ -463,7 +468,14 @@ function blueprint(text, ppm) {
     try {
       g.letterSpacing = `${0.04 * ppm}px`;
     } catch {}
-    g.fillText(String(rooms[i]).toUpperCase(), X(x), Z(z));
+    g.save();
+    g.translate(X(x), Z(z));
+    if (upright) {
+      g.rotate(Math.PI / 2);
+      g.font = `600 ${0.36 * ppm}px "Inter Variable", Inter, sans-serif`;
+    }
+    g.fillText(String(rooms[i]).toUpperCase(), 0, 0);
+    g.restore();
   });
   try {
     g.letterSpacing = "0px";
@@ -498,8 +510,9 @@ function blueprint(text, ppm) {
     const mx = X((a[0] + b[0]) / 2),
       mz = Z((a[1] + b[1]) / 2);
     g.translate(mx, mz);
-    if (vertical) g.rotate(-Math.PI / 2);
-    g.font = `500 ${0.32 * ppm}px "Inter Variable", Inter, sans-serif`;
+    if (upright) g.rotate(Math.PI / 2);
+    else if (vertical) g.rotate(-Math.PI / 2);
+    g.font = `500 ${(upright ? 0.4 : 0.32) * ppm}px "Inter Variable", Inter, sans-serif`;
     g.fillStyle = "#1c4f8f";
     const w = g.measureText(label).width;
     g.fillRect(-w / 2 - 0.15 * ppm, -0.22 * ppm, w + 0.3 * ppm, 0.44 * ppm);
@@ -533,16 +546,19 @@ function blueprint(text, ppm) {
     g.font = `700 ${0.3 * ppm}px "Inter Variable", Inter, sans-serif`;
     g.fillText("N", X(x), Z(z - 0.95));
   }
-  g.textAlign = "left";
-  g.font = `500 ${0.3 * ppm}px "Inter Variable", Inter, sans-serif`;
-  g.fillText(String(text.scale ?? ""), X(1.0), Z(7.6));
-  line(
-    [
-      [1.0, 7.95],
-      [8.0, 7.95],
-    ],
-    0.012,
-  );
+  // (upright, the title would be off the screen's side)
+  if (!upright) {
+    g.textAlign = "left";
+    g.font = `500 ${0.3 * ppm}px "Inter Variable", Inter, sans-serif`;
+    g.fillText(String(text.scale ?? ""), X(1.0), Z(7.6));
+    line(
+      [
+        [1.0, 7.95],
+        [8.0, 7.95],
+      ],
+      0.012,
+    );
+  }
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 16;
@@ -680,6 +696,8 @@ export function houseScene() {
     hemi = new THREE.HemisphereLight(0xbcd2ff, 0x4c5a2c, 0.6);
     scene.add(sun, sun.target, hemi);
 
+    // (in pieces, as another scene may be playing: engine.js, "Lean")
+    await idle();
     // the ground: grass, two scales of it, fading into the haze
     const gtex = grassTex();
     ground = new THREE.Mesh(
@@ -702,6 +720,7 @@ export function houseScene() {
     ground.receiveShadow = true;
     scene.add(ground);
 
+    await idle();
     // the house's materials
     const plaster = rising(
       new THREE.MeshStandardMaterial({
@@ -892,6 +911,7 @@ export function houseScene() {
       deckM,
     );
     mesh(boards, timberM);
+    await idle();
     // the tiles: rows from the eaves to the ridge, each a curved clay tile
     const tilesAt = [];
     const pitchRow = 0.34,
@@ -1018,6 +1038,7 @@ export function houseScene() {
     scene.add(house);
     S.house = house;
 
+    await idle();
     // the blueprint, on the ground (its words come with prime)
     bpMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -1033,6 +1054,7 @@ export function houseScene() {
     bp.renderOrder = 1;
     scene.add(bp);
 
+    await idle();
     // grass blades round the house, and trees: they grow as the plan fades
     {
       const n = 64000;
@@ -1136,6 +1158,7 @@ export function houseScene() {
       grass.frustumCulled = false;
       scene.add(grass);
     }
+    await idle();
     // trees: a few kinds, each a trunk and a crown of lumps
     {
       const leafM = new THREE.MeshStandardMaterial({
@@ -1255,7 +1278,7 @@ export function houseScene() {
 
   /** The words: the plan is drawn with them. */
   S.prime = async (R, text) => {
-    const key = JSON.stringify([text, R.H, R.dpr]);
+    const key = JSON.stringify([text, R.H, R.dpr, tall()]);
     if (key === made || !bpMat) return;
     made = key;
     built = text;
@@ -1273,6 +1296,7 @@ export function houseScene() {
   S.resize = (w, h) => {
     if (!S.camera) return;
     S.camera.aspect = w / h;
+    S.camera.fov = tall() ? tallFov(54, w / h) : 44;
     S.camera.updateProjectionMatrix();
   };
 
@@ -1280,18 +1304,23 @@ export function houseScene() {
   // ending low, looking a little up at the house against the sky.
   const AZ0 = 8,
     AZ1 = -34;
+  // On a phone it starts from the west, the plan upright, and stays further
+  // back, more so half way, where the roof is at its widest.
+  const TALL_AZ0 = -86;
   function cameraAt(t) {
     const c = S.camera;
     const u = ease.inOut(span(t, 0.15, 4.8));
-    const az = THREE.MathUtils.degToRad(lerp(AZ0, AZ1, u));
+    const az = THREE.MathUtils.degToRad(lerp(tall() ? TALL_AZ0 : AZ0, AZ1, u));
     const el = THREE.MathUtils.degToRad(
       lerp(80, 7, ease.inOut(span(t, 0.4, 4.8))),
     );
-    const d = lerp(16.5, 25, u);
+    const d = tall()
+      ? lerp(23.5, 32, u) + 5 * Math.sin(Math.PI * u)
+      : lerp(16.5, 25, u);
     const look = new THREE.Vector3(
       C.x + lerp(0, 0.4, u),
       lerp(0, 4.2, u),
-      C.z + lerp(0.3, -0.6, u),
+      C.z + lerp(tall() ? -0.5 : 0.3, -0.6, u),
     );
     c.position.set(
       C.x + Math.sin(az) * Math.cos(el) * d,
@@ -1303,9 +1332,12 @@ export function houseScene() {
   }
   // The sun's arc, as the camera ends up seeing it: rising out of the
   // horizon on the right, up over the house, to stand high on the left.
+  // (on a phone, straight up over it: the sides aren't in view)
   function sunPos(t, out) {
     const f = ease.inOut(span(t, 0.0, 4.7));
-    const az = THREE.MathUtils.degToRad(AZ1 + 180 + lerp(-46, 30, f));
+    const az = THREE.MathUtils.degToRad(
+      AZ1 + 180 + (tall() ? lerp(-30, 7, f) : lerp(-46, 30, f)),
+    );
     const el = THREE.MathUtils.degToRad(
       lerp(0.5, 19, f) + 10 * Math.sin(Math.PI * f),
     );
@@ -1430,8 +1462,8 @@ export function houseScene() {
         R.tag(esc(seg.text?.size), {
           at: new THREE.Vector3(WING.x0, HW + 0.4, WING.z1),
           cam: () => S.camera,
-          dx: -150,
-          dy: 10,
+          dx: tall() ? 40 : -150,
+          dy: tall() ? 150 : 10,
           hue: 205,
         }),
       );
@@ -1441,8 +1473,8 @@ export function houseScene() {
         R.tag(`${SUN_ICON}${esc(seg.text?.light)}`, {
           at: new THREE.Vector3(MAIN.x1, 1.2, MAIN.z1 + 0.5),
           cam: () => S.camera,
-          dx: 70,
-          dy: 10,
+          dx: tall() ? -50 : 70,
+          dy: tall() ? 52 : 10,
           hue: 40,
         }),
       );

@@ -1,4 +1,4 @@
-import { clamp, ease, idle, k, rng } from "../kit.js";
+import { clamp, ease, headline, idle, k, rng, tall } from "../kit.js";
 import { flatStage, HEAD, inkCanvas } from "./flat.js";
 
 const LEN = 1.6; // the choreography's seconds (the flash is 2 beats)
@@ -56,7 +56,8 @@ void main() {
 function inkTexture(R, x) {
   const W = R.W,
     H = R.H;
-  const { g, write, draw, texture } = inkCanvas(R, LEN);
+  if (tall()) return tallInk(R, x);
+  const { g, write, draw, texture, marks } = inkCanvas(R, LEN);
   const S = H / 800; // sizes are for an 800 px tall board
   const student = (px) => `600 ${Math.round(px * S)}px "Caveat", cursive`;
   const teacher = (px) =>
@@ -210,7 +211,170 @@ function inkTexture(R, x) {
     YELLOW,
     2.8,
   );
-  return texture();
+  return { tex: texture(), marks };
+}
+
+/** The same on a phone's tall board, with less on it so each part has its
+ * own room, one under another: the question on two lines, the first and
+ * last line of your working, the fix under the mistake, the answer, and the
+ * graph along the foot. */
+function tallInk(R, x) {
+  const W = R.W,
+    H = R.H,
+    q = W / 393; // sizes are for a 393 px wide board
+  const { g, S, write, draw, texture, marks } = inkCanvas(R, LEN);
+  const pen = (px) => (px * q) / S; // a line's width, in px
+  const student = (px) => `600 ${Math.round(px * q)}px "Caveat", cursive`;
+  const teacher = (px) =>
+    `500 ${Math.round(px * q)}px "Roboto Flex", "Inter Variable", sans-serif`;
+  const list = (v) => (Array.isArray(v) ? v.map(String) : []);
+  const L = 0.1 * W;
+
+  // the question, wrapped, under the blob's words
+  const rows = [];
+  g.font = student(27);
+  for (const w of String(x.problem ?? "").split(" ")) {
+    const t = rows.length ? `${rows.at(-1)} ${w}` : w;
+    if (rows.length && g.measureText(t).width <= W * 0.81)
+      rows[rows.length - 1] = t;
+    else rows.push(w);
+  }
+  const y0 = Math.max(0.21 * H, 122 + 20 * q);
+  rows.forEach((s, i) => {
+    write(s, L, y0 + i * 30 * q, 0, 0, WHITE, student(27));
+  });
+
+  // your working: the mistake, and under it what it came to
+  const at = list(x.attempt);
+  const y1 = y0 + (rows.length * 30 + 28) * q,
+    y2 = y1 + 40 * q;
+  write(at[0] ?? "", L, y1, 0, 0, WHITE, student(30));
+  g.font = student(30);
+  const before = g.measureText(at[0]?.split("2")[0] ?? "").width;
+  const cx = L + before + g.measureText("2").width / 2,
+    cy = y1 - 9 * q;
+  const col = cx + 30 * q; // what's under the mistake lines up here
+  if (at.length > 1) write(at.at(-1), col, y2, 0, 0, WHITE, student(30));
+
+  // the agent: a ring round the 2, an arrow down from it, the right line
+  const r = rng(12);
+  const ring = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = -2.2 + (i / 40) * Math.PI * 2.3;
+    const rr = 1 + (r() - 0.5) * 0.06;
+    ring.push([cx + Math.cos(a) * 16 * q * rr, cy + Math.sin(a) * 19 * q * rr]);
+  }
+  draw(ring, 0.22, 0.4, YELLOW, pen(3));
+  const y3 = y2 + 52 * q,
+    tip = [col - 9 * q, y3 - 8 * q];
+  const bend = [];
+  for (let i = 0; i <= 20; i++) {
+    const v = i / 20;
+    bend.push([
+      (1 - v) ** 2 * (cx - 2 * q) +
+        2 * v * (1 - v) * (cx - 8 * q) +
+        v * v * tip[0],
+      (1 - v) ** 2 * (cy + 22 * q) +
+        2 * v * (1 - v) * (tip[1] + 2 * q) +
+        v * v * tip[1],
+    ]);
+  }
+  draw(bend, 0.4, 0.48, YELLOW, pen(2.8));
+  draw(
+    [[tip[0] - 12 * q, tip[1] - 9 * q], tip, [tip[0] - 12 * q, tip[1] + 8 * q]],
+    0.48,
+    0.5,
+    YELLOW,
+    pen(2.8),
+  );
+  write(list(x.fix)[0] ?? "", col, y3, 0.5, 0.72, YELLOW, teacher(25));
+
+  // the graph: the true path, yours dashed
+  const ox = 0.13 * W,
+    oy = 0.895 * H;
+  const gx = (m) => ox + m * ((0.74 * W) / 90);
+  const gy = (m) => oy - m * ((0.19 * H) / 22);
+  draw(
+    [
+      [ox, gy(23)],
+      [ox, oy],
+      [gx(90), oy],
+    ],
+    0.8,
+    0.92,
+    YELLOW,
+    pen(3),
+  );
+  for (const m of [40, 80]) {
+    draw(
+      [
+        [gx(m), oy - 5 * q],
+        [gx(m), oy + 5 * q],
+      ],
+      0.9,
+      0.92,
+      YELLOW,
+      pen(2.4),
+    );
+    write(
+      String(m),
+      gx(m) - 9 * q,
+      oy + 21 * q,
+      0.9,
+      0.94,
+      YELLOW,
+      teacher(15),
+    );
+  }
+  const ax = list(x.axes);
+  write(
+    ax[0] ?? "",
+    gx(60) - 16 * q,
+    oy + 21 * q,
+    0.92,
+    0.96,
+    YELLOW,
+    teacher(15),
+  );
+  write(
+    ax[1] ?? "",
+    ox + 10 * q,
+    gy(23) + 6 * q,
+    0.92,
+    0.96,
+    YELLOW,
+    teacher(15),
+  );
+  const arc = (range, n = 140) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const m = (i / n) * range;
+      return [gx(m), gy(m - (m * m) / range)];
+    });
+  draw(arc(82), 1.04, 1.24, WHITE, pen(2.8), 14);
+  draw(arc(41), 0.94, 1.12, BLUE, pen(3.4));
+
+  // the answer, boxed, on its own row over the graph
+  const ans = String(x.answer ?? "");
+  g.font = teacher(26);
+  const aw = g.measureText(ans).width,
+    bx = 0.87 * W - aw,
+    by = gy(23) - 16 * q,
+    pad = 10 * q;
+  write(ans, bx, by, 1.1, 1.2, YELLOW, teacher(26));
+  draw(
+    [
+      [bx - pad, by - 28 * q],
+      [bx + aw + pad, by - 29 * q],
+      [bx + aw + pad + 2, by + 11 * q],
+      [bx - pad - 2, by + 10 * q],
+      [bx - pad + 1, by - 29 * q],
+    ],
+    1.18,
+    1.28,
+    YELLOW,
+    pen(2.8),
+  );
+  return { tex: texture(), marks };
 }
 
 export function chalkScene({ id, cat, beats, hue, face, flash }) {
@@ -246,7 +410,9 @@ export function chalkScene({ id, cat, beats, hue, face, flash }) {
       document.fonts.load('500 30px "Roboto Flex"').catch(() => null),
     ]);
     st.U.tInk.value?.dispose();
-    st.U.tInk.value = inkTexture(R, text ?? {});
+    const { tex, marks } = inkTexture(R, text ?? {});
+    st.U.tInk.value = tex;
+    S.marks = marks;
     R.renderer.initTexture(st.U.tInk.value);
   };
 
@@ -260,6 +426,7 @@ export function chalkScene({ id, cat, beats, hue, face, flash }) {
       cls: face,
       hold: beats * 800,
       side: "right",
+      ...headline(R),
     });
   };
 
@@ -268,7 +435,8 @@ export function chalkScene({ id, cat, beats, hue, face, flash }) {
     const T = (t * LEN) / seg.dur;
     st.U.uTime.value = t;
     st.U.uT.value = T / LEN;
-    st.U.uPush.value = ease.inOut(u);
+    // (barely, on a phone: the writing goes nearly to the frame)
+    st.U.uPush.value = (tall() ? 0.2 : 1) * ease.inOut(u);
     // the blob warms to the chalk's yellow as it marks the work
     if (R.cur === seg) window.Pr.hue = hue + (48 - hue) * k(T, 0.2, 0.5);
   };

@@ -1,5 +1,6 @@
-/* Air hockey's hint (expanse/airhockey.js): a finger tapping the blob, with
-   a ring going out: click it. The scene chat's tap hint, on the stage. */
+/* Air hockey's hint (expanse/airhockey.js, which moves it): a hand on their
+   mallet that slides from side to side, drawn as the table is, and on a phone
+   a ring as it taps. Then, once they hold the mallet, a ring round the blob. */
 .hockey-hint {
   position: absolute;
   left: 50%;
@@ -10,27 +11,45 @@
   pointer-events: none;
   animation: hockey-hint-in 0.4s both;
 }
-.hockey-hint .finger {
+.hockey-hint .hand {
   position: absolute;
-  left: -14px;
-  top: 10px;
-  font-size: 52px;
-  line-height: 1;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
-  animation: hockey-tap 1s ease-in-out infinite;
+  left: -23px;
+  top: -4px;
+  overflow: visible;
+  fill: hsl(var(--hue, 24) 32% 13% / 0.94);
+  stroke: #f8dcc0;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 9px hsl(var(--hue, 24) 85% 58% / 0.75));
+  opacity: var(--seen, 1);
+  transform-origin: 40% 10%;
+  transform: translate(var(--dx, 0), var(--up, 0)) scale(var(--press, 1));
+}
+.hockey-hint .hand .lines {
+  fill: none;
+  stroke-width: 2;
+  opacity: 0.6;
 }
 .hockey-hint .ring {
+  display: none;
   position: absolute;
-  left: -26px;
-  top: -26px;
-  width: 52px;
-  height: 52px;
+  left: -48px;
+  top: -48px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.8);
-  animation: hockey-ring 1s ease-out infinite;
+  border: 3px solid #f8dcc0;
+  opacity: calc((1 - var(--ring, 1)) * 0.9);
+  transform: scale(calc(0.4 + var(--ring, 1) * 0.8));
 }
-.hockey-hint.out {
-  transition: opacity 0.35s;
+.hockey-hint.taps .ring {
+  display: block;
+}
+.hockey-hint.held,
+.hockey-hint.out,
+.hockey-target.out {
+  transition: opacity 0.25s;
   opacity: 0;
 }
 @keyframes hockey-hint-in {
@@ -38,27 +57,38 @@
     opacity: 0;
   }
 }
-@keyframes hockey-tap {
+.hockey-target {
+  position: absolute;
+  z-index: 33;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  pointer-events: none;
+  animation: hockey-hint-in 0.3s both;
+}
+.hockey-target::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2.5px solid #f8dcc0;
+  box-shadow: 0 0 14px hsl(var(--hue, 24) 85% 58% / 0.7);
+  animation: hockey-target 1.3s ease-in-out infinite;
+}
+@keyframes hockey-target {
   0%,
   100% {
-    transform: translateY(16px);
-  }
-  45% {
-    transform: translateY(2px) scale(0.92);
-  }
-}
-@keyframes hockey-ring {
-  0%,
-  40% {
-    transform: scale(0.3);
-    opacity: 0;
+    transform: scale(0.88);
+    opacity: 0.45;
   }
   50% {
-    opacity: 1;
+    transform: scale(1.1);
+    opacity: 0.95;
   }
-  100% {
-    transform: scale(1.7);
-    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hockey-target::before {
+    animation: none;
   }
 }
 
@@ -115,4 +145,9 @@
 }
 .hockey-score .hs-reset:hover {
   background: rgba(255, 255, 255, 0.14);
+}
+
+/* On a phone: under "Back to chat" and the mute, not between them. */
+[data-layout="phone"] .hockey-score {
+  top: 66px;
 }

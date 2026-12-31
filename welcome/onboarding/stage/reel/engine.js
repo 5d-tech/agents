@@ -473,6 +473,9 @@ export function createEngine(host) {
   }
 
   // ─── The stills for the finale's wall ───
+  // On a phone, no bigger than the wall shows them: twelve at full size are
+  // over 100 MB.
+  const STILL_W = 600;
   const shots = []; // { cat, bitmap, texts, w, h, canvas }
   function capture(seg) {
     const cv = renderer.domElement;
@@ -508,7 +511,16 @@ export function createEngine(host) {
       canvas: null,
     };
     shots.push(shot);
-    createImageBitmap(cv).then((b) => (shot.bitmap = b));
+    const small = Math.min(1, STILL_W / cv.width);
+    if (R.lean && small < 1) {
+      // (in the frame's own task, while its picture is still there)
+      const still = document.createElement("canvas");
+      still.width = shot.w = Math.round(cv.width * small);
+      still.height = shot.h = Math.round(cv.height * small);
+      still.getContext("2d").drawImage(cv, 0, 0, still.width, still.height);
+      shot.dpr = dpr * small;
+      shot.bitmap = still;
+    } else createImageBitmap(cv).then((b) => (shot.bitmap = b));
   }
   function shotCanvas(s) {
     if (s.canvas || !s.bitmap) return s.canvas;
@@ -517,6 +529,8 @@ export function createEngine(host) {
     cv.height = s.h;
     const g = cv.getContext("2d");
     g.drawImage(s.bitmap, 0, 0);
+    if (s.bitmap instanceof HTMLCanvasElement)
+      s.bitmap.width = s.bitmap.height = 1; // (its copy is all that's needed)
     g.scale(s.dpr, s.dpr);
     for (const t of s.texts) {
       if (t.kind === "tag") {
@@ -636,6 +650,7 @@ export function createEngine(host) {
     base = 0;
     last = 0;
     R.now = 0;
+    ready.clear();
     host.classList.add("on");
     return new Promise((resolve) => {
       playing = {
@@ -668,6 +683,77 @@ export function createEngine(host) {
     playing = null;
   }
 
+  // ─── Lean (a phone): only the scene on now and the next one are held ───
+  // An iPhone reloads a page that holds too much. So each scene is loaded
+  // once the one before it is on, and let go once its cut is over. If one
+  // isn't ready by its cut, the reel waits for it.
+  const ready = new Set(); // segments whose scene can be cut to
+  function bring(seg) {
+    if (!R.lean || !seg || ready.has(seg)) return;
+    if (!seg.scene.load) {
+      ready.add(seg);
+      return;
+    }
+    if (seg.bringing) return;
+    seg.bringing = true;
+    load(seg.scene)
+      .then(() => seg.scene.prime?.(R, seg.text))
+      .catch((e) => console.error("reel: could not bring", seg.scene.id, e))
+      .then(() => ready.add(seg));
+  }
+  /** Everything a scene made, given back: its geometry, its materials and
+   * their textures and targets, and the canvases those were drawn on. */
+  function release(scene) {
+    const root = scene.scene;
+    if (!root) return;
+    if (blob.group.parent === root) root.remove(blob.group);
+    const done = new Set();
+    const texture = (t) => {
+      if (!t?.isTexture || done.has(t)) return;
+      done.add(t);
+      t.renderTarget?.dispose();
+      t.dispose();
+      const from = t.source?.data;
+      if (from instanceof HTMLCanvasElement) from.width = from.height = 1;
+    };
+    const material = (m) => {
+      if (!m || done.has(m)) return;
+      done.add(m);
+      for (const v of Object.values(m)) texture(v);
+      for (const u of Object.values(m.uniforms ?? {}))
+        for (const v of [u?.value].flat()) texture(v);
+      m.dispose();
+    };
+    for (const top of [root, ...(scene.also?.() ?? [])])
+      top.traverse((o) => {
+        o.geometry?.dispose();
+        for (const m of [o.material, o.customDepthMaterial].flat()) material(m);
+        if (o.isInstancedMesh || o.isLight) o.dispose?.();
+      });
+    texture(root.environment);
+    texture(root.background);
+    scene.scene = null;
+    scene.camera = null;
+    loads.delete(scene);
+  }
+  /** The renderer and all it holds, given back, once the reel is over. */
+  function shut() {
+    if (!renderer || playing) return;
+    removeEventListener("resize", resize);
+    for (const s of R.scenes) release(s);
+    warm?.dispose();
+    warm = null;
+    chainWarm = false;
+    cutPass.rt?.dispose();
+    composer.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+    renderer = composer = null;
+    loads.clear();
+    ready.clear(); // (it holds the scenes too)
+  }
+
   // Whether a segment draws with the renderer.
   const draws = (seg) => !!seg?.scene.scene;
 
@@ -675,7 +761,17 @@ export function createEngine(host) {
     raf = requestAnimationFrame(frame);
     const P = playing;
     if (!P) return;
-    const T = clock();
+    let T = clock();
+    // (a scene that isn't ready yet: time stands still just before its cut)
+    if (R.lean) {
+      const next = P.segs.find((s) => !s.entered);
+      if (next && T >= next.start && !ready.has(next)) {
+        bring(next);
+        T = base = Math.max(last, next.start - 1e-3);
+        t0 = performance.now() / 1000;
+        R.waited += R._lastWall ? performance.now() - R._lastWall : 0;
+      }
+    }
     const step = Math.max(0, T - last);
     const dt = Math.min(0.05, step);
     const wall = performance.now();
@@ -707,7 +803,9 @@ export function createEngine(host) {
       if (cut.mode === "whip") window.Sfx?.play("reel.swish");
       // the next scene's assets load now, a scene ahead
       const next = P.segs[P.segs.indexOf(seg) + 1];
-      if (next) load(next.scene);
+      if (next && !R.lean) load(next.scene);
+      // (lean: once the scene before this one is let go, below)
+      if (R.lean && !draws(before)) bring(next);
       if (draws(seg) || draws(before)) {
         // where the iris opens from: the blob, unless the cut says
         const c =
@@ -739,6 +837,10 @@ export function createEngine(host) {
       prev.exited = true;
       prev.scene.exit?.(R, prev);
       P.prev = null;
+      if (R.lean) {
+        release(prev.scene);
+        bring(P.segs[P.segs.indexOf(cur) + 1]);
+      }
     }
     // updates: the one going out keeps moving through its cut
     if (P.prev && !P.prev.exited)
@@ -888,9 +990,11 @@ export function createEngine(host) {
           await scene.load(R);
           if (scene.scene && scene.camera) {
             scene.resize?.(W(), H(), R);
-            // compile its shaders now, not at its cut (with the blob in it)
+            // compile its shaders now, not at its cut (with the blob in it,
+            // unless it's in a scene that's playing)
             const parent = blob.group.parent;
-            scene.scene.add(blob.group);
+            const borrow = !(playing && parent);
+            if (borrow) scene.scene.add(blob.group);
             try {
               await renderer.compileAsync(scene.scene, scene.camera);
               // and draw it once, off screen, so its textures and buffers
@@ -903,6 +1007,7 @@ export function createEngine(host) {
               renderer.setRenderTarget(null);
               warmChain(scene);
             } catch {}
+            if (!borrow) return;
             if (parent && parent !== scene.scene) parent.add(blob.group);
             else scene.scene.remove(blob.group);
           }
@@ -955,6 +1060,12 @@ export function createEngine(host) {
     clearUi,
     ui,
     load,
+    bring,
+    shut,
+    /** Holds only the scene that's on and the next (a phone). */
+    lean: false,
+    /** How long the reel has waited for scenes that weren't ready (ms). */
+    waited: 0,
     play,
     stop,
     resume,

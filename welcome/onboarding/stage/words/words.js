@@ -15,7 +15,12 @@
 //             darts: the words still come out of it and follow it across
 //     strong  a regex: words that match are lit (the "scene" in "called a
 //             scene.")
-//     lead    a small line above, that the line finishes ("an agent that")
+//     lead    a small line above, that the line finishes ("an agent that").
+//             On a phone such a line (the reel's) goes centred over the
+//             blob, as there's no room beside it
+//     phone   { x, y, w }: a place of its own for such a line on a phone,
+//             where over the blob it would cover the scene: its middle, its
+//             top and its width (room px); what's left out goes by the blob
 //     ink     dark words, for a bright scene (paper, a poster)
 //     cls     a class for the line (a scene setting it in its own face)
 //   Words.opts      defaults for the lines E.caption sends (a push sets y)
@@ -41,7 +46,10 @@
     L.el.classList.add("out");
     setTimeout(() => L.el.remove(), 450);
   }
-  function speak(text, { side, hold = 2600, y, strong, lead, ink, cls } = {}) {
+  function speak(
+    text,
+    { side, hold = 2600, y, strong, lead, ink, cls, phone } = {},
+  ) {
     // The same lead as the line before (the flurry's "or one that…") stays
     // where it is, rather than fading out and coming in again.
     const kept =
@@ -53,8 +61,12 @@
     line = null;
     if (!text) return;
     const el = document.createElement("div");
-    el.className = (ink ? "mline ink" : "mline") + (cls ? ` ${cls}` : "");
-    el.style.maxWidth = `${MAXW()}px`;
+    const over = lead && E.layout.phone ? { ...phone } : null;
+    el.className =
+      (ink ? "mline ink" : "mline") +
+      (over ? " over" : "") +
+      (cls ? ` ${cls}` : "");
+    el.style.maxWidth = `${over?.w ?? MAXW()}px`;
     const parts = String(text).split(" ");
     el.innerHTML =
       (lead ? `<span class="lead">${E.esc(lead)}</span>` : "") +
@@ -80,9 +92,10 @@
       lw,
       lh,
       y,
+      over,
       lead,
       text,
-      opts: { side, y, strong, lead, ink, cls },
+      opts: { side, y, strong, lead, ink, cls, phone },
       hold,
       t0: performance.now(),
       words: spans.map((sp, i) => ({
@@ -134,6 +147,10 @@
         : Pr.sx - r * 0.85 - gap - L.lw;
     let ay = L.y ?? Pr.sy - r * 0.85 - L.lh * 0.55;
     const beside = ax;
+    if (L.over) {
+      ax = (L.over.x ?? Pr.sx) - L.lw / 2;
+      ay = L.over.y ?? Pr.sy - r - 20 - L.lh;
+    }
     ax = clamp(ax, 20, W() - L.lw - 20);
     // No room beside the blob (a long line at the edge, or on a phone): the
     // line rises over it, as far as it would cover it. (Not the reel's
@@ -142,7 +159,8 @@
       const over = clamp(Math.abs(ax - beside) / (r + gap), 0, 1);
       ay = Math.min(ay, ay + (Pr.sy - r - gap - L.lh - ay) * over);
     }
-    ay = clamp(ay, 20, H() - L.lh - 20);
+    // (on a phone, under the corner's mute)
+    ay = clamp(ay, E.layout.phone ? 48 : 20, H() - L.lh - 20);
     const el = (now - L.t0) * (window.PACE || 1);
     for (const w of L.words) {
       if (el < w.at) continue;

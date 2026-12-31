@@ -22,6 +22,13 @@ export type ReelEngine = {
  * contract"), as far as a tool reaches into it. */
 export type ReelScene = {
   id: string;
+  /** null for a scene that only speaks. */
+  camera?: {
+    fov: number;
+    position: { x: number; y: number; z: number };
+  } | null;
+  /** What a drawn scene has written, and where (CSS px). */
+  marks?: { what: string; x0: number; y0: number; x1: number; y1: number }[];
   prime?(R: ReelEngine, text: JsonObject | undefined): Promise<void>;
 };
 /** A segment of the reel: a scene, its words, and when it plays. */
@@ -77,6 +84,8 @@ export type SceneHockey = {
   u: number;
   v: number;
   you: TableAt;
+  /** Their mallet's light, 0..1. */
+  glow: number;
   far: TableAt;
   result: string | null;
   /** Played again after the welcome: the score so far. */
@@ -129,7 +138,10 @@ export type SceneFinale = {
   times: FinaleTimes | null;
   frames: Record<string, number[]>;
   wall: JsonObject | null;
+  /** The wormhole seen from outside, and the far ones (CSS px). */
+  hole?: (Round & { far: Round[] }) | null;
 };
+export type Round = { x: number; y: number; r: number };
 
 /** After the welcome (onboarding/stage/talk/talk.js): the trail's messages
  * (pos: places back from the front), and the camera along it and where it's
@@ -143,8 +155,20 @@ export type SceneTalk = {
   aside?: boolean;
 };
 
+/** The memory a scene holds, by kind, in MB (memory.js). */
+export type Held = {
+  textures: number;
+  targets: number;
+  buffers: number;
+  screens: number;
+  canvases: number;
+  sound: number;
+  all: number;
+};
+
 declare global {
   interface Window {
+    __held: () => Held;
     /** three.js, once the scene's module scripts have run. */
     THREE?: object;
     /** The presence, the blob (engine/stage/kit/presence.js): whether it
@@ -168,6 +192,10 @@ declare global {
     /** Air hockey (onboarding/stage/expanse/airhockey.js). */
     Hockey: { state: SceneHockey | null };
     /** The globe (onboarding/stage/expanse/globe.js). */
+    /** Where things go round the globe on a phone (globe-phone.js). */
+    GlobePhone: {
+      lay(): { globe: { d: number }; small: { d: number } };
+    };
     Globe: {
       state: SceneGlobe | null;
       probe(): GlobeProbe | null;
@@ -185,6 +213,8 @@ declare global {
     };
     /** The beatmaker's robot (onboarding/stage/beat/bot.js). */
     BeatBot: { state: { mode: string; x: number; y: number } | null };
+    /** The pads on a phone (onboarding/stage/beat/swipe.js). */
+    BeatSwipe: { on: boolean; view: { x: number; y: number } };
     /** The reel (onboarding/stage/reel/reel.js). */
     Reel: {
       rolling: boolean;

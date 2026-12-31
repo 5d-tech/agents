@@ -16,7 +16,7 @@
 // their feet, in a layer of their own so they can rise), and one shader
 // prints it. The camera only pushes in, slowly.
 import * as THREE from "three";
-import { canvas2d, clamp, ease, idle, rng, span } from "../kit.js";
+import { canvas2d, clamp, ease, idle, rng, span, tall } from "../kit.js";
 import { flatStage, HEAD } from "./flat.js";
 
 // when the agent tables each objection; then the division
@@ -107,7 +107,7 @@ function engrave(R) {
     CH = 2.15,
     f = 0.95 * H,
     X0 = 0.5 * W,
-    Y0 = 0.36 * H;
+    Y0 = (tall() ? 0.47 : 0.36) * H; // (on a phone, under the word)
   const P = (x, y, D) => [X0 + (f * (x - CX)) / D, Y0 - (f * (y - CH)) / D];
   const path = (pts) => {
     const p = new Path2D();
@@ -644,7 +644,7 @@ export function chamberScene({ id, cat, beats, hue, face, flash }) {
 
   /** The plate, engraved at the frame's size (again if that changes). */
   function plate(R) {
-    const key = `${R.W}x${R.H}@${R.dpr}`;
+    const key = `${R.W}x${R.H}@${R.dpr}${tall()}`;
     if (drawn === key) return;
     drawn = key;
     for (const n of ["tA", "tB", "tL"]) st.U[n].value?.dispose();
@@ -677,6 +677,9 @@ export function chamberScene({ id, cat, beats, hue, face, flash }) {
     R.say(seg.words, {
       lead: seg.lead,
       cls: face,
+      ink: tall(), // (on the pale stone)
+      // still, over the blob's lunges, which are too quick to follow
+      phone: { x: R.W * 0.52, y: R.H * 0.53 - 112 },
       hold: beats * 800,
       side: "right",
     });

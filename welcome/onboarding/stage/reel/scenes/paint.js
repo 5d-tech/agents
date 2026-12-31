@@ -17,7 +17,7 @@
 // each stroke coloured from where it lies), plus a texture of the note.
 
 import * as THREE from "three";
-import { canvas2d, clamp, ease, esc, idle, k, span } from "../kit.js";
+import { canvas2d, clamp, ease, esc, idle, k, span, tall } from "../kit.js";
 import { flatStage, HEAD } from "./flat.js";
 
 // when the brush starts and ends its pass; when the sun comes up in it
@@ -210,6 +210,14 @@ function noteTexture(R, text) {
     H = Math.round(R.H * R.dpr);
   const [cv, g] = canvas2d(W, H);
   g.scale(R.dpr, R.dpr);
+  if (tall()) tallNote(R, g, text);
+  else wideNote(R, g, text);
+  const t = new THREE.CanvasTexture(cv);
+  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  return t;
+}
+function wideNote(R, g, text) {
   g.translate(R.W * 0.08, R.H * 0.2);
   g.rotate(-0.07);
   g.font = `italic 800 ${Math.round(R.H * 0.075)}px "Fraunces", Georgia, serif`;
@@ -228,10 +236,33 @@ function noteTexture(R, text) {
   g.moveTo(w + 120, R.H * 0.08);
   g.lineTo(w + 124, R.H * 0.055);
   g.stroke();
-  const t = new THREE.CanvasTexture(cv);
-  t.minFilter = THREE.LinearFilter;
-  t.generateMipmaps = false;
-  return t;
+}
+/** On a phone, on two lines, under the blob's words. */
+function tallNote(R, g, text) {
+  const u = R.W / 393;
+  const words = text.split(" ");
+  const size = 64 * u;
+  g.translate(35 * u, Math.max(R.H * 0.25, 134 + 46 * u));
+  g.rotate(-0.07);
+  g.font = `italic 800 ${Math.round(size)}px "Fraunces", Georgia, serif`;
+  g.fillStyle = "#fff";
+  const last = words.slice(2).join(" ");
+  g.fillText(words.slice(0, 2).join(" "), 0, 0);
+  g.fillText(last, 14 * u, size);
+  // and the arrow, from the second line
+  g.lineCap = "round";
+  g.lineWidth = 6 * u;
+  g.strokeStyle = "#fff";
+  const x = g.measureText(last).width + 34 * u,
+    y = size * 0.75;
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + 62 * u, y - 6 * u, x + 74 * u, y + 62 * u);
+  g.moveTo(x + 74 * u, y + 62 * u);
+  g.lineTo(x + 56 * u, y + 48 * u);
+  g.moveTo(x + 74 * u, y + 62 * u);
+  g.lineTo(x + 84 * u, y + 42 * u);
+  g.stroke();
 }
 
 export function paintScene({ id, cat, beats, hue, face, flash }) {
@@ -354,8 +385,8 @@ export function paintScene({ id, cat, beats, hue, face, flash }) {
     U.uSweep.value = ease.inOut(span(T, SWEEP[0], SWEEP[1])) * 1.06;
     U.uGlow.value = ease.inOut(span(T, GLOW[0], GLOW[1]));
     if (pal) {
-      pal.it.at.x = 24 + pal.it.w / 2;
-      pal.it.at.y = R.H - 28 - pal.it.h / 2;
+      pal.it.at.x = tall() ? R.W / 2 : 24 + pal.it.w / 2;
+      pal.it.at.y = R.H - (tall() ? 44 : 28) - pal.it.h / 2;
       pal.on = ease.out(span(T, 0.12, 0.3));
       // each mixed colour is dabbed on as the brush gets to it
       pal.mixed.forEach((d, j) => {

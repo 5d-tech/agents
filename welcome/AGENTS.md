@@ -1,6 +1,6 @@
 # Welcome: notes for coding agents
 
-Welcome is Agency's onboarding agent; `agents/welcome` is version 2.6.1. It
+Welcome is Agency's onboarding agent; `agents/welcome` is version 2.7.4. It
 follows this repository's rules like any other package (`CONTRIBUTING.md`:
 Biome, the anti-slop gate, the comment rules). `README.md` has how it plays,
 the layout, setup, build, test and run.
@@ -58,7 +58,9 @@ whose scene runs inside the host's web app.
 - **Live, never a video.** Real text, drawn at the device's pixel ratio.
   Make effects cheap rather than lowering the resolution.
 - **The blob's words sit beside the blob** and move with it. The bottom
-  caption is for the chat and for other voices, such as the globe's.
+  caption is for the chat and for other voices, such as the globe's. On a
+  phone there's no room beside it: the reel's lines go centred over the blob,
+  or where their scene puts them (`phone` in `words.js`).
 - **Every reel line says it's an agent** ("an agent that … with you").
 - **The break stays calm:** no flashing or bright colours in the wormhole.
   The cheers after a tap on the crack never say "Harder", because people
@@ -70,6 +72,11 @@ whose scene runs inside the host's web app.
 - **It must not lag on a laptop in headed Chrome.** Headless frame rates
   mislead. What a later moment needs (sounds, the finale's cards) is
   prepared in idle time, while the scene is still hidden.
+- **On a phone it must hold little.** An iPhone reloads a page that holds too
+  much memory. There the reel holds two scenes at a time and what's over is
+  given back; `onboarding/tests/memory.test.ts` has each moment's limit.
+  Glows on big words there are shadows, not `filter`: in WebKit those filters
+  take hundreds of MB (`onboarding/tests/webkit-memory.test.ts`, on a Mac).
 
 ## Rules that are easy to miss
 

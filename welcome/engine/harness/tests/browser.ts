@@ -96,12 +96,15 @@ export async function openScene(
   /** The bundle's other files (an agent's dist/scene/), served beside the
    * page at their paths, as a host serves a bundle. */
   files?: string,
+  /** A script that runs in the page before any of its own. */
+  before?: string,
 ): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor,
   });
   await page.addInitScript(BRIDGE);
+  if (before) await page.addInitScript({ path: before });
   await page.route("https://scene.test/", (route) =>
     route.fulfill({
       contentType: "text/html",

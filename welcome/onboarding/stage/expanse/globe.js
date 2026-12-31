@@ -55,6 +55,9 @@
 //   globe.close {dissolve}   it fades away; with dissolve (seconds), its
 //                     forming runs backwards: the dots drift back out to their
 //                     scatter as they fade, the sky with them
+// On a phone it's always whole, as wide as the screen lets it be, and where it
+// sits is worked out here, not taken from the ops (globe-phone.js); a place is
+// shown large, then small under its card; and two fingers zoom while they pick.
 // Replayed, it waits for the scene to be live, then is simply there (formed);
 // closed later in the log, it doesn't come back.
 //
@@ -72,6 +75,14 @@
   const HOME = { x: 0.5, y: 0.47, size: 0.74 };
   let AT = { ...HOME };
   let move = null; // { from, to, t0, s }
+  // On a phone it's sized by the screen's width, and where it goes is worked
+  // out with what's round it (globe-phone.js). `k`: from the middle, where it
+  // forms (0), to its place over the words (1).
+  const onPhone = () => !!st?.phone;
+  const PHONE_HOME = { x: 0.5, y: 0.47, size: 0.56, k: 0 };
+  /** The camera's distance for the globe, glow and all, to be d px across. */
+  const distFor = (r, d) =>
+    r / Math.sin(Math.atan((d / RIM / GlobePhone.lay().h) * TAN));
   const TILT = (23.4 * Math.PI) / 180;
   const SPIN = 0.07; // radians a second
   // Its colours: blue to violet. The world is purple behind it.
@@ -690,6 +701,8 @@
         sky?.dispose();
         rim.geometry.dispose();
         renderer.dispose();
+        // (a phone has little memory: given back now, not when it's noticed)
+        if (E.layout.phone) renderer.forceContextLoss();
       },
     };
   }
@@ -795,6 +808,7 @@
   /** The perigee: as near as the camera gets with the whole globe on screen,
    * whichever way the view is narrower. */
   function perigee(r) {
+    if (onPhone()) return distFor(r, GlobePhone.lay().globe.d) * 1.05;
     const a = roomSize ? roomSize.w / roomSize.h : 16 / 10;
     const half = Math.min(15 * D2R, Math.atan(TAN * a));
     return (r / Math.sin(half)) * ORBIT.margin;
@@ -821,7 +835,7 @@
       dist,
       look: [0, 0, 0],
       offX: 0,
-      offY: 0,
+      offY: onPhone() ? phoneOff(1) : 0,
       roll: 0.05 * Math.sin(th - th0),
       fov: 30,
     };
@@ -946,6 +960,7 @@
   }
   /** Where the globe sits while they pick: whole, left of the panel if it's open. */
   function pickOff() {
+    if (onPhone()) return { offX: 0, offY: phoneOff(1) };
     const panel = room().dataset.panel === "open";
     return { offX: panel ? 0.2 : 0.5 - AT.x, offY: 0.06 };
   }
@@ -972,7 +987,9 @@
   /** The camera's distance while picking, scrolled in by `zoom`: the
    * globe's face is `zoom` times as big, and the camera never goes inside. */
   function pickDist(r, zoom) {
-    const d0 = r / (PICK.fill * TAN);
+    const d0 = onPhone()
+      ? distFor(r, GlobePhone.lay().globe.d)
+      : r / (PICK.fill * TAN);
     return Math.max(r * 1.08, r + (d0 - r) / zoom);
   }
   /** Radians of turn per px of drag, so the surface under the pointer follows it. */
@@ -1015,6 +1032,13 @@
     const confirm = layer.querySelector(".confirm");
     const place = () => {
       const off = pickOff();
+      if (onPhone()) {
+        const L = GlobePhone.lay();
+        const hand = layer.querySelector(".hand").style;
+        hand.left = "50%";
+        hand.top = `${L.globe.cy}px`;
+        return;
+      }
       const h = roomSize?.h || innerHeight;
       confirm.style.left = `${(0.5 - off.offX) * 100}%`;
       // Under the globe, and under its words if they reach further (a line
@@ -1042,8 +1066,49 @@
         ? place()
         : document.removeEventListener("caption.word", onWord);
     document.addEventListener("caption.word", onWord);
+    // On a phone, two fingers zoom, toward the spot between them, and turn it
+    // as they move together. One lifted, the other goes on turning it.
+    const fingers = new Map();
+    const between = () => {
+      const [a, b] = [...fingers.values()];
+      return {
+        at: roomXY((a.x + b.x) / 2, (a.y + b.y) / 2),
+        apart: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)),
+      };
+    };
+    const pinch = () => {
+      const { at, apart } = between();
+      const u = under(...at);
+      me.drag = null;
+      me.vaz = me.vel = 0;
+      me.pinch = { apart, zoom: me.zoom };
+      me.anchor = u ? { x: at[0], y: at[1], p: u.p, t0: now() } : null;
+      me.dragged = true;
+      layer.classList.add("dragged");
+    };
+    const lifted = (e) => {
+      if (!fingers.delete(e.pointerId) || !me.pinch) return;
+      me.pinch = null;
+      me.anchor = null;
+      const [left] = fingers;
+      if (!left) return;
+      const [id, { x, y }] = left;
+      // (moved already: letting go of it picks nothing)
+      me.drag = { x, y, lx: x, ly: y, lt: now(), moved: 99, id };
+    };
     layer.addEventListener("pointerdown", (e) => {
       if (pick !== me || e.target.closest(".confirm, .chips")) return;
+      if (onPhone()) {
+        if (fingers.size >= 2) return;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size === 2) {
+          me.swing = null;
+          try {
+            layer.setPointerCapture(e.pointerId);
+          } catch {}
+          return pinch();
+        }
+      }
       me.drag = {
         x: e.clientX,
         y: e.clientY,
@@ -1063,8 +1128,25 @@
     });
     layer.addEventListener("pointermove", (e) => {
       if (pick !== me) return;
+      const finger = fingers.get(e.pointerId);
+      if (finger) {
+        finger.x = e.clientX;
+        finger.y = e.clientY;
+      }
+      if (me.pinch) {
+        const { at, apart } = between();
+        me.zoom = me.zoomTo = clamp(
+          (me.pinch.zoom * apart) / me.pinch.apart,
+          1,
+          PICK.zoomMax,
+        );
+        if (me.anchor)
+          Object.assign(me.anchor, { x: at[0], y: at[1], t0: now() });
+        return;
+      }
       const d = me.drag;
       if (!d) return hover(e);
+      if (onPhone() && d.id !== e.pointerId) return;
       const dx = e.clientX - d.lx,
         dy = e.clientY - d.ly;
       d.moved += Math.abs(dx) + Math.abs(dy);
@@ -1085,7 +1167,10 @@
       }
     });
     const up = (e) => {
-      if (pick !== me || !me.drag) return;
+      if (pick !== me) return;
+      if (me.pinch) return lifted(e);
+      fingers.delete(e.pointerId);
+      if (!me.drag) return;
       const d = me.drag;
       me.drag = null;
       layer.classList.remove("grabbing");
@@ -1173,8 +1258,11 @@
     pick.layer.classList.toggle("over-land", !!u?.land);
   }
   function tap(x, y) {
-    const u = under(...roomXY(x, y));
+    const at = roomXY(x, y);
+    let u = under(...at);
     if (!u) return;
+    // A thumb isn't that exact: the sea right by land is that land.
+    if (!u.land && onPhone()) u = shore(...at) ?? u;
     if (!u.land) {
       // The sea: said at once, in the globe's voice (not too often).
       const t = now();
@@ -1185,6 +1273,16 @@
       return;
     }
     choose(u);
+  }
+  /** The land nearest a point (px), within a thumb's miss of it. */
+  function shore(x, y) {
+    for (const r of [5, 10, 15])
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        const u = under(x + r * Math.cos(a), y + r * Math.sin(a));
+        if (u?.land) return u;
+      }
+    return null;
   }
   /** A grab: where they took hold, rings of light spread over
    * the globe, staying on that spot as it turns, with a soft tap. Off the
@@ -1289,17 +1387,40 @@
   const homePose = () => ({
     az: 0,
     el: 0,
-    dist: HOME_DIST,
+    dist: onPhone()
+      ? distFor(view.radius, GlobePhone.lay().globe.d)
+      : HOME_DIST,
     look: [0, 0, 0],
     offX: 0.5 - AT.x,
-    offY: 0.5 - AT.y,
+    offY: onPhone() ? phoneOff(AT.k) : 0.5 - AT.y,
   });
+  /** On a phone: the view's shift for the globe's middle, by `k` (AT.k). */
+  function phoneOff(k) {
+    const { globe, h } = GlobePhone.lay();
+    return mix(0.5 - PHONE_HOME.y, 0.5 - globe.cy / h, k);
+  }
   /** Where the camera ends over a place: a little off its normal (so its beam
    * leans, rather than pointing at the lens), near enough that the globe is
    * `fill` view-heights across, with the place at `x` across. */
   function placePose(p, turn, r, x = null, fill = 1.05) {
     const W = toWorld(p, turn, r);
     const len = Math.hypot(W[0], W[1], W[2]) || 1;
+    if (onPhone()) {
+      // Whole, its place facing them: large over the words; then small,
+      // under its card, as that comes down (st.card).
+      const { globe, small, h } = GlobePhone.lay();
+      const k = smoother(0, 1, st.card);
+      room().style.setProperty("--globe-cx", "50%");
+      return {
+        az: Math.atan2(W[0], W[2]) + 0.12,
+        el: clamp(Math.asin(W[1] / len) - 0.2, -1.1, 1.1),
+        dist: distFor(r, mix(globe.d, small.d, k)),
+        look: [0, 0, 0],
+        offX: 0,
+        offY: 0.5 - mix(globe.cy, small.cy, k) / h,
+        at: { p, fill, x },
+      };
+    }
     const pose = {
       // Beside the panel (no x), the place sits nearer the globe's middle,
       // so moving the globe left never takes it off the screen.
@@ -1561,11 +1682,17 @@
   let ro = null;
   function start(o = {}, formed = false) {
     stop();
+    // The layout it was made for stays, for as long as it's up.
+    E.layout.keep("globe");
+    const phone = E.layout.phone;
+    if (phone) AT = { ...PHONE_HOME, k: AT.k ?? 0 };
     mount();
     const s = Number(o.form) || 3.2;
     st = {
       t0: now(),
       s,
+      phone,
+      card: room().dataset.panel === "open" ? 1 : 0, // 1: its card is down
       phase: formed ? "up" : "forming",
       formed: formed ? 1 : 0,
       closing: 0,
@@ -1588,6 +1715,7 @@
     ro.observe(r);
     requestAnimationFrame(globeFrame);
   }
+  const CARD_S = 0.9; // seconds a phone's globe takes to make way for the card
   let last = 0;
   function globeFrame() {
     if (!st) return;
@@ -1613,6 +1741,7 @@
         x: move.from.x + (move.to.x - move.from.x) * e,
         y: move.from.y + (move.to.y - move.from.y) * e,
         size: move.from.size + (move.to.size - move.from.size) * e,
+        k: mix(move.from.k ?? 0, move.to.k ?? 0, e),
       };
       if (k >= 1) move = null;
     }
@@ -1638,6 +1767,11 @@
       // The globe turns again while the camera goes round.
       parked = false;
       orbitAsk = false;
+    }
+    if (st.phone) {
+      const to = room().dataset.panel === "open" ? 1 : 0;
+      st.card += clamp(to - st.card, -dt / CARD_S, dt / CARD_S);
+      st.card = clamp(st.card, 0, 1);
     }
     if (flyAsk) takeOff(t);
     let v = pose;
@@ -1679,7 +1813,7 @@
         const settled =
           Math.abs(pick.zoom - pick.zoomTo) < 0.002 &&
           Math.hypot(an.x - q.x, an.y - q.y) < 1;
-        if (settled || t - an.t0 > 2) pick.anchor = null;
+        if (!pick.pinch && (settled || t - an.t0 > 2)) pick.anchor = null;
       }
       v = pickPose(t);
     } else if (orbit) v = orbitPose(orbit, t, view.radius);
@@ -1693,8 +1827,11 @@
         v = pose;
       }
     } else if (pose) {
+      // On a phone it makes way for the card, and comes back as that goes.
+      if (st.phone && pose.at)
+        pose = placePose(pose.at.p, st.turn, view.radius);
       // The room changed size while it's on a place: land it beside the panel again.
-      if (pose.at && pose.at.x === null && pose.at.key !== sizeKey())
+      else if (pose.at && pose.at.x === null && pose.at.key !== sizeKey())
         pose = placePose(pose.at.p, st.turn, view.radius, null, pose.at.fill);
       v = {
         ...pose,
@@ -1720,7 +1857,7 @@
           (1 - smooth(0, 1, (t - st.excite - 0.5) / 1.5)) *
           (0.85 + 0.15 * Math.sin((t - st.excite) * 18))
         : 0,
-      view: v,
+      view: v ?? (st.phone ? lastV : null),
       mark: m,
     });
   }
@@ -1759,6 +1896,7 @@
   }
   function stop() {
     delete room().dataset.globe;
+    E.layout.free("globe");
     ro?.disconnect();
     ro = null;
     view?.dispose();
@@ -1795,7 +1933,9 @@
       x: Number.isFinite(x) ? x : (move?.to ?? AT).x,
       y: Number.isFinite(y) ? y : (move?.to ?? AT).y,
       size: Number.isFinite(size) ? size : (move?.to ?? AT).size,
+      k: 1,
     };
+    if (st?.phone) Object.assign(to, PHONE_HOME, { k: 1 });
     const s = Number(ease) || 0;
     if (E.replaying() || !st || s <= 0) {
       AT = to;
@@ -1812,8 +1952,9 @@
     // (the place sits left of the panel, at about 0.38 across)
     const room = document.getElementById("room");
     if (!room) return;
-    const x = 0.38,
-      y = 0.5;
+    const L = st.phone ? GlobePhone.lay() : null;
+    const x = L ? 0.5 : 0.38,
+      y = L ? L.globe.cy / L.h : 0.5;
     const flash = document.createElement("div");
     flash.className = "globe-flash";
     flash.style.setProperty("--fx", `${x * 100}%`);
@@ -1883,6 +2024,8 @@
   E.ops["globe.fly"] = ({ lat, lon, s, x, fill, home } = {}) => {
     orbitAsk = false;
     const secs = E.replaying() ? 0 : Math.max(0, Number(s) || 0);
+    // (on a phone it goes back to the middle, where it formed)
+    if (home && st?.phone) AT = { ...PHONE_HOME };
     flyAsk = {
       lat: Number(lat),
       lon: Number(lon),
@@ -1930,7 +2073,7 @@
         dots: N,
         land: landCount,
         gl: !!view?.gl,
-        at: { ...AT },
+        at: { x: AT.x, y: AT.y, size: AT.size },
         talk: st.talk,
         pulses: st.pulses,
         grabs,

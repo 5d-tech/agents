@@ -44,6 +44,8 @@
   const AMP_LABELS = ["✦ Amplify", "✦ MAX IT OUT ✦"];
   const HALO_COLORS = ["#ff7fd0", "#ffd65c", "#c8ff5a", "#5fe6ff", "#c3a8ff"];
   const INSTR = () => A().INSTR;
+  // The pads on a phone, or null in the wide layout.
+  const swipe = () => (window.BeatSwipe?.on ? window.BeatSwipe : null);
   const role = (id) => A().role(id);
   const MELODIC = new Set(["bass", "chords", "pad", "lead"]);
 
@@ -113,6 +115,8 @@
     '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>';
   const PAUSE_ICON =
     '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
+  const HAND =
+    '<svg viewBox="0 0 24 24" width="44" height="44"><path fill="#fff" stroke="#3a1d0b" stroke-width="1.2" d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10l.5-.1V8.5a1.5 1.5 0 0 1 3 0v1.8l.4-.1a1.5 1.5 0 0 1 2.6 1V15c0 3.3-2.2 6-5.6 6h-1.3c-2 0-3.4-.8-4.6-2.4L4.4 15a1.5 1.5 0 0 1 2.3-1.9L9 15z"/></svg>';
   const PAGE = `
     <div class="app arriving">
       <div class="rig">
@@ -1004,6 +1008,10 @@
     return S.rows.map((r, i) => ({ id: r.id, added: false, i }));
   }
   function buildGrid() {
+    if (swipe()) swipe().keep(layGrid);
+    else layGrid();
+  }
+  function layGrid() {
     const g = el("grid");
     if (!g) return;
     g.innerHTML = "";
@@ -1062,6 +1070,7 @@
       m.getBoundingClientRect().top -
       root.getBoundingClientRect().top +
       root.scrollTop;
+    if (swipe()) return fitSwiped(top);
     const amp = $(".amp-row");
     const other =
       m.offsetHeight -
@@ -1077,6 +1086,16 @@
     if (mw >= m.offsetWidth) return;
     m.style.flexBasis = m.style.maxWidth = `${mw}px`;
     g.style.minWidth = "0";
+  }
+  /** On a phone: the pads' height is what the rest of the console leaves. */
+  function fitSwiped(top) {
+    const inset = Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--scene-safe-area-inset-bottom",
+      ),
+    );
+    const other = $(".maker").offsetHeight - el("grid-wrap").offsetHeight;
+    swipe().fit(root.clientHeight - top - other - (inset || 0) - 12);
   }
   function paint() {
     // (an arrangement about to land isn't shown till it does)
@@ -1102,6 +1121,13 @@
       if (roll !== !!c.firstChild)
         c.innerHTML = roll ? '<span class="roll"><i></i><i></i></span>' : "";
     });
+    swipe()?.paint(
+      displayRows().map((r) => ({
+        color: INSTR()[r.id].color,
+        on: Array.from({ length: STEPS }, (_, s) => !!rows[r.i]?.cells[s]),
+      })),
+      S.playing ? S.shownStep : -1,
+    );
     $$('[data-bm="bars"] i').forEach((d, i) => {
       d.classList.toggle("now", a && i === bar);
     });
@@ -1123,8 +1149,7 @@
     }
     const hand = document.createElement("div");
     hand.className = "hand";
-    hand.innerHTML =
-      '<svg viewBox="0 0 24 24" width="44" height="44"><path fill="#fff" stroke="#3a1d0b" stroke-width="1.2" d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10l.5-.1V8.5a1.5 1.5 0 0 1 3 0v1.8l.4-.1a1.5 1.5 0 0 1 2.6 1V15c0 3.3-2.2 6-5.6 6h-1.3c-2 0-3.4-.8-4.6-2.4L4.4 15a1.5 1.5 0 0 1 2.3-1.9L9 15z"/></svg>';
+    hand.innerHTML = HAND;
     hand.style.left = `${x}px`;
     hand.style.top = `${y}px`;
     face.appendChild(hand);
@@ -1178,10 +1203,15 @@
     if (S.stage === "tap") {
       if (hits >= 3) {
         S.stage = "picking";
-        later(() => {
-          say(opts.lines.add);
-          later(openPicker, 1300);
-        }, 600);
+        // (on a phone the pads show that they slide first)
+        later(
+          () =>
+            later(() => {
+              say(opts.lines.add);
+              later(openPicker, 1300);
+            }, swipe()?.hint() ?? 0),
+          600,
+        );
       }
       return;
     }
@@ -1316,6 +1346,10 @@
     if (S.amp) S.amp = A().build(S.rows, S.recipe);
     buildGrid();
     updateUnder();
+    if (picked.size) {
+      swipe()?.more();
+      swipe()?.reveal(S.rows.length - 1);
+    }
     progress();
   }
 
@@ -1332,9 +1366,11 @@
   // The music's clock while it plays; the page's when there's no sound.
   const ticking = () => !!S?.playing && ctx?.state === "running";
   const clock = () => (ticking() ? ctx.currentTime : performance.now() / 1000);
+  /** Till t, or till the clock t was read from is no longer the one in use. */
   const until = async (t) => {
-    const me = root;
-    while (root === me && clock() < t)
+    const me = root,
+      live = ticking();
+    while (root === me && ticking() === live && clock() < t)
       await sleep(Math.max(4, Math.min(50, (t - clock()) * 1000)));
   };
   async function amplify() {
@@ -1354,15 +1390,18 @@
     for (let i = 0; i < 10 && ctx && !ticking(); i++) await sleep(30);
     if (root !== me) return;
     // It lands on a downbeat, with time for the robot's flight before it.
-    const t0 = clock(),
+    const t0 = performance.now(),
       least = last ? 2.1 : 1.8;
-    let at = t0 + least;
-    if (ticking()) {
-      at = nextTime + ((STEPS - S.step) % STEPS) * stepDur();
-      while (at < t0 + least) at += bar();
-    }
+    const downbeat = (from) => {
+      if (!ticking()) return from;
+      let t = nextTime + ((STEPS - S.step) % STEPS) * stepDur();
+      while (t < from) t += bar();
+      return t;
+    };
+    let live = ticking(),
+      at = downbeat(clock() + least);
     const swell = (to) =>
-      ctx &&
+      ticking() &&
       riser(
         ctx.currentTime + 0.05,
         Math.max(0.2, to - clock() - 0.05),
@@ -1388,7 +1427,17 @@
     for (;;) {
       await until(at - BeatBot.DIVE / 1000 - 0.05);
       if (root !== me || !S) return;
-      if (waiting?.recipe || clock() - t0 > 6) break;
+      // The sound started only now (or stopped): its clock and the page's
+      // have nothing in common, so the landing is set again on the new one.
+      if (ticking() !== live) {
+        live = ticking();
+        const left = least - (performance.now() - t0) / 1000;
+        at = downbeat(clock() + Math.max(BeatBot.DIVE / 1000 + 0.1, left));
+        BeatBot.later(ms(at));
+        swell(at);
+        continue;
+      }
+      if (waiting?.recipe || performance.now() - t0 > 6000) break;
       at += bar();
       BeatBot.later(ms(at));
       swell(at);
@@ -1415,10 +1464,14 @@
       later(setMode, wait - 5);
       later(() => landed(last), wait);
     };
-    if (ticking()) S.land = { at, go };
-    else {
+    if (!live) {
       await until(at);
       if (root !== me || !S) return;
+      // (it started during the dive: the next downbeat)
+      if (ticking()) at = clock();
+    }
+    if (ticking()) S.land = { at, go };
+    else {
       go(ctx?.currentTime ?? 0);
       if (last) finish(1500);
     }
@@ -1433,7 +1486,9 @@
   const pad = () =>
     middleOf(
       (
-        $('.grid .cell[data-r="0"][data-s="8"]') ?? root
+        swipe()?.target() ??
+        $('.grid .cell[data-r="0"][data-s="8"]') ??
+        root
       ).getBoundingClientRect(),
     );
   const middle = () => middleOf($(".maker").getBoundingClientRect(), 0.62);
@@ -1487,6 +1542,7 @@
     );
     buildGrid();
     updateUnder();
+    swipe()?.more();
     W()?.listen(false);
     W()?.level(S.amp.level, S.final, live);
     if (live) {
@@ -1812,6 +1868,7 @@
     root.className = "bm";
     root.innerHTML = PAGE;
     document.getElementById("room").appendChild(root);
+    window.BeatSwipe?.mount(root, HAND);
     wire();
     halo.mount();
     // (its gradients by names of their own: the bubble's face isn't always
@@ -1887,6 +1944,7 @@
     const gone = root;
     removeEventListener("resize", onResize);
     halo.unmount();
+    window.BeatSwipe?.unmount();
     root = null;
     S = null;
     if (!gone) return;
@@ -1962,7 +2020,10 @@
       show(false);
     }
   };
-  E.ops["beat.close"] = () => close(E.replaying());
+  E.ops["beat.close"] = () => {
+    close(E.replaying());
+    window.Reel?.near();
+  };
   // Reopened with the beatmaker up. If the song was playing out, it's over:
   // the agent hears so (its music needs a tap the reopened page hasn't had).
   // Otherwise, an amplified beat waits on Play, which pulses until pressed.

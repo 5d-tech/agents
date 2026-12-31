@@ -94,6 +94,10 @@ export function inkCanvas(R, len) {
   g.lineCap = "round";
   g.lineJoin = "round";
   const S = R.H / 800;
+  // Where everything written is ({ what, x0, y0, x1, y1 }, CSS px), for tests:
+  // it's drawn, so nothing on the page says.
+  const marks = [];
+  const mark = (what, x0, y0, x1, y1) => marks.push({ what, x0, y0, x1, y1 });
   const ink = (t, id) =>
     `rgb(${Math.round(clamp(t / len) * 255)},${Math.round(id * 255)},255)`;
   /** Text written left to right from t0 to t1; its width. */
@@ -102,7 +106,28 @@ export function inkCanvas(R, len) {
     g.translate(x0, y0);
     g.rotate(rot);
     g.font = font;
-    const w = g.measureText(s).width;
+    const m = g.measureText(s);
+    const w = m.width;
+    if (s) {
+      // (its box as it's drawn, turned)
+      const [c, n] = [Math.cos(rot), Math.sin(rot)];
+      const at = [-m.actualBoundingBoxLeft, m.actualBoundingBoxRight].flatMap(
+        (x) =>
+          [-m.actualBoundingBoxAscent, m.actualBoundingBoxDescent].map((y) => [
+            x0 + x * c - y * n,
+            y0 + x * n + y * c,
+          ]),
+      );
+      const xs = at.map((p) => p[0]),
+        ys = at.map((p) => p[1]);
+      mark(
+        s,
+        Math.min(...xs),
+        Math.min(...ys),
+        Math.max(...xs),
+        Math.max(...ys),
+      );
+    }
     const gr = g.createLinearGradient(0, 0, Math.max(1, w), 0);
     gr.addColorStop(0, ink(t0, id));
     gr.addColorStop(1, ink(t1, id));
@@ -145,5 +170,5 @@ export function inkCanvas(R, len) {
     t.generateMipmaps = false;
     return t;
   };
-  return { g, S, ink, write, draw, fill, texture };
+  return { g, S, ink, write, draw, fill, texture, marks, mark };
 }

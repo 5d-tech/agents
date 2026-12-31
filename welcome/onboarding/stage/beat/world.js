@@ -815,6 +815,9 @@
         removeEventListener("pointermove", onPointer);
         W.console?.close?.();
         cv?.remove();
+        // Out of view its screens are only memory, which a phone is short of:
+        // `size` makes them again if it opens again.
+        if (window.E.layout.phone) renderer?.setSize(1, 1, false);
         root = null;
       };
       if (now || !renderer || calm.matches) {

@@ -266,7 +266,58 @@
     transform: translate(-100%, 0) scale(0.65);
   }
 }
+/* On a phone: a slim bar along the top, beside the mute, with the two
+   buttons (talk.js, tuck). It covers no message, and they're a thumb high. */
+[data-layout="phone"] .talk-panel.tucked,
+[data-layout="phone"] .talk-panel.tucked:hover {
+  left: 12px;
+  top: calc(12px + var(--scene-safe-area-inset-top, 0px));
+  width: calc(100% - 24px - 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  clip-path: none;
+  transform: none;
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+[data-layout="phone"] .talk-panel.going {
+  opacity: 0;
+  transition: opacity 0.24s;
+}
+[data-layout="phone"] .talk-panel.tucked::after,
+[data-layout="phone"] .talk-panel.tucked .tp-strip,
+[data-layout="phone"] .talk-panel.tucked .tp-text,
+[data-layout="phone"] .talk-panel.tucked .tp-row span,
+[data-layout="phone"] .talk-panel.tucked .tp-arrow,
+.talk-panel.no-tiles .tp-strip,
+.talk-panel.no-title .tp-text {
+  display: none;
+}
+[data-layout="phone"] .talk-panel.tucked .tp-rows {
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+}
+[data-layout="phone"] .talk-panel.tucked .tp-row {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px;
+  background: rgba(28, 22, 18, 0.9);
+  box-shadow: inset 0 0 0 1px hsla(var(--hue, 20), 75%, 72%, 0.36);
+}
+[data-layout="phone"] .talk-panel.tucked .tp-row b {
+  font-size: 16px;
+}
+.talk-panel.no-title .tp-rows {
+  margin-top: 0;
+}
 .tp-strip {
+  height: var(--tiles, auto);
   margin: 0 -18px 16px;
   overflow: hidden;
   mask-image: linear-gradient(
@@ -449,6 +500,14 @@
   .tp-row span {
     font-size: 14px;
     white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  .tp-row {
+    gap: 8px;
+  }
+  .tp-row span {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -180,7 +180,12 @@ const globeOps = (): Op[] => [
   { op: "globe", form: 3.2 },
   { op: "wait", s: 3.4 },
   { op: "globe.move", y: 0.38, size: 0.56, ease: 1.6 },
-  { op: "captions", voice: "globe", label: "GLOBE EXPLORER AGENT" },
+  {
+    op: "captions",
+    voice: "globe",
+    label: "GLOBE EXPLORER AGENT",
+    phone: { swap: GLOBE.onPhone },
+  },
   { op: "wait", s: 1.4 },
   { op: "globe.pick", input: PLAY.place, chips: suggestions() },
 ];

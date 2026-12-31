@@ -640,3 +640,81 @@
     opacity: 0;
   }
 }
+
+/* ── The phone layout ── */
+[data-layout="phone"] .globe-ask .continue button,
+[data-layout="phone"] .globe-pick .confirm button {
+  font-size: 17px;
+  padding: 13px 34px;
+  min-width: 0;
+}
+[data-layout="phone"] .globe-ask .continue button:active,
+[data-layout="phone"] .globe-pick .confirm button:active {
+  transform: scale(0.96);
+}
+/* The big line: as wide as the screen, on two rows. */
+[data-layout="phone"] .room .caption.big,
+[data-layout="phone"] .room .caption.big[data-voice="globe"] {
+  width: calc(100% - 32px);
+  white-space: normal;
+  text-wrap: balance;
+  font-size: min(44px, 11.4vw);
+}
+/* Its glow as text shadows: in WebKit the filters above take over 400 MB at
+   once at 3x, and an iPhone reloads a page that takes too much. A shadow
+   would show through clear letters, so they're white, with no shimmer. */
+[data-layout="phone"] .caption.big .w,
+[data-layout="phone"] .caption.big[data-voice="globe"] .w {
+  color: #fff;
+  background: none;
+  filter: none;
+  text-shadow:
+    0 0 18px rgb(170 140 255 / 0.95),
+    0 0 42px rgb(140 110 255 / 0.6),
+    0 3px 10px rgb(0 0 0 / 0.5);
+  animation: bigword 0.7s cubic-bezier(0.2, 1.7, 0.35, 1) forwards;
+}
+
+/* On a phone: the globe across the screen, and under it, in rows that all
+   show, its words, the suggestions and Confirm (globe-phone.js has where). */
+[data-layout="phone"]
+  .room[data-globe]:not([data-captions="top"])
+  .caption[data-voice="globe"] {
+  top: var(--globe-words, 60%);
+  left: 50%;
+  width: calc(100% - 28px);
+}
+[data-layout="phone"] .globe-pick .chips {
+  left: 12px;
+  right: 12px;
+  top: var(--globe-chips);
+  transform: translateY(12px);
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 8px 6px;
+}
+[data-layout="phone"] .globe-pick.on .chips {
+  transform: none;
+}
+[data-layout="phone"] .globe-pick .chips .label {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 14px;
+}
+[data-layout="phone"] .globe-pick .chips button {
+  height: 38px;
+  padding: 0 11px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+[data-layout="phone"] .globe-pick .confirm {
+  left: 50%;
+  top: var(--globe-confirm);
+}
+[data-layout="phone"] .globe-ask .continue button,
+[data-layout="phone"] .globe-pick .confirm button {
+  height: 48px;
+  padding-block: 0;
+}

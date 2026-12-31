@@ -6,6 +6,9 @@
 //                           another voice (the `captions` op sets it). Its lines get
 //                           the label above them and data-voice="<name>" on the
 //                           caption, for the page's CSS to give it a look
+//   E.captionSwap           words said another way here, { as sent: as shown }
+//                           (the `captions` op's `swap`, sent inside `phone: {…}`:
+//                           the agent doesn't know the screen it's on)
 //   "caption.word" events   on document, as each word appears: { i, word, words,
 //                           voice }, for anything that moves with the words
 //   E.uncaption(text)       fades the caption out, if it's still `text`
@@ -16,12 +19,21 @@
   const cap = $("#caption"),
     youSaid = $("#you-said");
 
+  /** The line as it's shown here. */
+  const shown = (text) =>
+    String(text)
+      .split(" ")
+      .map((w) =>
+        Object.hasOwn(E.captionSwap ?? {}, w) ? String(E.captionSwap[w]) : w,
+      )
+      .join(" ");
+
   E.caption = async (text, hold = 0) => {
     cap.classList.add("out");
     await sleep(cap.textContent ? 450 : 0);
     cap.classList.remove("out");
     const voice = E.captionVoice;
-    const words = String(text).split(" ");
+    const words = shown(text).split(" ");
     if (voice) cap.dataset.voice = voice.name;
     else delete cap.dataset.voice;
     cap.innerHTML =
@@ -54,6 +66,7 @@
   };
 
   E.captionVoice = null;
+  E.captionSwap = null;
   E.uncaption = async (text) => {
     if (cap.textContent !== String(text) || cap.classList.contains("out"))
       return;

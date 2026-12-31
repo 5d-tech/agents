@@ -6,9 +6,12 @@
 //   scan    the blob sweeps across the top of the scene, and the table
 //           builds itself under its beam as it passes: it's making it
 //   meet    it drops onto the middle of the table and waits there
-//   ready   their mallet is their mouse (on their half); "Hit me!" (the
-//           part says it), with a finger tapping the blob. A click
-//           on the blob, or a hit with the mallet, launches it at the far end
+//   ready   their mallet is their mouse (on their half), with a hand sliding
+//           from side to side on it. A hit with the mallet, or a click on
+//           the blob, launches it at the far end. On a phone the hand taps
+//           the mallet and the mallet slides with it, until they take hold
+//           and drag it themselves; then a ring round the blob is what to
+//           hit, and only a hit launches it
 //   play    it starts slow; every hit makes it faster, quickly, until it's
 //           in a goal. The far mallet is the scene's: it guards its goal,
 //           with a top speed, so once the blob is fast it starts to miss.
@@ -39,6 +42,9 @@
   // units of its height: x across (0..A), y down (0 the far end).
   const COURT = { x: 0.5, y: 0.45, size: 0.64, aspect: 0.6, d: 1, tilt: 46 };
   const A = COURT.aspect;
+  // On a phone: less of a lean, so the near end isn't much the wider one, as
+  // big as fits (`courtNow`).
+  const PHONE = { ...COURT, y: 0.54, tilt: 27 };
   const R = 0.042; // the blob's radius on the table
   const M = 0.05; // a mallet's
   const GOAL = 0.17; // half a goal's width
@@ -63,6 +69,26 @@
   const room = () => document.getElementById("room");
   // Table units to the field's (0..1 across and down).
   const U = (x) => x / A;
+
+  /** The table for the layout. On a phone, sized so its corners are on
+   * screen, rails and all, with a margin: worked out as the field draws it
+   * (kit/field.js `world3`), before it's shown. */
+  function courtNow() {
+    if (!E.layout.phone) return COURT;
+    const w = room().clientWidth || innerWidth,
+      h = room().clientHeight || innerHeight;
+    const a = (PHONE.tilt * Math.PI) / 180;
+    const nearHalf = (size) => {
+      const H = size * h,
+        lv = (0.5 + RAIL) * H,
+        lz = RAIL_H * H;
+      const d = 1 / (1 - (lv * Math.sin(a) + lz * Math.cos(a)) / (h * 0.6));
+      return (0.5 + U(RAIL)) * H * A * d;
+    };
+    let size = 0.68;
+    while (size > 0.3 && nearHalf(size) > w / 2 - 10) size -= 0.005;
+    return { ...PHONE, size };
+  }
 
   // The hit: a glass bell on a note of the music's key, with a soft knock;
   // a semitone higher each hit as the rally speeds up.
@@ -212,8 +238,9 @@
             o({ width: 2, alpha: (1 - age) * 0.8 * fade, glow: 0.8 }),
           );
       }
+      if (st.phase !== "meet") halo(g, st.you, st.glow * fade);
       if (trail.length > 2) tools.streak(trail, o({ alpha: st.trailK * fade }));
-      if (st.phase !== "meet") mallet(tools, st.you, o());
+      if (st.phase !== "meet") mallet(tools, st.you, o(), st.glow);
     }
 
     // The near rails last: they're in front of everything on the table.
@@ -231,8 +258,33 @@
     }
   }
 
-  // A mallet: a disc with a knob on it, its rim glowing.
-  function mallet(tools, m, o) {
+  // The light round their mallet while it's theirs, wide enough to show on
+  // every side of a finger that covers it.
+  function halo(g, m, k) {
+    if (k < 0.01) return;
+    const c = Field.screen(U(m.x), m.y);
+    const r = Math.abs(Field.screen(U(m.x + M), m.y).x - c.x);
+    const deep =
+      (Field.screen(U(m.x), m.y + M).y - Field.screen(U(m.x), m.y - M).y) / 2;
+    const hue = window.Mood?.hue ?? 24;
+    const wide = r * 2.3;
+    const light = g.createRadialGradient(0, 0, r * 0.8, 0, 0, wide);
+    light.addColorStop(0, `hsla(${hue} 95% 66% / ${0.75 * k})`);
+    light.addColorStop(0.35, `hsla(${hue} 92% 58% / ${0.48 * k})`);
+    light.addColorStop(1, `hsla(${hue} 90% 50% / 0)`);
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.translate(c.x, c.y);
+    g.scale(1, deep / r);
+    g.fillStyle = light;
+    g.beginPath();
+    g.arc(0, 0, wide, 0, 2 * Math.PI);
+    g.fill();
+    g.restore();
+  }
+
+  // A mallet: a disc with a knob on it, its rim glowing (more, by `lit`).
+  function mallet(tools, m, o, lit = 0) {
     tools.disc(U(m.x), m.y + 0.012, M * 1.02, {
       ...o,
       height: 0,
@@ -246,8 +298,8 @@
       top: 52,
       side: 30,
       edge: 1,
-      width: 1.5,
-      glow: 0.8,
+      width: 1.5 + lit,
+      glow: 0.8 + lit * 0.8,
     });
     tools.disc(U(m.x), m.y, M * 0.45, {
       ...o,
@@ -297,13 +349,24 @@
     g.restore();
   }
 
-  // ── The hint: a finger tapping the blob ──
+  // ── The hint: a hand that slides their mallet from side to side ──
+  // On a phone it comes down on the mallet (a tap, with a ring) and the mallet
+  // goes with it. With a mouse the mallet is already theirs, so the hand only
+  // slides over it.
+  const HINT = { tap: 0.7, slide: 1.9, lift: 0.4, rest: 0.6 }; // s
+  const SWAY = 0.15; // how far to each side, in the table's units
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  // (its fingertip is at 25, 7)
+  const HAND =
+    '<svg class="hand" viewBox="0 0 64 64" width="58" height="58"><path d="M20 31V12a5 5 0 0 1 10 0v15.5a4.6 4.6 0 0 1 8.6 1.3 4.6 4.6 0 0 1 8.2 2 4.4 4.4 0 0 1 7.2 3.4V42c0 10-6.5 17-16.5 17h-3.5c-6 0-10-2.4-13.4-7.2L10.4 40.2a4.7 4.7 0 0 1 7.2-6L20 36.5z"/><path class="lines" d="M30 28v8M38.6 30v7M46.8 32v6"/></svg>';
   let finger = null;
   function showFinger(on) {
     if (on && !finger) {
       finger = E.el(
-        `<div class="hockey-hint" aria-hidden="true"><i class="ring"></i><span class="finger">👆</span></div>`,
+        `<div class="hockey-hint" aria-hidden="true"><i class="ring"></i>${HAND}</div>`,
       );
+      finger.classList.toggle("taps", st.phone);
+      st.hintFrom = now();
       room().append(finger);
     }
     if (!on && finger) {
@@ -314,11 +377,112 @@
     }
   }
 
+  /** The hand's place in its round, and with it (on a phone) the mallet's. */
+  function moveHint(t, dt) {
+    const { tap, slide, lift, rest } = HINT;
+    const m = Field.screen(U(st.you.x), st.you.y);
+    finger.style.left = `${m.x}px`;
+    finger.style.top = `${m.y}px`;
+    const s = finger.style;
+    let sway = 0,
+      seen = 1,
+      up = 0;
+    if (!calm.matches) {
+      const at = (t - st.hintFrom) % (tap + slide + lift + rest);
+      const off = clamp((at - tap - slide) / lift, 0, 1);
+      sway = -Math.sin(clamp((at - tap) / slide, 0, 1) * 2 * Math.PI) * SWAY;
+      seen = clamp(at / 0.25, 0, 1) * (1 - off);
+      up = (1 - clamp(at / 0.4, 0, 1)) ** 2 + off;
+      // (the ring goes out from where it's pressed)
+      s.setProperty("--ring", clamp((at - 0.35) / 0.8, 0, 1).toFixed(3));
+      s.setProperty("--press", at > 0.35 && !off ? "0.92" : "1");
+    }
+    s.setProperty("--seen", seen.toFixed(3));
+    s.setProperty("--up", `${(up * 22).toFixed(1)}px`);
+    if (!st.phone) {
+      const to = Field.screen(U(st.you.x + sway), st.you.y);
+      s.setProperty("--dx", `${(to.x - m.x).toFixed(1)}px`);
+      return;
+    }
+    if (st.held) return;
+    // From wherever they let go of it, home first.
+    const k = 1 - 0.002 ** dt;
+    st.home.x += (A / 2 - st.home.x) * k;
+    st.home.y += (0.84 - st.home.y) * k;
+    st.aim = { x: clamp(st.home.x + sway, M, A - M), y: st.home.y };
+  }
+
+  // Once they hold the mallet: what to hit with it.
+  let target = null;
+  function showTarget(on) {
+    if (on && !target) {
+      target = E.el('<div class="hockey-target" aria-hidden="true"></div>');
+      room().append(target);
+    }
+    if (!on && target) {
+      const f = target;
+      target = null;
+      f.classList.add("out");
+      setTimeout(() => f.remove(), 400);
+    }
+  }
+
   // ── Their mallet: wherever the pointer is, on their half ──
   function steer(at) {
     if (!st || st.phase === "scan" || st.phase === "over") return;
     st.aim = { x: clamp(at.u * A, M, A - M), y: clamp(at.v, 0.5 + M, 1 - M) };
   }
+  // On a phone, they take hold of the mallet and drag it: it moves as the
+  // finger does, from wherever on it they took hold, and rises a little out
+  // from under it.
+  const GRAB = 76; // how near a touch has to be, px
+  const RISE = 0.05;
+  const onTable = (e) => {
+    const r = room().getBoundingClientRect();
+    return Field.pick(e.clientX - r.left, e.clientY - r.top);
+  };
+  function grab(e) {
+    if (!st || st.held || st.closing) return;
+    if (!["ready", "play", "over"].includes(st.phase)) return;
+    if (e.target.closest?.("button")) return;
+    const r = room().getBoundingClientRect(),
+      m = Field.screen(U(st.you.x), st.you.y);
+    if (Math.hypot(e.clientX - r.left - m.x, e.clientY - r.top - m.y) > GRAB)
+      return;
+    const at = onTable(e);
+    st.held = {
+      id: e.pointerId,
+      du: U(st.you.x) - at.u,
+      dv: st.you.y - at.v,
+      from: now(),
+    };
+    st.aim = { x: st.you.x, y: st.you.y };
+    finger?.classList.add("held");
+    if (st.hint && st.phase === "ready") showTarget(true);
+  }
+  function drag(e) {
+    const held = st?.held;
+    if (held?.id !== e.pointerId) return;
+    const at = onTable(e);
+    const rise = RISE * clamp((now() - held.from) / 0.25, 0, 1);
+    steer({ u: at.u + held.du, v: at.v + held.dv - rise });
+  }
+  function letGo(e) {
+    if (st?.held?.id !== e.pointerId) return;
+    st.held = null;
+    showTarget(false);
+    if (!finger) return;
+    finger.classList.remove("held");
+    st.home = { x: st.you.x, y: st.you.y };
+    st.hintFrom = now();
+  }
+  const HOLDS = [
+    ["pointerdown", grab],
+    ["pointermove", drag],
+    ["pointerup", letGo],
+    ["pointercancel", letGo],
+  ];
+
   // A click on the blob launches it.
   function press(e) {
     if (!st || st.phase !== "ready") return;
@@ -336,7 +500,12 @@
       E.sound.op({ op: "sfx.define", name: "hockey-hit", ...HIT });
     const mood = o.mood || {};
     const h = room().clientHeight || innerHeight;
+    E.layout.keep("hockey");
+    const phone = E.layout.phone,
+      court = courtNow();
     st = {
+      phone,
+      held: null,
       t0: now(),
       phase: "scan",
       sweep: 0,
@@ -357,29 +526,51 @@
       you: { x: A / 2, y: 0.84, vx: 0, vy: 0 },
       far: { x: A / 2, y: 0.13, vx: 0, vy: 0 },
       aim: { x: A / 2, y: 0.84 },
+      home: { x: A / 2, y: 0.84 }, // the middle of the hint's slide
+      hintFrom: 0,
+      moved: false,
+      glow: 0, // their mallet's light, 0..1
       touching: { you: false, far: false },
       trailK: 0,
       closing: 0,
       result: null,
-      size: (R * COURT.size * h) / 0.31, // the blob's px, to match its radius on the table
+      size: (R * court.size * h) / 0.31, // the blob's px, to match its radius on the table
     };
-    Field.show({ ...COURT, ease: 0 });
+    Field.show({ ...court, ease: 0 });
     if (st.free) board(true);
     Field.touchable = true;
     Field.cursor = "none";
     unpaint = Field.paint(paint);
-    unmove = Field.on("move", steer);
-    room().addEventListener("pointerdown", press);
+    if (phone) {
+      // (a drag is theirs, not the page's to scroll with)
+      room().style.touchAction = "none";
+      for (const [kind, fn] of HOLDS) room().addEventListener(kind, fn);
+      unmove = () => {
+        room().style.touchAction = "";
+        for (const [kind, fn] of HOLDS) room().removeEventListener(kind, fn);
+      };
+    } else {
+      // (with a mouse it's theirs from the first move)
+      unmove = Field.on("move", (at) => {
+        steer(at);
+        if (st && ["ready", "play"].includes(st.phase)) st.moved = true;
+      });
+      room().addEventListener("pointerdown", press);
+    }
     Mood.set({ tone: "focused", energy: 0.35, ease: 0.8 });
     // The scan: to the top left, then across the top while the table builds.
     Pr.become("blob");
-    Pr.path([[0.1, 0.12, 1]], 0.8, 64, { stiff: 40, damp: 11 });
+    // On a phone the table is nearly as wide as the screen: from just off one
+    // side to just off the other, so the beam passes all of it.
+    // Lower, too: its line needs the room over it.
+    const [left, right, y] = phone ? [-0.04, 1.08, 0.22] : [0.1, 0.9, 0.12];
+    Pr.path([[left, y, 1]], 0.8, 64, { stiff: 40, damp: 11 });
     setTimeout(() => {
       if (!st || st.phase !== "scan") return;
       Pr.path(
         [
-          [0.5, 0.1, 1],
-          [0.9, 0.12, 1],
+          [0.5, y - 0.02, 1],
+          [right, y, 1],
         ],
         1.8,
         64,
@@ -418,6 +609,7 @@
   function launch(by) {
     st.phase = "play";
     showFinger(false);
+    showTarget(false);
     document.getElementById("caption")?.classList.add("out");
     if (!by) {
       // Off towards the far end, at an angle.
@@ -583,9 +775,14 @@
 
     if (st.phase === "ready" || st.phase === "play" || st.phase === "over")
       place();
-    if (finger) {
-      finger.style.left = `${Pr.sx}px`;
-      finger.style.top = `${Pr.sy}px`;
+    // Their mallet is lit while they have it: quick to come, slower to go.
+    // Softer with a mouse, as no finger covers it.
+    const lit = st.phone ? (st.held ? 1 : 0) : st.moved ? 0.65 : 0;
+    st.glow += (lit - st.glow) * (1 - Math.exp(-dt / (lit ? 0.05 : 0.1)));
+    if (finger) moveHint(t, dt);
+    if (target) {
+      target.style.left = `${Pr.sx}px`;
+      target.style.top = `${Pr.sy}px`;
     }
     // The tail: where it's been drawn, newest first, while it flies.
     const moving = st.phase === "play";
@@ -757,6 +954,7 @@
 
   function close() {
     showFinger(false);
+    showTarget(false);
     board(false);
     if (!st) return;
     st.closing = now();
@@ -771,10 +969,12 @@
   }
   function stop() {
     board(false);
+    showTarget(false);
     unpaint?.();
     unmove?.();
     room().removeEventListener("pointerdown", press);
     unpaint = unmove = null;
+    E.layout.free("hockey");
     ripples.length = 0;
     trail.length = 0;
     st = null;
@@ -817,6 +1017,7 @@
         u: U(st.puck.x),
         v: st.puck.y,
         you: { u: U(st.you.x), v: st.you.y },
+        glow: st.glow,
         far: { u: U(st.far.x), v: st.far.y },
         result: st.result,
         score: st.free ? { you: st.free.you, blob: st.free.blob } : null,

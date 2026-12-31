@@ -13,7 +13,7 @@
 // same part of the screen in each, so the eye doesn't hunt for its word,
 // set in each flash's face.
 
-import { FLURRY_MOVES, flurryAt } from "../kit.js";
+import { flurryAt, flurryMoves, tall } from "../kit.js";
 import { chalkScene } from "./chalk.js";
 import { chamberScene } from "./chamber.js";
 import { fridgeScene } from "./fridge.js";
@@ -108,11 +108,12 @@ export function flurryScenes() {
 
 // The blob through the flurry is the one they've known all along (the
 // kit's presence, Pr), not a stand-in placed frame by frame: it goes to each
-// place in its flash's choreography (kit.js FLURRY_MOVES) on its own
+// place in its flash's choreography (kit.js flurryMoves) on its own
 // springs, with its own wander and body, so it moves the way it always has:
 // it overshoots a little, settles, breathes. Drawn over the scenes, so a cut
 // never hides it.
 const SIZE = 110; // px
+const TALL_SIZE = 92; // (on a phone)
 const DART_S = 0.55;
 
 function alive(S, flash) {
@@ -134,15 +135,21 @@ function alive(S, flash) {
     if (d.move === move) return;
     move = d.move;
     // off to its next place: a dart, or a glide over the whole gap
-    const ks = FLURRY_MOVES[flash];
+    const ks = flurryMoves(flash);
     const to = ks[move];
     if (!to || move === 0) return;
     const glide = to[3] === "glide";
     const span = Math.max(DART_S, (to[0] - ks[move - 1][0]) * seg.dur);
-    window.Pr.path([[to[1], to[2], 1]], glide ? span : DART_S, SIZE, {
-      stiff: glide ? 30 : 48,
-      damp: glide ? 9 : 8,
-    });
+    window.Pr.path(
+      [[to[1], to[2], 1]],
+      glide ? span : DART_S,
+      tall() ? TALL_SIZE : SIZE,
+      {
+        stiff: glide ? 30 : 48,
+        // (on a phone it overshoots less: its words are right over it)
+        damp: glide ? 9 : tall() ? 11 : 8,
+      },
+    );
   };
   return S;
 }

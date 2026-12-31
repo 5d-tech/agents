@@ -8,7 +8,18 @@
 import * as THREE from "three";
 import { ADD } from "../blob.js";
 import { BEAT as ECG, PEAK, RATE } from "../data/ecg.js";
-import { clamp, ease, esc, k, lerp, rng, span, toScreen } from "../kit.js";
+import {
+  clamp,
+  ease,
+  esc,
+  k,
+  lerp,
+  rng,
+  span,
+  tall,
+  tallFov,
+  toScreen,
+} from "../kit.js";
 
 const { Line2, LineGeometry, LineMaterial } = window.THREE;
 
@@ -18,6 +29,7 @@ const T0 = 0.8; // the drop lands on the first beat
 const RING = { c: new THREE.Vector3(0, 0.42, 0), r: 1.34, tube: 0.072 };
 const BASE = -0.96; // the trace's baseline
 const TOP = 0.9; // the top of a bounce
+const TALL_TOP = 0.42; // on a phone, under the words, which are in the ring
 const SPEED = 3.1; // how fast the trace runs (units a second)
 const AMP = 0.82; // units per millivolt
 const PEN = 0; // the pen's x
@@ -330,6 +342,7 @@ export function ringScene() {
   S.resize = (w, h) => {
     if (!S.camera) return;
     S.camera.aspect = w / h;
+    S.camera.fov = tall() ? tallFov(32, w / h) : 32;
     S.camera.updateProjectionMatrix();
     const dpr = devicePixelRatio || 1;
     for (const m of lines) m.resolution.set(w * dpr, h * dpr);
@@ -341,7 +354,8 @@ export function ringScene() {
     const yaw = THREE.MathUtils.degToRad(lerp(-9, 7, u));
     const d = lerp(12.2, 11.2, u);
     c.position.set(Math.sin(yaw) * d, lerp(0.75, 0.35, u), Math.cos(yaw) * d);
-    c.lookAt(0, -0.05, 0);
+    // (on a phone, lower: the numbers go under the ring)
+    c.lookAt(0, tall() ? -0.3 : -0.05, 0);
     c.updateMatrixWorld();
   }
 
@@ -394,6 +408,8 @@ export function ringScene() {
       lead: seg.lead,
       side: "right",
       y: top.y - 96,
+      phone: { x: R.W / 2, y: top.y + R.W * 0.11 },
+      cls: "f-ring",
       hold: 4300,
     });
     tags = {};
@@ -432,7 +448,8 @@ export function ringScene() {
       const u = (t - T0) / BOUNCE,
         n = Math.floor(u);
       const ph = n >= REPS ? 0 : u - n;
-      bp.set(0, bot + (TOP - bot) * 4 * ph * (1 - ph), 0);
+      const peak = tall() ? TALL_TOP : TOP;
+      bp.set(0, bot + (peak - bot) * 4 * ph * (1 - ph), 0);
     }
     B.group.position.copy(bp);
     B.radius = lerp(fromR, radius, ease.inOut(span(t, 0, 0.7)));
@@ -463,13 +480,17 @@ export function ringScene() {
         ];
         if (reps === 1) {
           tags.rep = R.tag(html(1)[0], {
-            at: new THREE.Vector3(-RING.r - 1.45, RING.c.y + 0.45, 0),
+            at: tall()
+              ? new THREE.Vector3(-0.78, BASE - 1.5, 0)
+              : new THREE.Vector3(-RING.r - 1.45, RING.c.y + 0.45, 0),
             cam: () => S.camera,
             hue: 352,
             cls: "fit",
           });
           tags.bpm = R.tag(html(1)[1], {
-            at: new THREE.Vector3(RING.r + 1.45, RING.c.y - 0.35, 0),
+            at: tall()
+              ? new THREE.Vector3(0.78, BASE - 1.5, 0)
+              : new THREE.Vector3(RING.r + 1.45, RING.c.y - 0.35, 0),
             cam: () => S.camera,
             hue: 352,
             cls: "fit",

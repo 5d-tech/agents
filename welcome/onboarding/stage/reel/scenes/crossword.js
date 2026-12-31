@@ -18,6 +18,8 @@ import {
   rng,
   Spring,
   span,
+  tall,
+  tallFov,
   unitsPerPx,
 } from "../kit.js";
 
@@ -28,8 +30,14 @@ const { RoundedBoxGeometry } = window.THREE;
 // answer the blob stamps, an across word of it.
 const G = { key: "", cells: [], word: [], cx: 3.5, cy: 1.5 };
 function gridOf(text = {}) {
-  const grid = text.grid ?? [];
-  const key = JSON.stringify([grid, text.answer]);
+  const ans = String(text.answer ?? "").toUpperCase();
+  // on a phone, only the answer goes across, as wide as fits, with the words
+  // down from it
+  const grid = (text.grid ?? []).filter(
+    ([word, , , across]) =>
+      !tall() || !across || String(word).toUpperCase() === ans,
+  );
+  const key = JSON.stringify([grid, ans]);
   if (key === G.key) return false;
   G.key = key;
   G.cells = [];
@@ -39,7 +47,6 @@ function gridOf(text = {}) {
       if (!G.cells.some((x) => x.c === cell.c && x.r === cell.r))
         G.cells.push(cell);
     });
-  const ans = String(text.answer ?? "").toUpperCase();
   const w = grid.find(
     ([word, , , across]) => across && String(word).toUpperCase() === ans,
   ) ??
@@ -635,6 +642,7 @@ export function crosswordScene() {
   S.resize = (w, h) => {
     if (!S.camera) return;
     S.camera.aspect = w / h;
+    S.camera.fov = tall() ? tallFov(50, w / h) : 36;
     S.camera.updateProjectionMatrix();
   };
 
@@ -644,9 +652,10 @@ export function crosswordScene() {
     c.position.set(
       lerp(-0.9, 0.5, u) + shake.x.x,
       lerp(2.9, 2.55, u) + shake.y.x,
-      lerp(11.6, 10.4, u),
+      tall() ? lerp(13.6, 12.8, u) : lerp(11.6, 10.4, u),
     );
-    c.lookAt(lerp(0.1, 0.3, u), lerp(1.95, 1.75, u), 0);
+    if (tall()) c.lookAt(lerp(0.25, 0.35, u), lerp(2.1, 1.85, u), 0);
+    else c.lookAt(lerp(0.1, 0.3, u), lerp(1.95, 1.75, u), 0);
     c.updateMatrixWorld();
   }
 
@@ -712,6 +721,7 @@ export function crosswordScene() {
       lead: seg.lead,
       side: "right",
       y: (-ts.y * 0.5 + 0.5) * R.H - 120,
+      phone: { y: (-ts.y * 0.5 + 0.5) * R.H - 84 }, // over the grid
       hold: 3700,
     });
     clue = null;
@@ -830,7 +840,7 @@ export function crosswordScene() {
         if (i === 0) {
           const anchor = cellAt(
             G.word[0].c + (G.word.length - 1) / 2,
-            G.word[0].r + 1.7,
+            G.word[0].r + (tall() ? 3.6 : 1.7),
           );
           clue = R.tag(
             `<span class="k">${esc(seg.text?.clue)}</span>${esc(seg.text?.hint)}`,

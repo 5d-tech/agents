@@ -173,6 +173,11 @@
   box-shadow: 0 12px 30px rgb(60 0 0 / 0.35);
 }
 
+[data-layout="phone"] .reel-label.poster-type b,
+[data-layout="phone"] .reel-label.poster-type.issue {
+  font-size: 27px;
+}
+
 /* The flurry: each flash's own layer, in its own material */
 /* "cooks.": the agent's layer over the kitchen, in this agent's own hand:
    a marker ring round each leftover, its name on a strip of masking tape (as
@@ -234,6 +239,9 @@
     cursive;
   white-space: nowrap;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+[data-layout="phone"] .reel-label.fridge-mark span {
+  font-size: 18px;
 }
 .reel-label.fridge-card .paper {
   position: relative;
@@ -351,6 +359,14 @@
     0 14px 30px rgb(0 0 0 / 0.5),
     inset 0 1px 0 rgb(255 220 180 / 0.25);
 }
+/* on a phone, the painting's name goes under the dabs */
+[data-layout="phone"] .reel-label.palette .pal {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 20px 14px 22px;
+  border-radius: 30px 18px 18px 30px;
+}
 .reel-label.palette .dabs {
   display: flex;
   gap: 20px;
@@ -466,6 +482,23 @@
   font-size: 14px;
   font-stretch: 100%;
   text-transform: uppercase;
+}
+
+/* on a phone (words.css has the first six scenes') */
+/* (in the ring, whose sides it must clear) */
+.mline.over.f-ring {
+  font-size: 7.6vw;
+}
+.mline.over.f-chalk {
+  font-size: 40px;
+}
+.mline.over.f-paint,
+.mline.over.f-music,
+.mline.over.f-dreams {
+  font-size: 38px;
+}
+[data-layout="phone"] .mline.over span.lead {
+  font-size: 16px;
 }
 
 /* Scene 2: the numbers, in a variable face that pulses on the beat */
